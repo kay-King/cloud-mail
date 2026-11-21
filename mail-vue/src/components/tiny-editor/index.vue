@@ -319,6 +319,13 @@ function destroyEditor() {
   margin: 0 !important;
 }
 
+/* ⋯ 菜单按钮收窄：TinyMCE 给菜单按钮加 16px 下拉小箭头，按钮实测 46px 宽，
+   366px 下 7 工具 + ⋯ 共 342px 超出 336px 容器，floating 会把整组折掉；
+   ⋯ 本身已表意，藏掉小箭头后按钮约 22px，总宽约 318px，放得下 */
+:deep(.tox-tbtn[data-mce-name="moremenu"] .tox-tbtn__select-chevron) {
+  display: none;
+}
+
 :deep(.tox .tox-edit-area::before) {
   display: none;
 }
