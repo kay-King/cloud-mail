@@ -123,16 +123,14 @@ function initTinyMCE() {
   })
 }
 
-// 按窗口大小选工具集（照列表顶栏按实测宽度收进 ⋯ 的做法）：
-// 窗口 <350（小屏手机）：5 个常用 + ⋯ 菜单（其余工具收进菜单）；
-// 350–767：加前景/背景色 + ⋯ 菜单，实测 7 工具内容宽 307px
-// （366px 窗口容器 336px，⋯ 放进最后一组不另起分隔，省宽度）；
-// ≥768：全量工具，floating 折叠。手机端不再靠 floating 的溢出计算
-// （个别手机上不生效），工具集本身就是放得下的，⋯ 是自定义菜单按钮。
+// 按窗口大小选工具集：
+// 手机端（<768）只留插入/表情/预览/全屏（用户 2026-11-21 定：像谷歌邮箱那样
+// 不要工具栏，但插入/预览/全屏需要，表情也可以要，调整格式的功能都不要）；
+// 6 个按钮约 240px，320px 屏也放得下，不再分档，不用 ⋯ 菜单；
+// ≥768：全量工具，floating 折叠。
 function toolbarForWidth() {
   const w = window.innerWidth
-  if (w < 350) return 'undo redo | bold italic underline moremenu'
-  if (w < 768) return 'undo redo | bold italic underline | forecolor backcolor moremenu'
+  if (w < 768) return 'link image table emoticons | preview fullscreen'
   return 'undo redo | bold italic underline | forecolor backcolor | fontsize | emoticons | alignleft aligncenter alignright alignjustify | outdent indent | bullist numlist | link image | table code preview fullscreen'
 }
 
@@ -164,38 +162,6 @@ function initEditor() {
     noneditable_class: 'mceNonEditable',
     setup: (ed) => {
       editor.value = ed;
-      // 「更多工具」菜单按钮（手机端工具栏的 ⋯）：其余工具收在这里，
-      // 全部走 execCommand，不靠 floating 的溢出计算（个别手机上不生效）
-      ed.ui.registry.addMenuButton('moremenu', {
-        text: '⋯',
-        tooltip: '更多工具',
-        fetch: (callback) => {
-          const cmd = (c, v) => () => ed.execCommand(c, false, v);
-          callback([
-            {type: 'nestedmenuitem', text: '字号', getSubmenuItems: () => ['12px', '14px', '16px', '18px', '24px', '36px'].map(s => ({type: 'menuitem', text: s, onAction: cmd('FontSize', s)}))},
-            {type: 'menuitem', text: '表情', icon: 'emoji', onAction: cmd('mceEmoticons')},
-            {type: 'separator'},
-            {type: 'nestedmenuitem', text: '对齐', getSubmenuItems: () => [
-              {type: 'menuitem', text: '左对齐', icon: 'align-left', onAction: cmd('JustifyLeft')},
-              {type: 'menuitem', text: '居中', icon: 'align-center', onAction: cmd('JustifyCenter')},
-              {type: 'menuitem', text: '右对齐', icon: 'align-right', onAction: cmd('JustifyRight')},
-              {type: 'menuitem', text: '两端对齐', icon: 'align-justify', onAction: cmd('JustifyFull')},
-            ]},
-            {type: 'menuitem', text: '项目符号', icon: 'unordered-list', onAction: cmd('InsertUnorderedList')},
-            {type: 'menuitem', text: '编号', icon: 'ordered-list', onAction: cmd('InsertOrderedList')},
-            {type: 'menuitem', text: '减少缩进', icon: 'outdent', onAction: cmd('Outdent')},
-            {type: 'menuitem', text: '增加缩进', icon: 'indent', onAction: cmd('Indent')},
-            {type: 'separator'},
-            {type: 'menuitem', text: '插入链接', icon: 'link', onAction: cmd('mceLink')},
-            {type: 'menuitem', text: '插入图片', icon: 'image', onAction: cmd('mceImage')},
-            {type: 'menuitem', text: '插入表格', icon: 'table', onAction: () => ed.execCommand('mceInsertTable', false, {rows: 2, columns: 2})},
-            {type: 'separator'},
-            {type: 'menuitem', text: '源代码', icon: 'code', onAction: cmd('mceCodeEditor')},
-            {type: 'menuitem', text: '预览', icon: 'preview', onAction: cmd('mcePreview')},
-            {type: 'menuitem', text: '全屏', icon: 'fullscreen', onAction: cmd('mceFullScreen')},
-          ]);
-        }
-      });
       ed.on('init', () => {
         ed.setContent(props.defValue);
         isInitialized.value = true;
@@ -319,18 +285,6 @@ function destroyEditor() {
   margin: 0 !important;
 }
 
-/* ⋯ 菜单按钮收窄：TinyMCE 给菜单按钮加 16px 下拉小箭头，按钮实测 46px 宽，
-   366px 下 7 工具 + ⋯ 共 342px 超出 336px 容器，floating 会把整组折掉；
-   ⋯ 本身已表意，藏掉小箭头后按钮约 22px，总宽约 318px，放得下 */
-:deep(.tox-tbtn[data-mce-name="moremenu"] .tox-tbtn__select-chevron) {
-  display: none;
-}
-
-/* ⋯ 文字 span 自带左右各 4px margin，清掉后按钮 30px→22px，
-   组宽和 337px→329px，366px 容器 336px 放得下，floating 不再折叠 */
-:deep(.tox-tbtn[data-mce-name="moremenu"] .tox-tbtn__select-label) {
-  margin: 0 !important;
-}
 
 :deep(.tox .tox-edit-area::before) {
   display: none;
