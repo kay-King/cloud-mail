@@ -758,22 +758,15 @@ watch(() => [form.subject, form.content, form.receiveEmail, form.ccEmail, form.b
   if (show.value) scheduleAutoSave()
 }, {deep: true})
 
-// 写信窗打开后强制编辑器工具栏重算：编辑器在隐藏状态初始化时，
-// floating 工具栏的溢出计算可能没跑（个别手机上工具栏不折进「…」），
-// 显示后再触发一次 resize + 重绘，确保「…」正常出现
+// 写信窗打开时初始化编辑器（首次打开时）：编辑器在隐藏状态初始化，
+// 桌面全量工具栏的 floating 溢出计算会按 0 宽算错；可见后再初始化才正确
 watch(() => show.value, (visible) => {
   if (!visible) {
     keyboardHeight.value = 0
     return
   }
   nextTick(() => {
-    // 写信窗可见后再初始化编辑器（首次打开时）：隐藏状态初始化会让
-    // floating 工具栏溢出计算按 0 宽算，个别手机上工具栏不折进「…」
     if (editor.value && editor.value.ensureInit) editor.value.ensureInit()
-    setTimeout(() => {
-      window.dispatchEvent(new Event('resize'))
-      if (editor.value && editor.value.repaint) editor.value.repaint()
-    }, 300)
   })
 })
 

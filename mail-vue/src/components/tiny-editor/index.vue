@@ -16,7 +16,6 @@ defineExpose({
   clearEditor,
   focus,
   getContent,
-  repaint,
   ensureInit,
   whenReady
 })
@@ -52,7 +51,7 @@ const settingStore = useSettingStore();
 
 onMounted(() => {
   // 只预加载 TinyMCE 脚本，不初始化：编辑器在隐藏状态（写信窗 v-show 关闭时）
-  // 初始化，floating 工具栏的溢出计算会按 0 宽算，个别手机上工具栏不折进「…」；
+  // 初始化，桌面全量工具栏的 floating 溢出计算会按 0 宽算错；
   // 等写信窗打开、可见了再初始化（ensureInit），工具栏才能正确折叠
   loadTinyMCE();
 });
@@ -221,13 +220,6 @@ function getContent() {
   if (!editor.value || !isInitialized.value) return props.defValue
   return editor.value.getContent()
 }
-
-function repaint() {
-  if (editor.value && isInitialized.value) {
-    editor.value.execCommand('mceRepaint')
-  }
-}
-
 
 function destroyEditor() {
   if (editor.value) {
