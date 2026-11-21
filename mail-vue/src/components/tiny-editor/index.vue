@@ -124,14 +124,15 @@ function initTinyMCE() {
 }
 
 // 按窗口大小选工具集（照列表顶栏按实测宽度收进 ⋯ 的做法）：
-// 窗口 <350（小屏手机）：只留最常用的 5 个，实测约 200px，320px 屏也放得下；
-// 350–767：加前景/背景色，实测内容宽 307px（366px 窗口容器 336px，放得下）；
+// 窗口 <350（小屏手机）：5 个常用 + ⋯ 菜单（其余工具收进菜单）；
+// 350–767：加前景/背景色 + ⋯ 菜单，实测 7 工具内容宽 307px
+// （366px 窗口容器 336px，⋯ 放进最后一组不另起分隔，省宽度）；
 // ≥768：全量工具，floating 折叠。手机端不再靠 floating 的溢出计算
-// （个别手机上不生效），工具集本身就是放得下的。
+// （个别手机上不生效），工具集本身就是放得下的，⋯ 是自定义菜单按钮。
 function toolbarForWidth() {
   const w = window.innerWidth
-  if (w < 350) return 'undo redo | bold italic underline'
-  if (w < 768) return 'undo redo | bold italic underline | forecolor backcolor'
+  if (w < 350) return 'undo redo | bold italic underline moremenu'
+  if (w < 768) return 'undo redo | bold italic underline | forecolor backcolor moremenu'
   return 'undo redo | bold italic underline | forecolor backcolor | fontsize | emoticons | alignleft aligncenter alignright alignjustify | outdent indent | bullist numlist | link image | table code preview fullscreen'
 }
 
@@ -163,6 +164,38 @@ function initEditor() {
     noneditable_class: 'mceNonEditable',
     setup: (ed) => {
       editor.value = ed;
+      // 「更多工具」菜单按钮（手机端工具栏的 ⋯）：其余工具收在这里，
+      // 全部走 execCommand，不靠 floating 的溢出计算（个别手机上不生效）
+      ed.ui.registry.addMenuButton('moremenu', {
+        text: '⋯',
+        tooltip: '更多工具',
+        fetch: (callback) => {
+          const cmd = (c, v) => () => ed.execCommand(c, false, v);
+          callback([
+            {type: 'nestedmenuitem', text: '字号', getSubmenuItems: () => ['12px', '14px', '16px', '18px', '24px', '36px'].map(s => ({type: 'menuitem', text: s, onAction: cmd('FontSize', s)}))},
+            {type: 'menuitem', text: '表情', icon: 'emoji', onAction: cmd('mceEmoticons')},
+            {type: 'separator'},
+            {type: 'nestedmenuitem', text: '对齐', getSubmenuItems: () => [
+              {type: 'menuitem', text: '左对齐', icon: 'align-left', onAction: cmd('JustifyLeft')},
+              {type: 'menuitem', text: '居中', icon: 'align-center', onAction: cmd('JustifyCenter')},
+              {type: 'menuitem', text: '右对齐', icon: 'align-right', onAction: cmd('JustifyRight')},
+              {type: 'menuitem', text: '两端对齐', icon: 'align-justify', onAction: cmd('JustifyFull')},
+            ]},
+            {type: 'menuitem', text: '项目符号', icon: 'unordered-list', onAction: cmd('InsertUnorderedList')},
+            {type: 'menuitem', text: '编号', icon: 'ordered-list', onAction: cmd('InsertOrderedList')},
+            {type: 'menuitem', text: '减少缩进', icon: 'outdent', onAction: cmd('Outdent')},
+            {type: 'menuitem', text: '增加缩进', icon: 'indent', onAction: cmd('Indent')},
+            {type: 'separator'},
+            {type: 'menuitem', text: '插入链接', icon: 'link', onAction: cmd('mceLink')},
+            {type: 'menuitem', text: '插入图片', icon: 'image', onAction: cmd('mceImage')},
+            {type: 'menuitem', text: '插入表格', icon: 'table', onAction: () => ed.execCommand('mceInsertTable', false, {rows: 2, columns: 2})},
+            {type: 'separator'},
+            {type: 'menuitem', text: '源代码', icon: 'code', onAction: cmd('mceCodeEditor')},
+            {type: 'menuitem', text: '预览', icon: 'preview', onAction: cmd('mcePreview')},
+            {type: 'menuitem', text: '全屏', icon: 'fullscreen', onAction: cmd('mceFullScreen')},
+          ]);
+        }
+      });
       ed.on('init', () => {
         ed.setContent(props.defValue);
         isInitialized.value = true;
