@@ -326,6 +326,12 @@ function destroyEditor() {
   display: none;
 }
 
+/* ⋯ 文字 span 自带左右各 4px margin，清掉后按钮 30px→22px，
+   组宽和 337px→329px，366px 容器 336px 放得下，floating 不再折叠 */
+:deep(.tox-tbtn[data-mce-name="moremenu"] .tox-tbtn__select-label) {
+  margin: 0 !important;
+}
+
 :deep(.tox .tox-edit-area::before) {
   display: none;
 }
