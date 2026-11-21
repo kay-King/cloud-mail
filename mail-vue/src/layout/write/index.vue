@@ -120,7 +120,7 @@
             <Icon icon="fluent:clear-formatting-20-filled" width="20" height="20"/>
             <span>{{ $t('clearAll') }}</span>
           </button>
-          <div class="att-list">
+          <div class="att-list" v-show="form.attachments.length">
             <div class="att-item" v-for="(item,index) in form.attachments" :key="index">
               <Icon v-bind="getIconByName(item.filename)"/>
               <span class="att-filename">{{ item.filename }}</span>
@@ -131,7 +131,7 @@
               </el-tooltip>
             </div>
           </div>
-          <div>
+          <div class="send-wrap">
             <el-dropdown split-button type="primary" trigger="click" @click="sendEmail" @command="selectSendMode">
               {{ sendButtonLabel }}
               <template #dropdown>
@@ -1173,6 +1173,38 @@ function close() {
         display: grid;
         grid-template-columns: auto auto 1fr auto;
 
+        @media (max-width: 767px) {
+          /* 窄屏下附件列表放按钮上一行、一个一排竖向排列：
+             按钮加文字后变宽，附件条夹在中间会被发送按钮盖住删除叉
+             （用户 2026-11-21 截图，要求放按钮上一行、一排一排） */
+          grid-template-columns: auto auto 1fr;
+
+          .att-list {
+            grid-column: 1 / -1;
+            grid-row: 1;
+            grid-template-columns: 1fr;
+            padding-left: 0;
+            padding-right: 0;
+            margin-bottom: 8px;
+          }
+
+          .att-add {
+            grid-column: 1;
+            grid-row: 2;
+          }
+
+          .att-clear {
+            grid-column: 2;
+            grid-row: 2;
+          }
+
+          .send-wrap {
+            grid-column: 3;
+            grid-row: 2;
+            justify-self: end;
+          }
+        }
+
         .att-add {
           cursor: pointer;
           background: transparent;
@@ -1209,7 +1241,7 @@ function close() {
           max-height: 110px;
           overflow-y: auto;
           @media (max-width: 450px) {
-            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            grid-template-columns: 1fr;
           }
 
           .att-item {
