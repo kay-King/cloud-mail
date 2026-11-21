@@ -113,12 +113,12 @@
         <div class="button-item">
           <button type="button" class="att-add" @click="chooseFile" :aria-label="$t('addAttachment')">
             <Icon icon="fluent:attach-20-filled" width="20" height="20"/>
-            <span>{{ $t('addAttachment') }}</span>
+            <span>{{ $t('attach') }}</span>
           </button>
           <input ref="fileInputRef" type="file" multiple style="display: none" @change="onFilesSelected"/>
           <button type="button" class="att-clear" @click="clearContent" :aria-label="$t('clearContent')">
             <Icon icon="fluent:clear-formatting-20-filled" width="20" height="20"/>
-            <span>{{ $t('clearContent') }}</span>
+            <span>{{ $t('clearAll') }}</span>
           </button>
           <div class="att-list">
             <div class="att-item" v-for="(item,index) in form.attachments" :key="index">
