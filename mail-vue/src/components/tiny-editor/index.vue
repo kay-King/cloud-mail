@@ -300,6 +300,16 @@ function destroyEditor() {
   margin: 0 !important;
 }
 
+/* 手机端工具栏按钮收紧左右内边距：5 个带文字按钮共 352px，
+   366px 窗口容器 336px，放不下会把全屏按钮切掉 16px；
+   内边距收到 4px 后约 322px，放得下，不用滑动 */
+@media (max-width: 767px) {
+  :deep(.tox-tbtn) {
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+  }
+}
+
 
 
 :deep(.tox .tox-edit-area::before) {
