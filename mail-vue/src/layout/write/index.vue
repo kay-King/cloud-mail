@@ -197,7 +197,6 @@ import sendPercent from "@/components/send-percent/index.vue"
 import {toOssDomain} from "@/utils/convert.js";
 import {formatDetailDate} from "@/utils/day.js";
 import {useSettingStore} from "@/store/setting.js";
-import {useUiStore} from "@/store/ui.js";
 import {userDraftStore} from "@/store/draft.js";
 import {useWriterStore} from "@/store/writer.js";
 import db from "@/db/db.js";
@@ -217,7 +216,6 @@ defineExpose({
 
 const {t} = useI18n()
 const writerStore = useWriterStore();
-const uiStore = useUiStore();
 const draftStore = userDraftStore()
 const settingStore = useSettingStore()
 const emailStore = useEmailStore();
@@ -760,11 +758,14 @@ watch(() => [form.subject, form.content, form.receiveEmail, form.ccEmail, form.b
   if (show.value) scheduleAutoSave()
 }, {deep: true})
 
-// 手机端返回键：写信窗是覆盖层、没进浏览器历史，按返回会直接退出网站
-// （2026-11-21 用户反馈，复现确认）。触屏上用 history 占位法拦截一次返回：
+// 返回键：写信窗是覆盖层、没进浏览器历史，按返回会直接退出网站
+// （2026-11-21 用户反馈，复现确认）。用 history 占位法拦截一次返回：
 // 打开写信窗时 push 一条占位记录，按返回时 popstate 触发，走正常 close()
 //（有内容时弹存草稿确认）；界面内关窗时把占位记录吃掉，免得下次按返回没反应。
-// 电脑端不动。pushState 必须合并现有 history.state 再写（同勾选模式的道理）。
+// 不分设备都推（2026-11-21 batch 55：原来只在触屏推，但 finePointer 靠
+// (pointer: fine) 判断，用户手机上可能判错导致占位没推、按返回直接退出；
+// 桌面上按返回先关写信窗也是合理行为）。pushState 必须合并现有
+// history.state 再写（同勾选模式的道理）。
 let writeHistoryPushed = false
 let ignoringWritePopstate = false
 function onWritePopstate() {
@@ -796,7 +797,7 @@ watch(() => show.value, (visible) => {
     }
     return
   }
-  if (!uiStore.finePointer && !writeHistoryPushed) {
+  if (!writeHistoryPushed) {
     history.pushState({ ...history.state, cloudMailWrite: true }, '')
     writeHistoryPushed = true
   }
@@ -1036,7 +1037,7 @@ function close() {
       }
       show.value = false
       resetForm()
-    } else if (!uiStore.finePointer && show.value && !writeHistoryPushed) {
+    } else if (show.value && !writeHistoryPushed) {
       // 点 X / 按 Esc 关确认框：窗还开着，占位已被 popstate 吃掉，补推一条，
       // 否则再按返回会退到上一页
       history.pushState({ ...history.state, cloudMailWrite: true }, '')
