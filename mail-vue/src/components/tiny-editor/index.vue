@@ -123,13 +123,14 @@ function initTinyMCE() {
 }
 
 // 按窗口大小选工具集：
-// 手机端（<768）只留插入/表情/预览/全屏（用户 2026-11-21 定：像谷歌邮箱那样
-// 不要工具栏，但插入/预览/全屏需要，表情也可以要，调整格式的功能都不要）；
-// 6 个按钮约 240px，320px 屏也放得下，不再分档，不用 ⋯ 菜单；
+// 手机端（<768）只留插入链接/图片、表情、预览、全屏（用户 2026-11-21 定：
+// 像谷歌邮箱那样不要工具栏，但插入/预览/全屏需要，表情也可以要，
+// 调整格式的功能都不要，插入表格也不要）；
+// 5 个按钮约 200px，320px 屏也放得下，不再分档，不用 ⋯ 菜单；
 // ≥768：全量工具，floating 折叠。
 function toolbarForWidth() {
   const w = window.innerWidth
-  if (w < 768) return 'link image table emoticons | preview fullscreen'
+  if (w < 768) return 'link image emoticons | preview fullscreen'
   return 'undo redo | bold italic underline | forecolor backcolor | fontsize | emoticons | alignleft aligncenter alignright alignjustify | outdent indent | bullist numlist | link image | table code preview fullscreen'
 }
 
@@ -275,6 +276,27 @@ function destroyEditor() {
 
 :deep(.tox-tbtn) {
   margin: 0 !important;
+}
+
+/* 手机端工具栏按钮加文字标签（用户 2026-11-21 要求：图标加上文字）：
+   只在窄屏（<768px）生效，桌面全量工具栏保持纯图标；
+   用 ::after 加文字，不改按钮本身的行为与图标 */
+@media (max-width: 767px) {
+  :deep(.tox-tbtn[data-mce-name="link"]::after) { content: '链接'; }
+  :deep(.tox-tbtn[data-mce-name="image"]::after) { content: '图片'; }
+  :deep(.tox-tbtn[data-mce-name="emoticons"]::after) { content: '表情'; }
+  :deep(.tox-tbtn[data-mce-name="preview"]::after) { content: '预览'; }
+  :deep(.tox-tbtn[data-mce-name="fullscreen"]::after) { content: '全屏'; }
+  :deep(.tox-tbtn[data-mce-name="link"]::after),
+  :deep(.tox-tbtn[data-mce-name="image"]::after),
+  :deep(.tox-tbtn[data-mce-name="emoticons"]::after),
+  :deep(.tox-tbtn[data-mce-name="preview"]::after),
+  :deep(.tox-tbtn[data-mce-name="fullscreen"]::after) {
+    font-size: 13px;
+    line-height: 1;
+    margin-left: 4px;
+    white-space: nowrap;
+  }
 }
 
 
