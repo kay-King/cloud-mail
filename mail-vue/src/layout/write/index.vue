@@ -197,6 +197,7 @@ import sendPercent from "@/components/send-percent/index.vue"
 import {toOssDomain} from "@/utils/convert.js";
 import {formatDetailDate} from "@/utils/day.js";
 import {useSettingStore} from "@/store/setting.js";
+import {useUiStore} from "@/store/ui.js";
 import {userDraftStore} from "@/store/draft.js";
 import {useWriterStore} from "@/store/writer.js";
 import db from "@/db/db.js";
@@ -216,6 +217,7 @@ defineExpose({
 
 const {t} = useI18n()
 const writerStore = useWriterStore();
+const uiStore = useUiStore();
 const draftStore = userDraftStore()
 const settingStore = useSettingStore()
 const emailStore = useEmailStore();
@@ -758,12 +760,39 @@ watch(() => [form.subject, form.content, form.receiveEmail, form.ccEmail, form.b
   if (show.value) scheduleAutoSave()
 }, {deep: true})
 
+// 手机端返回键：写信窗是覆盖层、没进浏览器历史，按返回会直接退出网站
+// （2026-11-21 用户反馈，复现确认）。触屏上用 history 占位法拦截一次返回：
+// 打开写信窗时 push 一条占位记录，按返回时 popstate 触发，走正常 close()
+//（有内容时弹存草稿确认）；界面内关窗时把占位记录吃掉，免得下次按返回没反应。
+// 电脑端不动。pushState 必须合并现有 history.state 再写（同勾选模式的道理）。
+let writeHistoryPushed = false
+let ignoringWritePopstate = false
+function onWritePopstate() {
+  if (ignoringWritePopstate) {
+    ignoringWritePopstate = false
+    return
+  }
+  if (!writeHistoryPushed) return
+  writeHistoryPushed = false
+  close()
+}
+
 // 写信窗打开时初始化编辑器（首次打开时）：编辑器在隐藏状态初始化，
 // 尺寸计算会按 0 宽算错；可见后再初始化才正确
 watch(() => show.value, (visible) => {
   if (!visible) {
     keyboardHeight.value = 0
+    if (writeHistoryPushed) {
+      // 界面内已关窗：把占位记录吃掉，免得下次按返回没反应
+      writeHistoryPushed = false
+      ignoringWritePopstate = true
+      history.back()
+    }
     return
+  }
+  if (!uiStore.finePointer && !writeHistoryPushed) {
+    history.pushState({ ...history.state, cloudMailWrite: true }, '')
+    writeHistoryPushed = true
   }
   nextTick(() => {
     if (editor.value && editor.value.ensureInit) editor.value.ensureInit()
@@ -910,6 +939,7 @@ const handleKeyDown = (event) => {
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeyDown);
+  window.addEventListener('popstate', onWritePopstate);
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', onVisualViewportResize);
   }
@@ -917,6 +947,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown);
+  window.removeEventListener('popstate', onWritePopstate);
   if (window.visualViewport) {
     window.visualViewport.removeEventListener('resize', onVisualViewportResize);
   }
@@ -999,6 +1030,11 @@ function close() {
       }
       show.value = false
       resetForm()
+    } else if (!uiStore.finePointer && show.value && !writeHistoryPushed) {
+      // 点 X / 按 Esc 关确认框：窗还开着，占位已被 popstate 吃掉，补推一条，
+      // 否则再按返回会退到上一页
+      history.pushState({ ...history.state, cloudMailWrite: true }, '')
+      writeHistoryPushed = true
     }
   })
 
