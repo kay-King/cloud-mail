@@ -131,7 +131,7 @@ function initTinyMCE() {
 // ≥768：全量工具（内置按钮），太窄时同样横向滑动。
 function toolbarForWidth() {
   const w = window.innerWidth
-  if (w < 768) return 'linktext imagetext emoticonstext | previewtext fstext'
+  if (w < 768) return 'linktext imagetext emoticonstext previewtext fstext'
   return 'undo redo | bold italic underline | forecolor backcolor | fontsize | emoticons | alignleft aligncenter alignright alignjustify | outdent indent | bullist numlist | link image | table code preview fullscreen'
 }
 
@@ -300,11 +300,12 @@ function destroyEditor() {
   margin: 0 !important;
 }
 
-/* 手机端工具栏按钮收紧：5 个带文字按钮共 352px，
+/* 手机端工具栏按钮收紧 + 间距统一：5 个带文字按钮原本共 352px，
    366px 窗口容器 336px，放不下会把全屏按钮切掉 16px；
    内边距 4px（已是 TinyMCE 默认，收了也没变）+ 文字标签右边 margin 清零
    （.tox-tbtn__select-label 自带左右各 4px，左边留 4px 当图标文字间距），
-   每按钮省 4px，共省 20px，约 332px 放得下 */
+   每按钮省 4px；再把分组符号去掉合成一组（组间 12px 空隙没了），
+   按钮间统一留 3px（相邻按钮 margin-left），共约 332px 放得下 */
 @media (max-width: 767px) {
   :deep(.tox-tbtn) {
     padding-left: 4px !important;
@@ -312,6 +313,9 @@ function destroyEditor() {
   }
   :deep(.tox-tbtn .tox-tbtn__select-label) {
     margin: 0 0 0 4px !important;
+  }
+  :deep(.tox-tbtn + .tox-tbtn) {
+    margin-left: 3px !important;
   }
 }
 
