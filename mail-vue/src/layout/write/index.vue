@@ -759,7 +759,7 @@ watch(() => [form.subject, form.content, form.receiveEmail, form.ccEmail, form.b
 }, {deep: true})
 
 // 写信窗打开时初始化编辑器（首次打开时）：编辑器在隐藏状态初始化，
-// 桌面全量工具栏的 floating 溢出计算会按 0 宽算错；可见后再初始化才正确
+// 尺寸计算会按 0 宽算错；可见后再初始化才正确
 watch(() => show.value, (visible) => {
   if (!visible) {
     keyboardHeight.value = 0

@@ -51,8 +51,7 @@ const settingStore = useSettingStore();
 
 onMounted(() => {
   // 只预加载 TinyMCE 脚本，不初始化：编辑器在隐藏状态（写信窗 v-show 关闭时）
-  // 初始化，桌面全量工具栏的 floating 溢出计算会按 0 宽算错；
-  // 等写信窗打开、可见了再初始化（ensureInit），工具栏才能正确折叠
+  // 初始化，尺寸计算会按 0 宽算错；等写信窗打开、可见了再初始化（ensureInit）
   loadTinyMCE();
 });
 
@@ -126,8 +125,9 @@ function initTinyMCE() {
 // 手机端（<768）只留插入链接/图片、表情、预览、全屏（用户 2026-11-21 定：
 // 像谷歌邮箱那样不要工具栏，但插入/预览/全屏需要，表情也可以要，
 // 调整格式的功能都不要，插入表格也不要）；
-// 5 个按钮约 200px，320px 屏也放得下，不再分档，不用 ⋯ 菜单；
-// ≥768：全量工具，floating 折叠。
+// 5 个按钮约 200px；窗口太窄放不下时工具栏横向滑动（scrolling 模式，
+// 上游原版就是 scrolling；batch 35 改成 floating 才惹出折叠问题，现改回）；
+// ≥768：全量工具，太窄时同样横向滑动。
 function toolbarForWidth() {
   const w = window.innerWidth
   if (w < 768) return 'link image emoticons | preview fullscreen'
@@ -152,7 +152,7 @@ function initEditor() {
     }`,
     plugins: 'link image advlist lists  emoticons fullscreen  table preview code',
     toolbar: toolbarForWidth(),
-    toolbar_mode: 'floating',
+    toolbar_mode: 'scrolling',
     font_size_formats: '8px 10px 12px 14px 16px 18px 24px 36px',
     emoticons_search: false,
     language: language.value,
