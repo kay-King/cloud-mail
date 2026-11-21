@@ -112,11 +112,13 @@
         <tinyEditor :def-value="defValue" ref="editor" @change="change" @focus="focusChange" />
         <div class="button-item">
           <button type="button" class="att-add" @click="chooseFile" :aria-label="$t('addAttachment')">
-            <Icon icon="fluent:attach-20-regular" width="20" height="20"/>
+            <Icon icon="fluent:attach-20-filled" width="20" height="20"/>
+            <span>{{ $t('addAttachment') }}</span>
           </button>
           <input ref="fileInputRef" type="file" multiple style="display: none" @change="onFilesSelected"/>
           <button type="button" class="att-clear" @click="clearContent" :aria-label="$t('clearContent')">
-            <Icon icon="fluent:clear-formatting-20-regular" width="20" height="20"/>
+            <Icon icon="fluent:clear-formatting-20-filled" width="20" height="20"/>
+            <span>{{ $t('clearContent') }}</span>
           </button>
           <div class="att-list">
             <div class="att-item" v-for="(item,index) in form.attachments" :key="index">
@@ -1178,17 +1180,23 @@ function close() {
           padding: 0;
           display: flex;
           align-items: center;
+          gap: 4px;
+          font-size: 13px;
+          white-space: nowrap;
           color: inherit;
         }
 
         .att-clear {
           cursor: pointer;
-          margin-left: 20px;
+          margin-left: 12px;
           background: transparent;
           border: none;
           padding: 0;
           display: flex;
           align-items: center;
+          gap: 4px;
+          font-size: 13px;
+          white-space: nowrap;
           color: inherit;
         }
 
