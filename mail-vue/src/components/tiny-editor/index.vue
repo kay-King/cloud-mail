@@ -125,12 +125,13 @@ function initTinyMCE() {
 // 手机端（<768）只留插入链接/图片、表情、预览、全屏（用户 2026-11-21 定：
 // 像谷歌邮箱那样不要工具栏，但插入/预览/全屏需要，表情也可以要，
 // 调整格式的功能都不要，插入表格也不要）；
-// 5 个按钮约 200px；窗口太窄放不下时工具栏横向滑动（scrolling 模式，
-// 上游原版就是 scrolling；batch 35 改成 floating 才惹出折叠问题，现改回）；
-// ≥768：全量工具，太窄时同样横向滑动。
+// 手机端用自定义按钮（linktext 等）：Fluent 细线图标 + 原生文字，
+// TinyMCE 自带图标太粗、与 App 其余图标不统一，::after 加文字会溢出；
+// 窗口太窄放不下时工具栏横向滑动（scrolling 模式，上游原版就是 scrolling）；
+// ≥768：全量工具（内置按钮），太窄时同样横向滑动。
 function toolbarForWidth() {
   const w = window.innerWidth
-  if (w < 768) return 'link image emoticons | preview fullscreen'
+  if (w < 768) return 'linktext imagetext emoticonstext | previewtext fstext'
   return 'undo redo | bold italic underline | forecolor backcolor | fontsize | emoticons | alignleft aligncenter alignright alignjustify | outdent indent | bullist numlist | link image | table code preview fullscreen'
 }
 
@@ -162,6 +163,27 @@ function initEditor() {
     noneditable_class: 'mceNonEditable',
     setup: (ed) => {
       editor.value = ed;
+      // 手机端自定义按钮：Fluent 细线图标 + 原生文字（图标来自 Iconify
+      // fluent 20-regular，2026-11-21 取；TinyMCE 自带图标太粗不统一，
+      // ::after 加文字会溢出盖到下一个按钮，故用原生 text）
+      const fluentIcons = {
+        'fluent-link': 'M8 6a.5.5 0 0 1 .09.992L8 7H6a3 3 0 0 0-.197 5.994L6 13h2a.5.5 0 0 1 .09.992L8 14H6a4 4 0 0 1-.22-7.994L6 6zm6 0a4 4 0 0 1 .22 7.994L14 14h-2a.5.5 0 0 1-.09-.992L12 13h2a3 3 0 0 0 .197-5.994L14 7h-2a.5.5 0 0 1-.09-.992L12 6zM6 9.5h8a.5.5 0 0 1 .09.992L14 10.5H6a.5.5 0 0 1-.09-.992zh8z',
+        'fluent-image': 'M14 7.5a1.5 1.5 0 1 1-3 0a1.5 1.5 0 0 1 3 0m-1 0a.5.5 0 1 0-1 0a.5.5 0 0 0 1 0M3 6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zm3-2a2 2 0 0 0-2 2v8c0 .373.102.722.28 1.02l4.669-4.588a1.5 1.5 0 0 1 2.102 0l4.67 4.588A2 2 0 0 0 16 14V6a2 2 0 0 0-2-2zm0 12h8c.37 0 .715-.1 1.012-.274l-4.662-4.58a.5.5 0 0 0-.7 0l-4.662 4.58A2 2 0 0 0 6 16',
+        'fluent-emoji': 'M18 10a8 8 0 1 0-16 0a8 8 0 0 0 16 0M3 10a7 7 0 1 1 14 0a7 7 0 0 1-14 0m10.5-1.5a1 1 0 1 0-2 0a1 1 0 0 0 2 0m-5 0a1 1 0 1 0-2 0a1 1 0 0 0 2 0m-1.611 4.015a.5.5 0 1 0-.778.629A5 5 0 0 0 10 15c1.57 0 2.973-.725 3.889-1.856a.5.5 0 1 0-.778-.63A4 4 0 0 1 10 14a4 4 0 0 1-3.111-1.485',
+        'fluent-eye': 'M3.26 11.602C3.942 8.327 6.793 6 10 6s6.057 2.327 6.74 5.602a.5.5 0 0 0 .98-.204C16.943 7.673 13.693 5 10 5s-6.943 2.673-7.72 6.398a.5.5 0 0 0 .98.204M10 8a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7m-2.5 3.5a2.5 2.5 0 1 1 5 0a2.5 2.5 0 0 1-5 0',
+        'fluent-expand': 'M3.5 3a.5.5 0 0 0-.5.5v4a.5.5 0 0 0 1 0V4.707l3.146 3.147a.5.5 0 1 0 .708-.708L4.707 4H7.5a.5.5 0 0 0 0-1zm0 14a.5.5 0 0 1-.5-.5v-4a.5.5 0 0 1 1 0v2.793l3.146-3.147a.5.5 0 0 1 .708.708L4.707 16H7.5a.5.5 0 0 1 0 1zM17 3.5a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0 0 1h2.793l-3.147 3.146a.5.5 0 0 0 .708.708L16 4.707V7.5a.5.5 0 0 0 1 0zM16.5 17a.5.5 0 0 0 .5-.5v-4a.5.5 0 0 0-1 0v2.793l-3.146-3.147a.5.5 0 0 0-.708.708L15.293 16H12.5a.5.5 0 0 0 0 1z',
+      };
+      for (const [name, d] of Object.entries(fluentIcons)) {
+        ed.ui.registry.addIcon(name, `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 20 20"><path fill="currentColor" d="${d}"/></svg>`);
+      }
+      const cmdBtn = (name, text, icon, cmd) => ed.ui.registry.addButton(name, {
+        text, icon, tooltip: text, onAction: () => ed.execCommand(cmd)
+      });
+      cmdBtn('linktext', '链接', 'fluent-link', 'mceLink');
+      cmdBtn('imagetext', '图片', 'fluent-image', 'mceImage');
+      cmdBtn('emoticonstext', '表情', 'fluent-emoji', 'mceEmoticons');
+      cmdBtn('previewtext', '预览', 'fluent-eye', 'mcePreview');
+      cmdBtn('fstext', '全屏', 'fluent-expand', 'mceFullScreen');
       ed.on('init', () => {
         ed.setContent(props.defValue);
         isInitialized.value = true;
@@ -278,26 +300,6 @@ function destroyEditor() {
   margin: 0 !important;
 }
 
-/* 手机端工具栏按钮加文字标签（用户 2026-11-21 要求：图标加上文字）：
-   只在窄屏（<768px）生效，桌面全量工具栏保持纯图标；
-   用 ::after 加文字，不改按钮本身的行为与图标 */
-@media (max-width: 767px) {
-  :deep(.tox-tbtn[data-mce-name="link"]::after) { content: '链接'; }
-  :deep(.tox-tbtn[data-mce-name="image"]::after) { content: '图片'; }
-  :deep(.tox-tbtn[data-mce-name="emoticons"]::after) { content: '表情'; }
-  :deep(.tox-tbtn[data-mce-name="preview"]::after) { content: '预览'; }
-  :deep(.tox-tbtn[data-mce-name="fullscreen"]::after) { content: '全屏'; }
-  :deep(.tox-tbtn[data-mce-name="link"]::after),
-  :deep(.tox-tbtn[data-mce-name="image"]::after),
-  :deep(.tox-tbtn[data-mce-name="emoticons"]::after),
-  :deep(.tox-tbtn[data-mce-name="preview"]::after),
-  :deep(.tox-tbtn[data-mce-name="fullscreen"]::after) {
-    font-size: 13px;
-    line-height: 1;
-    margin-left: 4px;
-    white-space: nowrap;
-  }
-}
 
 
 :deep(.tox .tox-edit-area::before) {
