@@ -112,12 +112,12 @@
         <tinyEditor :def-value="defValue" ref="editor" @change="change" @focus="focusChange" />
         <div class="button-item">
           <button type="button" class="att-add" @click="chooseFile" :aria-label="$t('addAttachment')">
-            <Icon icon="fluent:attach-20-filled" width="20" height="20"/>
+            <Icon icon="fluent:attach-20-regular" width="20" height="20"/>
             <span>{{ $t('attach') }}</span>
           </button>
           <input ref="fileInputRef" type="file" multiple style="display: none" @change="onFilesSelected"/>
           <button type="button" class="att-clear" @click="clearContent" :aria-label="$t('clearContent')">
-            <Icon icon="fluent:clear-formatting-20-filled" width="20" height="20"/>
+            <Icon icon="fluent:clear-formatting-20-regular" width="20" height="20"/>
             <span>{{ $t('clearAll') }}</span>
           </button>
           <div class="att-list" v-show="form.attachments.length">
@@ -1198,31 +1198,37 @@ function close() {
           }
         }
 
-        .att-add {
+        /* 附件/清空共用样式（用户 2026-11-21 要求统一 + 按压反馈）：
+           圆角 + 内边距，按下去有底色 + 缩放，不再像个平面；
+           hover 只在能悬停的设备上生效（触屏 :hover 会粘住） */
+        .att-add, .att-clear {
           cursor: pointer;
           background: transparent;
           border: none;
-          padding: 0;
+          padding: 6px 8px;
+          border-radius: 6px;
           display: flex;
           align-items: center;
           gap: 4px;
           font-size: 13px;
           white-space: nowrap;
           color: inherit;
+          transition: background-color 0.15s, transform 0.1s;
+        }
+
+        @media (hover: hover) {
+          .att-add:hover, .att-clear:hover {
+            background: var(--el-fill-color-light);
+          }
+        }
+
+        .att-add:active, .att-clear:active {
+          background: var(--el-fill-color);
+          transform: scale(0.95);
         }
 
         .att-clear {
-          cursor: pointer;
           margin-left: 12px;
-          background: transparent;
-          border: none;
-          padding: 0;
-          display: flex;
-          align-items: center;
-          gap: 4px;
-          font-size: 13px;
-          white-space: nowrap;
-          color: inherit;
         }
 
         .att-list {
