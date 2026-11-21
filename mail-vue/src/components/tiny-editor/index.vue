@@ -300,13 +300,18 @@ function destroyEditor() {
   margin: 0 !important;
 }
 
-/* 手机端工具栏按钮收紧左右内边距：5 个带文字按钮共 352px，
+/* 手机端工具栏按钮收紧：5 个带文字按钮共 352px，
    366px 窗口容器 336px，放不下会把全屏按钮切掉 16px；
-   内边距收到 4px 后约 322px，放得下，不用滑动 */
+   内边距 4px（已是 TinyMCE 默认，收了也没变）+ 文字标签右边 margin 清零
+   （.tox-tbtn__select-label 自带左右各 4px，左边留 4px 当图标文字间距），
+   每按钮省 4px，共省 20px，约 332px 放得下 */
 @media (max-width: 767px) {
   :deep(.tox-tbtn) {
     padding-left: 4px !important;
     padding-right: 4px !important;
+  }
+  :deep(.tox-tbtn .tox-tbtn__select-label) {
+    margin: 0 0 0 4px !important;
   }
 }
 
