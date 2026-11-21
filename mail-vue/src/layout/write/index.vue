@@ -774,6 +774,12 @@ function onWritePopstate() {
   }
   if (!writeHistoryPushed) return
   writeHistoryPushed = false
+  // 编辑器弹窗/全屏开着时，先关它、不关写信窗；占位已被 popstate 吃掉，补推一条
+  if (editor.value && editor.value.closeTopDialog && editor.value.closeTopDialog()) {
+    history.pushState({ ...history.state, cloudMailWrite: true }, '')
+    writeHistoryPushed = true
+    return
+  }
   close()
 }
 

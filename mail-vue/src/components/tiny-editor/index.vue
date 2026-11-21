@@ -17,7 +17,8 @@ defineExpose({
   focus,
   getContent,
   ensureInit,
-  whenReady
+  whenReady,
+  closeTopDialog
 })
 
 const props = defineProps({
@@ -242,6 +243,29 @@ function getContent() {
   // 且返回空，导致未改动回复也弹存草稿确认
   if (!editor.value || !isInitialized.value) return props.defValue
   return editor.value.getContent()
+}
+
+// 关最上层编辑器弹窗/全屏（返回键用）：有则关掉并返回 true，没有返回 false。
+// 弹窗先关（它在最上层），再退全屏。判断走 DOM：弹窗 .tox-dialog，
+// 全屏 .tox-tinymce.tox-fullscreen（TinyMCE 全屏时挂在编辑器容器上的类）。
+function closeTopDialog() {
+  if (!editor.value || !isInitialized.value) return false
+  const ed = editor.value
+  const dialog = document.querySelector('.tox-dialog')
+  if (dialog) {
+    if (ed.windowManager && typeof ed.windowManager.close === 'function') {
+      ed.windowManager.close()
+    } else {
+      const btn = dialog.querySelector('.tox-dialog__header button')
+      if (btn) btn.click()
+    }
+    return true
+  }
+  if (document.querySelector('.tox-tinymce.tox-fullscreen')) {
+    ed.execCommand('mceFullScreen')
+    return true
+  }
+  return false
 }
 
 function destroyEditor() {
