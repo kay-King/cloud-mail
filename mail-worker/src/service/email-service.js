@@ -749,7 +749,10 @@ const emailService = {
 			}
 		};
 
-		// 全部站内收件人走本地投递；存在站外收件人时优先 CF，其次 Resend，再次 Sendkit，再次 Brevo，最后 Mailjet。
+		// 临时（2026-11-23 起约一周，2026-11-30 恢复）：Mailjet 提到最前。
+		// Mailjet 客服要求先有至少一周常规真实发信才解除 10 封/小时上限，
+		// 所以这周站外邮件先走 Mailjet；原顺序是 CF → Resend → Sendkit → Brevo → Mailjet。
+		// 全部站内收件人走本地投递；存在站外收件人时优先 CF，其次 Mailjet，再次 Resend，再次 Sendkit，最后 Brevo。
 		// 多服务商同时配置、同时生效，设置页的服务商切换只切换看哪个的配置，不改变发送优先级。
 		// 选定一家后失败就直接抛错，不会自动换下一个服务商重试。
 		let deliveries;
@@ -757,6 +760,8 @@ const emailService = {
 			deliveries = this.sendInternal(c, context);
 		} else if (useCloudflareEmail) {
 			deliveries = this.sendCloudflare(c, context);
+		} else if (hasMailjet) {
+			deliveries = this.sendMailjet(c, context);
 		} else if (resendToken) {
 			deliveries = this.sendResend(c, context);
 		} else if (sendkitToken) {
