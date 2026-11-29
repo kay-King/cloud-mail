@@ -198,7 +198,10 @@ const attService = {
 			contentDisposition: `attachment`
 		})));
 
-		await orm(c).insert(att).values(attDataList).run();
+		// D1 单条语句参数上限 100：批量插入按每批 5 行分批，避免多附件/多内嵌图时报 too many SQL variables
+		for (let i = 0; i < attDataList.length; i += 5) {
+			await orm(c).insert(att).values(attDataList.slice(i, i + 5)).run();
+		}
 
 	},
 
@@ -226,7 +229,10 @@ const attService = {
 			delete attData.buff;
 		}
 
-		await orm(c).insert(att).values(attDataList).run();
+		// D1 单条语句参数上限 100：批量插入按每批 5 行分批，避免多附件/多内嵌图时报 too many SQL variables
+		for (let i = 0; i < attDataList.length; i += 5) {
+			await orm(c).insert(att).values(attDataList.slice(i, i + 5)).run();
+		}
 
 	},
 
