@@ -17,9 +17,9 @@ export default {
 
 		const url = new URL(req.url)
 
-		// 邮件图片代理：校验链接签名后，由 Worker 代拉外链图。
+		// 邮件图片代理：验证邮件正文包含目标 URL 后，由 Worker 代拉图片。
 		if (url.pathname === '/proxy') {
-			return proxyService.fetchImage(env, url.searchParams);
+			return proxyService.fetchImage({ env }, url.searchParams);
 		}
 
 		// 品牌头像：按发件域名取品牌 logo（Simple Icons），Worker 代拉并边缘缓存。

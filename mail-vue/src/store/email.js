@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { nextTick } from 'vue'
 import { EmailUnreadEnum } from '@/enums/email-enum.js'
-import { sanitizeEmailHtml } from '@/utils/email-html.js'
+import { proxyEmailImages, sanitizeEmailHtml } from '@/utils/email-html.js'
 
 // deleteIds 暂存集合：deleteIds 是全站「归属变更」信号，同一 tick 内多次直接赋值会
 // 合并成一次 watch 回调，后赋的值盖掉先赋的（F5）。push 时先并入集合再整体赋值，
@@ -70,7 +70,10 @@ export const useEmailStore = defineStore('email', {
             const currentId = this.contentData.email?.emailId
             for (const item of list) {
                 if (!item?.emailId) continue
-                if (item.content) item.content = sanitizeEmailHtml(item.content)
+                if (item.content) {
+                    item.content = sanitizeEmailHtml(item.content)
+                    item.content = proxyEmailImages(item.content, item.emailId)
+                }
                 if (!item.attList) item.attList = []
                 // 完整列表可能早于「标已读」返回，避免把本地已读状态盖回未读
                 const prev = this.detailMap[item.emailId]
