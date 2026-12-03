@@ -727,7 +727,7 @@
           <div style="font-size: 13px; margin: 15px 0 6px">Secret Key</div>
           <el-input type="text" :placeholder="$t('addMailjetSecretKeyDesc')" v-model="mailjetTokenForm.secretKey" @keyup.enter="saveMailjetToken"/>
           <div style="font-size: 13px; margin: 15px 0 6px">{{ $t('domain') }}</div>
-          <el-select v-model="mailjetTokenForm.domain" style="width: 100%" clearable :placeholder="mailjetDefaultLabel" @change="onMailjetDomainChange">
+          <el-select class="mailjet-domain-select" v-model="mailjetTokenForm.domain" style="width: 100%" clearable :placeholder="mailjetDefaultLabel" @change="onMailjetDomainChange">
             <el-option
                 v-for="item in settingStore.domainList"
                 :key="item"
@@ -3104,6 +3104,12 @@ function editSetting(settingForm, refreshStatus = true) {
 </script>
 
 <style scoped lang="scss">
+.mailjet-domain-select {
+  // 框里显示的是已认证域名（走 placeholder），颜色按正文走，不用占位符的灰色
+  :deep(.el-select__placeholder) {
+    color: var(--el-text-color-regular);
+  }
+}
 .mailjet-account-input {
   :deep(.el-input-group__append) {
     padding: 0 8px;
