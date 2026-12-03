@@ -715,9 +715,11 @@
           <div style="font-size: 13px; margin: 0 0 6px">{{ $t('mailjetAccountLabel') }}</div>
           <el-input class="mailjet-account-input" type="text" :placeholder="$t('mailjetAccountManualDesc')" v-model="mailjetTokenForm.accountEmail" @keyup.enter="saveMailjetToken">
             <template #append>
-              <el-button :loading="mailjetAccountState === 'loading'" @click="refreshMailjetAccount">
-                <Icon icon="mdi:refresh" width="16" height="16"/>
-              </el-button>
+              <el-tooltip :hide-after="0" effect="dark" :content="$t('mailjetRefreshAccount')">
+                <el-button :loading="mailjetAccountState === 'loading'" @click="refreshMailjetAccount">
+                  <Icon icon="mdi:refresh" width="16" height="16"/>
+                </el-button>
+              </el-tooltip>
             </template>
           </el-input>
           <div style="font-size: 13px; margin: 15px 0 6px">API Key</div>

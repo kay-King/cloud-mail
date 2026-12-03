@@ -470,6 +470,7 @@ const en = {
     mailjetAccountKeyNote: 'Key pairs are stored per domain; the default pair covers domains without their own, and unauthenticated domains are silently dropped by Mailjet',
     mailjetDomainUnauthed: 'not authenticated in Mailjet',
     mailjetNoAuthedDomains: 'No authenticated domains',
+    mailjetRefreshAccount: 'Fetch account again',
     mailjetAccountLabel: 'Mailjet account',
     mailjetAccountLoading: 'Checking…',
     mailjetAccountNotConfigured: 'Not configured',
