@@ -713,7 +713,7 @@
         <form @submit.prevent>
           <div style="font-size: 12px; color: var(--el-text-color-secondary); margin-bottom: 12px">{{ $t('mailjetAccountKeyNote') }}</div>
           <div style="font-size: 13px; margin: 0 0 6px">{{ $t('mailjetAccountLabel') }}</div>
-          <el-input type="text" :placeholder="$t('mailjetAccountManualDesc')" v-model="mailjetTokenForm.accountEmail" @keyup.enter="saveMailjetToken">
+          <el-input class="mailjet-account-input" type="text" :placeholder="$t('mailjetAccountManualDesc')" v-model="mailjetTokenForm.accountEmail" @keyup.enter="saveMailjetToken">
             <template #append>
               <el-button :loading="mailjetAccountState === 'loading'" @click="refreshMailjetAccount">
                 <Icon icon="mdi:refresh" width="16" height="16"/>
@@ -3103,6 +3103,18 @@ function editSetting(settingForm, refreshStatus = true) {
 </script>
 
 <style scoped lang="scss">
+.mailjet-account-input {
+  :deep(.el-input-group__append) {
+    padding: 0 8px;
+    .el-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      margin: 0;
+    }
+  }
+}
 .settings-container {
   height: 100%;
   overflow: hidden;
