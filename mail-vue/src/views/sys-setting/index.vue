@@ -219,6 +219,11 @@
                   <el-select v-model="domainProviderDomain" style="width: 140px">
                     <el-option v-for="item in settingStore.domainList" :key="item" :label="item" :value="item.slice(1)"/>
                   </el-select>
+                </div>
+              </div>
+              <div class="setting-item">
+                <div class="domain-provider-name"><span :title="domainProviderDomain ? '@' + domainProviderDomain : ''">{{ domainProviderDomain ? '@' + domainProviderDomain : '' }}</span></div>
+                <div>
                   <el-button class="opt-button" style="margin-top: 0" @click="showDomainProviderList = true" size="small"
                              type="primary">
                     <Icon icon="fluent:list-20-regular" width="18" height="18"/>
@@ -759,7 +764,7 @@
           <el-button type="primary" :loading="settingLoading" @click="saveMailjetToken">{{ $t('save') }}</el-button>
         </form>
       </el-dialog>
-      <!-- 域名默认服务商：弹窗里改、保存才生效；服务商清空保存等于删掉该域名的默认设置 -->
+      <!-- 默认发信服务商：弹窗里改、保存才生效；服务商清空保存等于删掉该域名的默认设置 -->
       <el-dialog v-model="domainProviderFormShow" :title="$t('domainSendProvider')" width="340" @closed="cleanDomainProviderForm">
         <form @submit.prevent>
           <div style="font-size: 13px; margin: 0 0 6px">{{ $t('domain') }}</div>
@@ -2872,7 +2877,7 @@ function cleanMailjetTokenForm() {
   mailjetTokenForm.accountEmail = ''
 }
 
-// 域名默认服务商：弹窗里改、保存才生效；服务商清空保存等于删掉该域名的默认设置
+// 默认发信服务商：弹窗里改、保存才生效；服务商清空保存等于删掉该域名的默认设置
 const domainProviderForm = reactive({domain: '', provider: ''})
 const domainProviderMap = computed(() => setting.value.sendProviderConfig?.domainSendProvider || {})
 const domainProviderLabels = {cloudflare: 'Cloudflare', resend: 'Resend', sendkit: 'Sendkit', brevo: 'Brevo', mailjet: 'Mailjet'}
@@ -3684,6 +3689,17 @@ function editSetting(settingForm, refreshStatus = true) {
 
 .opt-button {
   width: fit-content !important;
+}
+
+.domain-provider-name {
+  min-width: 0;
+}
+
+.domain-provider-name span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .email-prefix {
