@@ -996,11 +996,13 @@ Authorization: &lt;secret&gt;</pre>
       </el-dialog>
       <el-dialog class="resend-table" v-model="showMailjetList" :title="$t('mailjetTokenList')">
         <el-table :data="mailjetList">
-          <el-table-column :min-width="emailColumnWidth" property="domain" :label="$t('domain')"
-                           :show-overflow-tooltip="true"/>
           <el-table-column :min-width="emailColumnWidth" property="account" :label="$t('mailjetAccountLabel')"
                            :show-overflow-tooltip="true"/>
-          <el-table-column :width="tokenColumnWidth" property="apiKey" label="API Key" fixed="right"
+          <el-table-column :min-width="emailColumnWidth" property="domain" :label="$t('domain')"
+                           :show-overflow-tooltip="true"/>
+          <el-table-column :width="tokenColumnWidth" property="apiKey" label="API Key"
+                           :show-overflow-tooltip="true"/>
+          <el-table-column :width="tokenColumnWidth" property="secretKey" label="Secret Key" fixed="right"
                            :show-overflow-tooltip="true"/>
         </el-table>
       </el-dialog>
@@ -1548,13 +1550,20 @@ function mailjetDomainAuthed(domain) {
   const domains = mailjetAccounts.value[mailjetTokenForm.domain]?.domains || []
   return domains.includes(domain)
 }
-const mailjetList = computed(() => Object.entries(setting.value.mailjetConfig?.pairs || {}).map(([domain, v]) => ({
-  domain: domain === '*'
-    ? ((mailjetAccounts.value[domain]?.domains || []).join(', ') || t('mailjetAllDomains'))
-    : domain,
-  account: mailjetAccountOf(domain),
-  apiKey: v.apiKey || '',
-})))
+const mailjetList = computed(() => {
+  // 一行一个已认证域名：按账号展开，账号/密钥在该账号的每个域名行重复显示
+  const rows = []
+  for (const [domain, v] of Object.entries(setting.value.mailjetConfig?.pairs || {})) {
+    const authed = mailjetAccounts.value[domain]?.domains || []
+    const base = { account: mailjetAccountOf(domain), apiKey: v.apiKey || '', secretKey: v.secretKey || '' }
+    if (authed.length) {
+      for (const d of authed) rows.push({ ...base, domain: d })
+    } else {
+      rows.push({ ...base, domain: domain === '*' ? t('mailjetAllDomains') : domain })
+    }
+  }
+  return rows
+})
 const turnstileForm = reactive({
   siteKey: '',
   secretKey: ''
