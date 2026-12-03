@@ -1002,7 +1002,7 @@ Authorization: &lt;secret&gt;</pre>
         </el-table>
       </el-dialog>
       <el-dialog class="resend-table" v-model="showMailjetList" :title="$t('mailjetTokenList')">
-        <el-table :data="mailjetList">
+        <el-table :data="mailjetList" @row-click="editMailjetPair" :row-style="{ cursor: 'pointer' }">
           <el-table-column :min-width="emailColumnWidth" property="account" :label="$t('mailjetAccountLabel')"
                            :show-overflow-tooltip="true"/>
           <el-table-column :min-width="emailColumnWidth" property="domain" :label="$t('domain')"
@@ -1562,7 +1562,7 @@ const mailjetList = computed(() => {
   const rows = []
   for (const [domain, v] of Object.entries(setting.value.mailjetConfig?.pairs || {})) {
     const authed = mailjetAccounts.value[domain]?.domains || []
-    const base = { account: mailjetAccountOf(domain), apiKey: v.apiKey || '', secretKey: v.secretKey || '' }
+    const base = { pairDomain: domain, account: mailjetAccountOf(domain), apiKey: v.apiKey || '', secretKey: v.secretKey || '' }
     if (authed.length) {
       for (const d of authed) rows.push({ ...base, domain: d })
     } else {
@@ -2682,6 +2682,15 @@ function fillMailjetForm(domain) {
   mailjetTokenForm.apiKey = pair.apiKey || ''
   mailjetTokenForm.secretKey = pair.secretKey || ''
   mailjetTokenForm.accountEmail = pair.accountEmail || ''
+}
+
+// 列表点行编辑已保存的密钥对：打开填写弹窗并预填该对
+function editMailjetPair(row) {
+  showMailjetList.value = false
+  fillMailjetForm(row.pairDomain)
+  const email = mailjetAccounts.value[row.pairDomain]?.email
+  if (email && !mailjetTokenForm.accountEmail) mailjetTokenForm.accountEmail = email
+  mailjetTokenFormShow.value = true
 }
 
 function onMailjetDomainChange(domain) {
