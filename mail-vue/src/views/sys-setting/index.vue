@@ -713,7 +713,7 @@
         <form @submit.prevent>
           <div style="font-size: 12px; color: var(--el-text-color-secondary); margin-bottom: 12px">{{ $t('mailjetAccountKeyNote') }}</div>
           <div style="font-size: 13px; margin: 0 0 6px">{{ $t('mailjetAccountLabel') }}</div>
-          <el-input class="mailjet-account-input" type="text" :placeholder="$t('mailjetAccountManualDesc')" v-model="mailjetTokenForm.accountEmail" @keyup.enter="saveMailjetToken">
+          <el-input class="mailjet-account-input" type="text" :placeholder="mailjetAccountState === 'loading' ? $t('mailjetAccountLoading') : $t('mailjetAccountManualDesc')" v-model="mailjetTokenForm.accountEmail" @keyup.enter="saveMailjetToken">
             <template #append>
               <el-tooltip :hide-after="0" effect="dark" :content="$t('mailjetRefreshAccount')">
                 <el-button :loading="mailjetAccountState === 'loading'" @click="refreshMailjetAccount">
