@@ -2718,8 +2718,9 @@ const mailjetDefaultLabel = computed(() => {
 })
 
 function refreshMailjetAccount() {
-  // 手动刷新：强制重新获取，并覆盖账号框
+  // 手动刷新：强制重新获取账号与已认证域名，覆盖账号框（先清空，获取中可见）
   const cacheKey = JSON.stringify(setting.value.mailjetConfig?.pairs || {})
+  mailjetTokenForm.accountEmail = ''
   mailjetAccountState.value = 'loading'
   mailjetAccount().then(data => {
     mailjetAccounts.value = data?.pairs || {}
