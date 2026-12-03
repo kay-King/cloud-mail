@@ -679,7 +679,11 @@ const emailService = {
 		const resendToken = resendTokens[domain];
 		const sendkitToken = (sendkitTokens || {})[domain];
 		const brevoToken = (brevoTokens || {})[domain];
-		const hasMailjet = !!(mailjetConfig.apiKey && mailjetConfig.secretKey);
+		// Mailjet 多对密钥按发件域名选对：该域名的对优先，其次全部域名默认对('*')，只配了一对时用那一对
+		const mjPairs = mailjetConfig.pairs || {};
+		const mjPair = mjPairs[domain] || mjPairs['*'] || (Object.keys(mjPairs).length === 1 ? Object.values(mjPairs)[0] : null);
+		const mailjetPair = (mjPair && mjPair.apiKey && mjPair.secretKey) ? mjPair : null;
+		const hasMailjet = !!mailjetPair;
 		const useCloudflareEmail = !!c.env.email;
 
 		//如果接收方存在站外邮箱，又没有发信服务
@@ -737,7 +741,7 @@ const emailService = {
 
 		// sendParams 用于渠道请求，saveParams 保留保存记录所需的账号、权限和附件数据。
 		const context = {
-			separate, allInternal, useCloudflareEmail, resendToken, sendkitToken, brevoToken, mailjetConfig, sendParams,
+			separate, allInternal, useCloudflareEmail, resendToken, sendkitToken, brevoToken, mailjetConfig: mailjetPair, sendParams,
 			skipForward: params.skipForward === true,
 			saveParams: {
 				accountId, userId, name, subject, text, html,

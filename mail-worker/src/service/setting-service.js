@@ -311,15 +311,20 @@ const settingService = {
 
 	// Mailjet 配置读值（mailjet_config 打包后）：账号级一对密钥（各域名共用），不是按域名 token 表。
 	mailjetConfig(setting) {
+		// 多对密钥：pairs 按域名存（'*' 为全部域名共用的默认对）；旧版单对 apiKey/secretKey 自动迁成默认对
 		const m = setting?.mailjetConfig;
-		const pick = (key, def) => {
-			if (m && typeof m === 'object' && m[key] !== undefined && m[key] !== null) return m[key];
-			return def;
-		};
-		return {
-			apiKey: pick('apiKey', ''),
-			secretKey: pick('secretKey', '')
-		};
+		const pairs = {};
+		if (m && typeof m === 'object') {
+			if (m.pairs && typeof m.pairs === 'object') {
+				for (const [d, v] of Object.entries(m.pairs)) {
+					if (v && typeof v === 'object') pairs[d] = { apiKey: v.apiKey || '', secretKey: v.secretKey || '', accountEmail: v.accountEmail || '' };
+				}
+			}
+			if (!Object.keys(pairs).length && (m.apiKey || m.secretKey)) {
+				pairs['*'] = { apiKey: m.apiKey || '', secretKey: m.secretKey || '', accountEmail: m.accountEmail || '' };
+			}
+		}
+		return { pairs };
 	},
 
 	async query(c) {
@@ -395,11 +400,14 @@ const settingService = {
 			settingRow.brevoTokens[key] = `${settingRow.brevoTokens[key].slice(0, 12)}******`;
 		});
 
-		// Mailjet 密钥脱敏：账号级一对密钥在 mailjetConfig 对象里
-		const _mj = settingRow.mailjetConfig || {};
-		for (const k of ['apiKey', 'secretKey']) {
-			if (_mj[k]) _mj[k] = `${String(_mj[k]).slice(0, 12)}******`;
+		// Mailjet 密钥脱敏：多对密钥在 mailjetConfig.pairs 里（旧版单对先归一成默认对再脱敏）
+		const _mj = settingService.mailjetConfig(settingRow);
+		for (const v of Object.values(_mj.pairs)) {
+			for (const k of ['apiKey', 'secretKey']) {
+				if (v[k]) v[k] = `${String(v[k]).slice(0, 12)}******`;
+			}
 		}
+		settingRow.mailjetConfig = _mj;
 
 		// 附件密钥脱敏：新格式在 attStorage 对象里，旧缓存是平铺字段，两边都脱敏
 		const _as = settingRow.attStorage || {};
@@ -593,6 +601,22 @@ const settingService = {
 				// 带 ****** 的是前端回显的脱敏值，不是真实密钥，跳过不覆盖
 				if (typeof v === 'string' && v.includes('******')) continue;
 				mailjetConfig[k] = v;
+			}
+			// 多对密钥 pairs 嵌套合并：每对的脱敏字段跳过（保留已存真实值），其余字段覆盖；清空一对的密钥等于删掉这对
+			if (params.mailjetConfig.pairs && typeof params.mailjetConfig.pairs === 'object') {
+				const oldPairs = settingService.mailjetConfig(settingData).pairs;
+				const newPairs = {};
+				for (const [d, v] of Object.entries(params.mailjetConfig.pairs)) {
+					if (!v || typeof v !== 'object') continue;
+					const old = oldPairs[d] || {};
+					const pair = {};
+					for (const f of ['apiKey', 'secretKey', 'accountEmail']) {
+						const val = v[f];
+						pair[f] = (typeof val === 'string' && val.includes('******')) ? (old[f] || '') : (val || '');
+					}
+					if (pair.apiKey || pair.secretKey) newPairs[d] = pair;
+				}
+				mailjetConfig = { pairs: newPairs };
 			}
 		}
 

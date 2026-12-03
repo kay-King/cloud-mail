@@ -708,14 +708,25 @@
           <el-button type="primary" :loading="settingLoading" @click="saveBrevoToken">{{ $t('save') }}</el-button>
         </form>
       </el-dialog>
-      <!-- Mailjet 是账号级一对密钥（各域名共用），没有按域名列表；打开即预填脱敏值，改了才保存，清空则删除 -->
+      <!-- Mailjet 多对密钥：按域名各存一对（全部域名为默认对）；打开即预填脱敏值，改了才保存，清空一对的密钥则删掉这对 -->
       <el-dialog v-model="mailjetTokenFormShow" :title="$t('mailjetToken')" width="340" @closed="cleanMailjetTokenForm">
         <form @submit.prevent>
           <div style="font-size: 12px; color: var(--el-text-color-secondary); margin-bottom: 12px">{{ $t('mailjetAccountKeyNote') }}<br>{{ $t('mailjetAccountLabel') }}：{{ mailjetAccountText }}</div>
-          <div style="font-size: 13px; margin-bottom: 6px">API Key</div>
+          <el-select v-model="mailjetTokenForm.domain" style="width: 100%" @change="onMailjetDomainChange">
+            <el-option :label="$t('mailjetAllDomains')" value="*"/>
+            <el-option
+                v-for="item in settingStore.domainList"
+                :key="item"
+                :label="item"
+                :value="item.slice(1)"
+            />
+          </el-select>
+          <div style="font-size: 13px; margin: 15px 0 6px">API Key</div>
           <el-input type="text" :placeholder="$t('addMailjetApiKeyDesc')" v-model="mailjetTokenForm.apiKey" @keyup.enter="saveMailjetToken"/>
           <div style="font-size: 13px; margin: 15px 0 6px">Secret Key</div>
           <el-input type="text" :placeholder="$t('addMailjetSecretKeyDesc')" v-model="mailjetTokenForm.secretKey" @keyup.enter="saveMailjetToken"/>
+          <div style="font-size: 13px; margin: 15px 0 6px">{{ $t('mailjetAccountLabel') }}</div>
+          <el-input type="text" :placeholder="$t('mailjetAccountManualDesc')" v-model="mailjetTokenForm.accountEmail" @keyup.enter="saveMailjetToken"/>
           <el-button type="primary" :loading="settingLoading" @click="saveMailjetToken">{{ $t('save') }}</el-button>
         </form>
       </el-dialog>
@@ -980,6 +991,16 @@ Authorization: &lt;secret&gt;</pre>
           <el-table-column :min-width="emailColumnWidth" property="key" :label="$t('domain')"
                            :show-overflow-tooltip="true"/>
           <el-table-column :width="tokenColumnWidth" property="value" label="API Key" fixed="right"
+                           :show-overflow-tooltip="true"/>
+        </el-table>
+      </el-dialog>
+      <el-dialog class="resend-table" v-model="showMailjetList" :title="$t('mailjetTokenList')">
+        <el-table :data="mailjetList">
+          <el-table-column :min-width="emailColumnWidth" property="domain" :label="$t('domain')"
+                           :show-overflow-tooltip="true"/>
+          <el-table-column :min-width="emailColumnWidth" property="account" :label="$t('mailjetAccountLabel')"
+                           :show-overflow-tooltip="true"/>
+          <el-table-column :width="tokenColumnWidth" property="apiKey" label="API Key" fixed="right"
                            :show-overflow-tooltip="true"/>
         </el-table>
       </el-dialog>
@@ -1494,21 +1515,38 @@ const brevoTokenForm = reactive({
   domain: '',
   token: '',
 })
-// Mailjet 是账号级一对密钥，没有域名概念；打开弹窗时预填脱敏值（后端合并时跳过 ******，原样保存等于不改）
+// Mailjet 多对密钥：按域名各存一对（'*' 为全部域名默认对）；打开弹窗时预填脱敏值（后端合并时跳过 ******，原样保存等于不改）
 const mailjetTokenForm = reactive({
+  domain: '*',
   apiKey: '',
   secretKey: '',
+  accountEmail: '',
 })
-// Mailjet 账号识别：打开弹窗时向后端查已存密钥对属于哪个 Mailjet 账号（后端实时调 Mailjet 接口，不写死）
+// Mailjet 账号识别：后端逐对实时查所属账号邮箱；查不到时退回手动填写的账号邮箱
 const mailjetAccountState = ref('')
-const mailjetAccountEmail = ref('')
+const mailjetAccounts = ref({})
+function mailjetAccountOf(domain) {
+  const a = mailjetAccounts.value[domain]
+  if (a?.email) return a.email
+  if (a?.manualEmail) return a.manualEmail
+  const manual = setting.value.mailjetConfig?.pairs?.[domain]?.accountEmail
+  return manual || ''
+}
 const mailjetAccountText = computed(() => {
+  const pair = setting.value.mailjetConfig?.pairs?.[mailjetTokenForm.domain]
+  if (!pair) return t('mailjetAccountNotConfigured')
   if (mailjetAccountState.value === 'loading') return t('mailjetAccountLoading')
-  if (mailjetAccountState.value === 'ok') return mailjetAccountEmail.value
-  if (mailjetAccountState.value === 'none') return t('mailjetAccountNotConfigured')
+  const email = mailjetAccountOf(mailjetTokenForm.domain)
+  if (email) return email
   if (mailjetAccountState.value === 'fail') return t('mailjetAccountQueryFailed')
   return ''
 })
+const showMailjetList = ref(false)
+const mailjetList = computed(() => Object.entries(setting.value.mailjetConfig?.pairs || {}).map(([domain, v]) => ({
+  domain: domain === '*' ? t('mailjetAllDomains') : domain,
+  account: mailjetAccountOf(domain),
+  apiKey: v.apiKey || '',
+})))
 const turnstileForm = reactive({
   siteKey: '',
   secretKey: ''
@@ -2030,12 +2068,12 @@ function pickDefaultSendProvider() {
   if (Object.keys(setting.value.resendTokens || {}).length > 0) manageProvider.value = 'resend'
   else if (Object.keys(setting.value.sendkitTokens || {}).length > 0) manageProvider.value = 'sendkit'
   else if (Object.keys(setting.value.brevoTokens || {}).length > 0) manageProvider.value = 'brevo'
-  else if (setting.value.mailjetConfig?.apiKey) manageProvider.value = 'mailjet'
+  else if (Object.keys(setting.value.mailjetConfig?.pairs || {}).length > 0) manageProvider.value = 'mailjet'
 }
 
-// 服务商是否配了密钥（Resend/Sendkit/Brevo 至少一个域名；Mailjet 是账号级一对密钥，看 apiKey）
+// 服务商是否配了密钥（Resend/Sendkit/Brevo 至少一个域名；Mailjet 看 pairs 里有没有密钥对）
 function sendProviderConfigured(p) {
-  if (p === 'mailjet') return !!setting.value.mailjetConfig?.apiKey
+  if (p === 'mailjet') return Object.keys(setting.value.mailjetConfig?.pairs || {}).length > 0
   const tokens = p === 'resend' ? setting.value.resendTokens
     : p === 'sendkit' ? setting.value.sendkitTokens
     : setting.value.brevoTokens
@@ -2059,8 +2097,7 @@ function openSendProviderList() {
   if (manageProvider.value === 'resend') openResendList()
   else if (manageProvider.value === 'sendkit') openSendkitList()
   else if (manageProvider.value === 'brevo') openBrevoList()
-  // Mailjet 没有按域名列表，查看与新增都是同一个密钥弹窗
-  else if (manageProvider.value === 'mailjet') openMailjetForm()
+  else if (manageProvider.value === 'mailjet') openMailjetList()
 }
 
 function openSendProviderForm() {
@@ -2602,26 +2639,38 @@ function openBrevoForm() {
   brevoTokenFormShow.value = true
 }
 
-function openMailjetForm() {
-  const m = setting.value.mailjetConfig || {}
-  mailjetTokenForm.apiKey = m.apiKey || ''
-  mailjetTokenForm.secretKey = m.secretKey || ''
-  mailjetTokenFormShow.value = true
-  // 查已存密钥对属于哪个 Mailjet 账号（后端实时调 Mailjet 接口识别，不写死）
+function fetchMailjetAccounts() {
   mailjetAccountState.value = 'loading'
-  mailjetAccountEmail.value = ''
   mailjetAccount().then(data => {
-    if (!data?.configured) {
-      mailjetAccountState.value = 'none'
-    } else if (data.email) {
-      mailjetAccountEmail.value = data.email
-      mailjetAccountState.value = 'ok'
-    } else {
-      mailjetAccountState.value = 'fail'
-    }
+    mailjetAccounts.value = data?.pairs || {}
+    mailjetAccountState.value = 'ok'
   }).catch(() => {
     mailjetAccountState.value = 'fail'
   })
+}
+
+function fillMailjetForm(domain) {
+  const pair = setting.value.mailjetConfig?.pairs?.[domain] || {}
+  mailjetTokenForm.domain = domain
+  mailjetTokenForm.apiKey = pair.apiKey || ''
+  mailjetTokenForm.secretKey = pair.secretKey || ''
+  mailjetTokenForm.accountEmail = pair.accountEmail || ''
+}
+
+function onMailjetDomainChange(domain) {
+  fillMailjetForm(domain)
+}
+
+function openMailjetForm() {
+  const pairs = setting.value.mailjetConfig?.pairs || {}
+  fillMailjetForm(pairs['*'] ? '*' : (Object.keys(pairs)[0] || '*'))
+  mailjetTokenFormShow.value = true
+  fetchMailjetAccounts()
+}
+
+function openMailjetList() {
+  showMailjetList.value = true
+  fetchMailjetAccounts()
 }
 
 function openBlackListForm() {
@@ -2660,7 +2709,13 @@ function saveBrevoToken() {
 }
 
 function saveMailjetToken() {
-  editSetting({mailjetConfig: {apiKey: mailjetTokenForm.apiKey, secretKey: mailjetTokenForm.secretKey}})
+  const pairs = {...(setting.value.mailjetConfig?.pairs || {})}
+  pairs[mailjetTokenForm.domain] = {
+    apiKey: mailjetTokenForm.apiKey,
+    secretKey: mailjetTokenForm.secretKey,
+    accountEmail: mailjetTokenForm.accountEmail,
+  }
+  editSetting({mailjetConfig: {pairs}})
 }
 
 function backupSetting() {
@@ -2686,8 +2741,10 @@ function cleanBrevoTokenForm() {
 }
 
 function cleanMailjetTokenForm() {
+  mailjetTokenForm.domain = '*'
   mailjetTokenForm.apiKey = ''
   mailjetTokenForm.secretKey = ''
+  mailjetTokenForm.accountEmail = ''
 }
 
 function beforeChange() {

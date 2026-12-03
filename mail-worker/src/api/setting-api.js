@@ -84,24 +84,26 @@ app.get('/setting/query', async (c) => {
 
 // Mailjet 账号识别：用已存的账号级密钥对向 Mailjet 查账号邮箱，供设置页弹窗展示；不返回密钥本身
 app.get('/setting/mailjetAccount', async (c) => {
+	// 逐对用已存密钥实时查 Mailjet 所属账号邮箱（不写死）；查不到时前端退回手动填写的 accountEmail
 	const setting = await settingService.query(c);
-	const mj = settingService.mailjetConfig(setting);
-	if (!mj.apiKey || !mj.secretKey) {
-		return c.json(result.ok({ configured: false, email: '' }));
-	}
-	try {
-		const resp = await fetch('https://api.mailjet.com/v3/REST/user', {
-			headers: { Authorization: 'Basic ' + btoa(mj.apiKey + ':' + mj.secretKey) }
-		});
-		if (!resp.ok) {
-			return c.json(result.ok({ configured: true, email: '' }));
+	const { pairs } = settingService.mailjetConfig(setting);
+	const out = {};
+	await Promise.all(Object.entries(pairs).map(async ([d, v]) => {
+		let email = '';
+		if (v.apiKey && v.secretKey) {
+			try {
+				const resp = await fetch('https://api.mailjet.com/v3/REST/user', {
+					headers: { Authorization: 'Basic ' + btoa(v.apiKey + ':' + v.secretKey) }
+				});
+				if (resp.ok) {
+					const data = await resp.json();
+					email = data?.Data?.[0]?.Email || '';
+				}
+			} catch {}
 		}
-		const data = await resp.json();
-		const email = data?.Data?.[0]?.Email || '';
-		return c.json(result.ok({ configured: true, email }));
-	} catch {
-		return c.json(result.ok({ configured: true, email: '' }));
-	}
+		out[d] = { email, manualEmail: v.accountEmail || '' };
+	}));
+	return c.json(result.ok({ pairs: out }));
 });
 
 app.get('/setting/websiteConfig', async (c) => {
