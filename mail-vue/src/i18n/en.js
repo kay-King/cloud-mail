@@ -467,7 +467,7 @@ const en = {
     addBrevoTokenDesc: 'Input to add; leave empty to delete',
     addMailjetApiKeyDesc: 'Enter API Key to update; clear to delete',
     addMailjetSecretKeyDesc: 'Enter Secret Key to update; clear to delete',
-    mailjetAccountKeyNote: 'Key pairs are stored per domain; the default pair covers domains without their own, and unauthenticated domains are silently dropped by Mailjet',
+    mailjetAccountKeyNote: 'Keys are bound to the Mailjet account, and one account can authenticate multiple domains; the domain box shows authenticated domains, and unauthenticated domains are silently dropped by Mailjet',
     mailjetDomainUnauthed: 'not authenticated in Mailjet',
     mailjetNoAuthedDomains: 'No authenticated domains',
     mailjetRefreshAccount: 'Fetch account again',

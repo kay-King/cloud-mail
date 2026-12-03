@@ -467,7 +467,7 @@ const zh = {
     addBrevoTokenDesc: '输入内容添加，不填则删除',
     addMailjetApiKeyDesc: '输入 API Key 修改，清空则删除',
     addMailjetSecretKeyDesc: '输入 Secret Key 修改，清空则删除',
-    mailjetAccountKeyNote: '按域名存密钥对；默认对给未单独配的域名兜底，未认证域名发信会被 Mailjet 静默丢弃',
+    mailjetAccountKeyNote: '密钥与 Mailjet 账号绑定，一个账号可认证多个域名；域名框显示的是已认证域名，未认证的域名发信会被 Mailjet 静默丢弃',
     mailjetDomainUnauthed: 'Mailjet 未认证',
     mailjetNoAuthedDomains: '无已认证域名',
     mailjetRefreshAccount: '重新获取账号',
