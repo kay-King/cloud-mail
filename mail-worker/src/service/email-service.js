@@ -757,6 +757,9 @@ const emailService = {
 			deliveries = this.sendInternal(c, context);
 		} else if (useCloudflareEmail) {
 			deliveries = this.sendCloudflare(c, context);
+		} else if (hasMailjet) {
+			// 临时（2026-12-03 起约一周）：Mailjet 优先攒真实发信记录，Compliance 要求样本更大后再复查 10 封/小时上限；到期恢复原顺序。
+			deliveries = this.sendMailjet(c, context);
 		} else if (resendToken) {
 			deliveries = this.sendResend(c, context);
 		} else if (sendkitToken) {
