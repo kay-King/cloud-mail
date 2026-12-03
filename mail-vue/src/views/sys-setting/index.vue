@@ -1534,6 +1534,8 @@ const mailjetTokenForm = reactive({
 })
 // Mailjet 账号识别：后端逐对实时查所属账号邮箱；查不到时退回手动填写的账号邮箱
 const mailjetAccountState = ref('')
+// 上次成功获取账号/已认证域名时对应的密钥对指纹；密钥没变就复用，不重复请求
+let mailjetAccountsCacheKey = ''
 const mailjetAccounts = ref({})
 function mailjetAccountOf(domain) {
   const a = mailjetAccounts.value[domain]
@@ -2664,11 +2666,19 @@ function openBrevoForm() {
   brevoTokenFormShow.value = true
 }
 
-function fetchMailjetAccounts() {
+function fetchMailjetAccounts(force = false) {
+  const cacheKey = JSON.stringify(setting.value.mailjetConfig?.pairs || {})
+  if (!force && cacheKey === mailjetAccountsCacheKey && mailjetAccountState.value === 'ok') {
+    // 密钥没变，复用上次结果，只补账号框自动填
+    const email = mailjetAccounts.value[mailjetTokenForm.domain || '*']?.email
+    if (email && !mailjetTokenForm.accountEmail) mailjetTokenForm.accountEmail = email
+    return
+  }
   mailjetAccountState.value = 'loading'
   mailjetAccount().then(data => {
     mailjetAccounts.value = data?.pairs || {}
     mailjetAccountState.value = 'ok'
+    mailjetAccountsCacheKey = cacheKey
     // 账号框自动填查到的账号（手动填过的不覆盖）
     const email = mailjetAccounts.value[mailjetTokenForm.domain || '*']?.email
     if (email && !mailjetTokenForm.accountEmail) mailjetTokenForm.accountEmail = email
@@ -2702,15 +2712,19 @@ function onMailjetDomainChange(domain) {
 
 // 域名框（默认对）显示当前密钥对已认证的域名，; 分隔；一个都没有时提示无已认证域名
 const mailjetDefaultLabel = computed(() => {
+  if (mailjetAccountState.value === 'loading' || mailjetAccountState.value === '') return t('mailjetAccountLoading')
   const domains = mailjetAccounts.value[mailjetTokenForm.domain || '*']?.domains || []
   return domains.length ? domains.join('; ') : t('mailjetNoAuthedDomains')
 })
 
 function refreshMailjetAccount() {
+  // 手动刷新：强制重新获取，并覆盖账号框
+  const cacheKey = JSON.stringify(setting.value.mailjetConfig?.pairs || {})
   mailjetAccountState.value = 'loading'
   mailjetAccount().then(data => {
     mailjetAccounts.value = data?.pairs || {}
     mailjetAccountState.value = 'ok'
+    mailjetAccountsCacheKey = cacheKey
     const email = mailjetAccounts.value[mailjetTokenForm.domain || '*']?.email
     if (email) mailjetTokenForm.accountEmail = email
   }).catch(() => {
@@ -2766,6 +2780,7 @@ function saveBrevoToken() {
 }
 
 function saveMailjetToken() {
+  mailjetAccountsCacheKey = ''
   const pairs = {...(setting.value.mailjetConfig?.pairs || {})}
   pairs[mailjetTokenForm.domain || '*'] = {
     apiKey: mailjetTokenForm.apiKey,
