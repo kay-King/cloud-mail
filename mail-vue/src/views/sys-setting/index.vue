@@ -711,9 +711,22 @@
       <!-- Mailjet 多对密钥：按域名各存一对（全部域名为默认对）；打开即预填脱敏值，改了才保存，清空一对的密钥则删掉这对 -->
       <el-dialog v-model="mailjetTokenFormShow" :title="$t('mailjetToken')" width="340" @closed="cleanMailjetTokenForm">
         <form @submit.prevent>
-          <div style="font-size: 12px; color: var(--el-text-color-secondary); margin-bottom: 12px">{{ $t('mailjetAccountKeyNote') }}<br>{{ $t('mailjetAccountLabel') }}：{{ mailjetAccountText }}</div>
+          <div style="font-size: 12px; color: var(--el-text-color-secondary); margin-bottom: 12px">{{ $t('mailjetAccountKeyNote') }}</div>
+          <div style="font-size: 13px; margin: 0 0 6px">{{ $t('mailjetAccountLabel') }}</div>
+          <el-input type="text" :placeholder="$t('mailjetAccountManualDesc')" v-model="mailjetTokenForm.accountEmail" @keyup.enter="saveMailjetToken">
+            <template #append>
+              <el-button :loading="mailjetAccountState === 'loading'" @click="refreshMailjetAccount">
+                <Icon icon="mdi:refresh" width="16" height="16"/>
+              </el-button>
+            </template>
+          </el-input>
+          <div style="font-size: 13px; margin: 15px 0 6px">API Key</div>
+          <el-input type="text" :placeholder="$t('addMailjetApiKeyDesc')" v-model="mailjetTokenForm.apiKey" @keyup.enter="saveMailjetToken"/>
+          <div style="font-size: 13px; margin: 15px 0 6px">Secret Key</div>
+          <el-input type="text" :placeholder="$t('addMailjetSecretKeyDesc')" v-model="mailjetTokenForm.secretKey" @keyup.enter="saveMailjetToken"/>
+          <div style="font-size: 13px; margin: 15px 0 6px">{{ $t('domain') }}</div>
           <el-select v-model="mailjetTokenForm.domain" style="width: 100%" @change="onMailjetDomainChange">
-            <el-option :label="$t('mailjetAllDomains')" value="*"/>
+            <el-option :label="mailjetDefaultLabel" value="*"/>
             <el-option
                 v-for="item in settingStore.domainList"
                 :key="item"
@@ -721,12 +734,6 @@
                 :value="item.slice(1)"
             />
           </el-select>
-          <div style="font-size: 13px; margin: 15px 0 6px">API Key</div>
-          <el-input type="text" :placeholder="$t('addMailjetApiKeyDesc')" v-model="mailjetTokenForm.apiKey" @keyup.enter="saveMailjetToken"/>
-          <div style="font-size: 13px; margin: 15px 0 6px">Secret Key</div>
-          <el-input type="text" :placeholder="$t('addMailjetSecretKeyDesc')" v-model="mailjetTokenForm.secretKey" @keyup.enter="saveMailjetToken"/>
-          <div style="font-size: 13px; margin: 15px 0 6px">{{ $t('mailjetAccountLabel') }}</div>
-          <el-input type="text" :placeholder="$t('mailjetAccountManualDesc')" v-model="mailjetTokenForm.accountEmail" @keyup.enter="saveMailjetToken"/>
           <el-button type="primary" :loading="settingLoading" @click="saveMailjetToken">{{ $t('save') }}</el-button>
         </form>
       </el-dialog>
@@ -2661,6 +2668,9 @@ function fetchMailjetAccounts() {
   mailjetAccount().then(data => {
     mailjetAccounts.value = data?.pairs || {}
     mailjetAccountState.value = 'ok'
+    // 账号框自动填查到的账号（手动填过的不覆盖）
+    const email = mailjetAccounts.value[mailjetTokenForm.domain]?.email
+    if (email && !mailjetTokenForm.accountEmail) mailjetTokenForm.accountEmail = email
   }).catch(() => {
     mailjetAccountState.value = 'fail'
   })
@@ -2676,6 +2686,26 @@ function fillMailjetForm(domain) {
 
 function onMailjetDomainChange(domain) {
   fillMailjetForm(domain)
+  const email = mailjetAccounts.value[domain]?.email
+  if (email && !mailjetTokenForm.accountEmail) mailjetTokenForm.accountEmail = email
+}
+
+// 域名框（默认对）显示当前密钥对已认证的域名，; 分隔；一个都没有时提示无已认证域名
+const mailjetDefaultLabel = computed(() => {
+  const domains = mailjetAccounts.value[mailjetTokenForm.domain]?.domains || []
+  return domains.length ? domains.join('; ') : t('mailjetNoAuthedDomains')
+})
+
+function refreshMailjetAccount() {
+  mailjetAccountState.value = 'loading'
+  mailjetAccount().then(data => {
+    mailjetAccounts.value = data?.pairs || {}
+    mailjetAccountState.value = 'ok'
+    const email = mailjetAccounts.value[mailjetTokenForm.domain]?.email
+    if (email) mailjetTokenForm.accountEmail = email
+  }).catch(() => {
+    mailjetAccountState.value = 'fail'
+  })
 }
 
 function openMailjetForm() {
