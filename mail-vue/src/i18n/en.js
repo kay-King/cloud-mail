@@ -469,7 +469,7 @@ const en = {
     addMailjetSecretKeyDesc: 'Enter Secret Key to update; clear to delete',
     mailjetAccountKeyNote: 'Key pairs are stored per domain; the default pair covers domains without their own, and unauthenticated domains are silently dropped by Mailjet',
     mailjetDomainUnauthed: 'not authenticated in Mailjet',
-    mailjetAccountLabel: 'Account',
+    mailjetAccountLabel: 'Mailjet account',
     mailjetAccountLoading: 'Checking…',
     mailjetAccountNotConfigured: 'Not configured',
     mailjetAccountQueryFailed: 'Check failed',

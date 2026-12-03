@@ -469,7 +469,7 @@ const zh = {
     addMailjetSecretKeyDesc: '输入 Secret Key 修改，清空则删除',
     mailjetAccountKeyNote: '按域名存密钥对；默认对给未单独配的域名兜底，未认证域名发信会被 Mailjet 静默丢弃',
     mailjetDomainUnauthed: 'Mailjet 未认证',
-    mailjetAccountLabel: '账号',
+    mailjetAccountLabel: 'Mailjet账号',
     mailjetAccountLoading: '查询中…',
     mailjetAccountNotConfigured: '未配置',
     mailjetAccountQueryFailed: '查询失败',
