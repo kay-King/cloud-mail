@@ -17,7 +17,7 @@ const JSON_COLUMNS = [
 	'resendTokens', 'sendkitTokens', 'brevoTokens', 'mailjetConfig', 'notifyFlags',
 	'globalForward', 'backupConfig', 'attStorage', 'oauthConfig', 'noticeConfig',
 	'tgConfig', 'verifyConfig', 'webhookConfig', 'blacklistConfig', 'autoCleanConfig',
-	'aiCodeConfig', 'emailPrefixConfig', 'loginVerifyConfig'
+	'aiCodeConfig', 'emailPrefixConfig', 'loginVerifyConfig', 'sendProviderConfig'
 ];
 
 // 解析打包的 JSON 设置列：空值按 {} 处理；损坏的 JSON 记日志后按 {} 处理，
@@ -327,6 +327,19 @@ const settingService = {
 		return { pairs };
 	},
 
+	// 按域名默认发信服务商配置读值（send_provider_config 打包后）：domainSendProvider 是 域名→服务商标识 的对象；
+	// 旧缓存里是平铺字段，两边都兜底；都没有时按空对象（不指定，走现行顺序）。
+	sendProviderConfig(setting) {
+		const s = setting?.sendProviderConfig;
+		const pick = (key, def) => {
+			if (s && typeof s === 'object' && s[key] !== undefined && s[key] !== null) return s[key];
+			if (setting && setting[key] !== undefined && setting[key] !== null) return setting[key];
+			return def;
+		};
+		const map = pick('domainSendProvider', {});
+		return { domainSendProvider: (map && typeof map === 'object' && !Array.isArray(map)) ? map : {} };
+	},
+
 	async query(c) {
 
 		if (c.get?.('setting')) {
@@ -620,6 +633,15 @@ const settingService = {
 			}
 		}
 
+		let sendProviderConfig = { ...(settingData.sendProviderConfig || {}) };
+		if (params.sendProviderConfig && typeof params.sendProviderConfig === 'object') {
+			for (const [k, v] of Object.entries(params.sendProviderConfig)) {
+				// 带 ****** 的是前端回显的脱敏值，不是真实密钥，跳过不覆盖
+				if (typeof v === 'string' && v.includes('******')) continue;
+				sendProviderConfig[k] = v;
+			}
+		}
+
 		params.resendTokens = JSON.stringify(resendTokens);
 		params.sendkitTokens = JSON.stringify(sendkitTokens);
 		params.brevoTokens = JSON.stringify(brevoTokens);
@@ -638,6 +660,7 @@ const settingService = {
 		params.emailPrefixConfig = JSON.stringify(emailPrefixConfig);
 		params.loginVerifyConfig = JSON.stringify(loginVerifyConfig);
 		params.mailjetConfig = JSON.stringify(mailjetConfig);
+		params.sendProviderConfig = JSON.stringify(sendProviderConfig);
 
 		// 旧版平铺列已打包进 JSON 列，旧客户端可能还带这些字段，删掉避免写不存在的列
 		delete params.notifyStatus;
@@ -721,6 +744,7 @@ const settingService = {
 		delete params.emailPrefixFilter;
 		delete params.loginVerify;
 		delete params.loginVerifyCount;
+		delete params.domainSendProvider;
 
 		await orm(c).update(setting).set({ ...params }).returning().get();
 		await this.refresh(c);

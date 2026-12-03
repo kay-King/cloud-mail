@@ -209,6 +209,27 @@
                 </div>
               </div>
               <div class="setting-item">
+                <div>
+                  <span>{{ $t('domainSendProvider') }}</span>
+                  <el-tooltip :hide-after="0" effect="dark" :content="$t('domainSendProviderDesc')">
+                    <Icon class="help-icon" icon="fluent:question-circle-20-regular" width="18" height="18"/>
+                  </el-tooltip>
+                </div>
+                <div>
+                  <el-select v-model="domainProviderDomain" style="width: 140px">
+                    <el-option v-for="item in settingStore.domainList" :key="item" :label="item" :value="item.slice(1)"/>
+                  </el-select>
+                  <el-button class="opt-button" style="margin-top: 0" @click="showDomainProviderList = true" size="small"
+                             type="primary">
+                    <Icon icon="fluent:list-20-regular" width="18" height="18"/>
+                  </el-button>
+                  <el-button class="opt-button" style="margin-top: 0" @click="openDomainProviderForm()" size="small"
+                             type="primary">
+                    <Icon icon="fluent:add-20-regular" width="16" height="16"/>
+                  </el-button>
+                </div>
+              </div>
+              <div class="setting-item">
                 <div><span>{{ $t('blackList') }}</span></div>
                 <div>
                   <el-button class="opt-button" style="margin-top: 0" @click="openBlackListForm" size="small"
@@ -738,6 +759,21 @@
           <el-button type="primary" :loading="settingLoading" @click="saveMailjetToken">{{ $t('save') }}</el-button>
         </form>
       </el-dialog>
+      <!-- 域名默认服务商：弹窗里改、保存才生效；服务商清空保存等于删掉该域名的默认设置 -->
+      <el-dialog v-model="domainProviderFormShow" :title="$t('domainSendProvider')" width="340" @closed="cleanDomainProviderForm">
+        <form @submit.prevent>
+          <div style="font-size: 13px; margin: 0 0 6px">{{ $t('domain') }}</div>
+          <el-select v-model="domainProviderForm.domain" style="width: 100%" :placeholder="$t('select')" @change="onDomainProviderDomainChange">
+            <el-option v-for="item in settingStore.domainList" :key="item" :label="item" :value="item.slice(1)"/>
+          </el-select>
+          <div style="font-size: 13px; margin: 15px 0 6px">{{ $t('sendProvider') }}</div>
+          <el-select v-model="domainProviderForm.provider" style="width: 100%" clearable :placeholder="$t('select')">
+            <el-option v-for="p in domainProviderOptions" :key="p.value" :label="p.label" :value="p.value"/>
+          </el-select>
+          <div style="font-size: 12px; color: var(--el-text-color-secondary); margin-top: 12px">{{ $t('domainSendProviderNote') }}</div>
+          <el-button type="primary" :loading="settingLoading" @click="saveDomainProvider">{{ $t('save') }}</el-button>
+        </form>
+      </el-dialog>
       <el-dialog v-model="turnstileShow" :title="$t('addTurnstileSecret')" width="340"
                  @closed="turnstileForm.secretKey = '';turnstileForm.siteKey = ''">
         <form @submit.prevent>
@@ -1011,6 +1047,14 @@ Authorization: &lt;secret&gt;</pre>
           <el-table-column :width="tokenColumnWidth" property="apiKey" label="API Key"
                            :show-overflow-tooltip="true"/>
           <el-table-column :width="tokenColumnWidth" property="secretKey" label="Secret Key" fixed="right"
+                           :show-overflow-tooltip="true"/>
+        </el-table>
+      </el-dialog>
+      <el-dialog class="resend-table" v-model="showDomainProviderList" :title="$t('domainSendProviderList')">
+        <el-table :data="domainProviderList" @row-click="editDomainProvider" :row-style="{ cursor: 'pointer' }">
+          <el-table-column :min-width="emailColumnWidth" property="domain" :label="$t('domain')"
+                           :show-overflow-tooltip="true"/>
+          <el-table-column :width="tokenColumnWidth" property="providerLabel" :label="$t('sendProvider')" fixed="right"
                            :show-overflow-tooltip="true"/>
         </el-table>
       </el-dialog>
@@ -1467,6 +1511,9 @@ const resendTokenFormShow = ref(false)
 const sendkitTokenFormShow = ref(false)
 const brevoTokenFormShow = ref(false)
 const mailjetTokenFormShow = ref(false)
+const domainProviderFormShow = ref(false)
+const showDomainProviderList = ref(false)
+const domainProviderDomain = ref('')
 const blackFormShow = ref(false)
 const autoCleanShow = ref(false)
 const auditCleanShow = ref(false)
@@ -1857,11 +1904,16 @@ function getSettings() {
       loginVerify: lv.loginVerify ?? settingData.loginVerify ?? 1,
       loginVerifyCount: lv.loginVerifyCount ?? settingData.loginVerifyCount ?? 1
     }
+    const sp = settingData.sendProviderConfig || {}
+    settingData.sendProviderConfig = {
+      domainSendProvider: (sp.domainSendProvider && typeof sp.domainSendProvider === 'object' && !Array.isArray(sp.domainSendProvider)) ? sp.domainSendProvider : {}
+    }
     setting.value = settingData
     settingStore.domainList = settingData.domainList;
     resendTokenForm.domain = setting.value.domainList[0]
     sendkitTokenForm.domain = setting.value.domainList[0]
     brevoTokenForm.domain = setting.value.domainList[0]
+    domainProviderDomain.value = setting.value.domainList[0]?.slice(1) || ''
     loginOpacity.value = setting.value.loginOpacity
     minEmailPrefix.value = setting.value.emailPrefixConfig?.minEmailPrefix ?? setting.value.minEmailPrefix
     firstLoading.value = false
@@ -2820,6 +2872,54 @@ function cleanMailjetTokenForm() {
   mailjetTokenForm.accountEmail = ''
 }
 
+// 域名默认服务商：弹窗里改、保存才生效；服务商清空保存等于删掉该域名的默认设置
+const domainProviderForm = reactive({domain: '', provider: ''})
+const domainProviderMap = computed(() => setting.value.sendProviderConfig?.domainSendProvider || {})
+const domainProviderLabels = {cloudflare: 'Cloudflare', resend: 'Resend', sendkit: 'Sendkit', brevo: 'Brevo', mailjet: 'Mailjet'}
+const domainProviderList = computed(() => Object.entries(domainProviderMap.value).map(([domain, provider]) => ({
+  domain, provider, providerLabel: domainProviderLabels[provider] || provider
+})))
+// 该域名已配置的服务商：Mailjet 看有没有该域名的密钥对（或全部域名默认对 '*'）；其余看有没有该域名的密钥，CF 看绑定
+const domainProviderOptions = computed(() => {
+  const domain = domainProviderForm.domain
+  const list = []
+  if (setting.value.hasCfEmail) list.push({value: 'cloudflare', label: 'Cloudflare'})
+  if (setting.value.resendTokens?.[domain]) list.push({value: 'resend', label: 'Resend'})
+  if (setting.value.sendkitTokens?.[domain]) list.push({value: 'sendkit', label: 'Sendkit'})
+  if (setting.value.brevoTokens?.[domain]) list.push({value: 'brevo', label: 'Brevo'})
+  const pairs = setting.value.mailjetConfig?.pairs || {}
+  const pair = pairs[domain] || pairs['*']
+  if (pair?.apiKey && pair?.secretKey) list.push({value: 'mailjet', label: 'Mailjet'})
+  return list
+})
+
+function openDomainProviderForm(domain) {
+  domainProviderForm.domain = domain || domainProviderDomain.value || settingStore.domainList[0]?.slice(1) || ''
+  domainProviderForm.provider = domainProviderMap.value[domainProviderForm.domain] || ''
+  domainProviderFormShow.value = true
+}
+
+function onDomainProviderDomainChange(domain) {
+  domainProviderForm.provider = domainProviderMap.value[domain] || ''
+}
+
+function editDomainProvider(row) {
+  showDomainProviderList.value = false
+  openDomainProviderForm(row.domain)
+}
+
+function saveDomainProvider() {
+  const map = {...domainProviderMap.value}
+  if (domainProviderForm.provider) map[domainProviderForm.domain] = domainProviderForm.provider
+  else delete map[domainProviderForm.domain]
+  editSetting({sendProviderConfig: {domainSendProvider: map}})
+}
+
+function cleanDomainProviderForm() {
+  domainProviderForm.domain = ''
+  domainProviderForm.provider = ''
+}
+
 function beforeChange() {
   if (!settingReady.value || settingLoading.value) return false
   backupSetting()
@@ -3092,6 +3192,7 @@ function editSetting(settingForm, refreshStatus = true) {
     sendkitTokenFormShow.value = false
     brevoTokenFormShow.value = false
     mailjetTokenFormShow.value = false
+    domainProviderFormShow.value = false
     turnstileShow.value = false
     tgSettingShow.value = false
     notifySettingShow.value = false

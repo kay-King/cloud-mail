@@ -756,35 +756,56 @@ const emailService = {
 		// 全部站内收件人走本地投递；存在站外收件人时优先 CF，其次 Resend，再次 Sendkit，再次 Brevo，最后 Mailjet。
 		// 多服务商同时配置、同时生效，设置页的服务商切换只切换看哪个的配置，不改变发送优先级。
 		// 选定一家后失败就直接抛错，不会自动换下一个服务商重试。
-		let deliveries;
+		// 例外：发件域名在设置里指定了默认服务商时，先试指定的；一封都没发出去就失败的话，
+		// 按现行顺序依次试其余可用服务商（跳过刚失败的），全部失败才报错。已有邮件发出时不重试，避免重复发送。
+		const providerSenders = {
+			cloudflare: () => this.sendCloudflare(c, context),
+			mailjet: () => this.sendMailjet(c, context),
+			resend: () => this.sendResend(c, context),
+			sendkit: () => this.sendSendkit(c, context),
+			brevo: () => this.sendBrevo(c, context)
+		};
+		const providerUsable = {
+			cloudflare: useCloudflareEmail,
+			mailjet: hasMailjet,
+			resend: !!resendToken,
+			sendkit: !!sendkitToken,
+			brevo: !!brevoToken
+		};
+		// 现行顺序（临时：Mailjet 排在 CF 之后攒真实发信记录，2026-12-10 恢复原顺序时把 mailjet 挪回最后）
+		const providerOrder = ['cloudflare', 'mailjet', 'resend', 'sendkit', 'brevo'];
+		const domainProvider = settingService.sendProviderConfig(setting).domainSendProvider[domain];
+		let attempts;
 		if (allInternal) {
-			deliveries = this.sendInternal(c, context);
-		} else if (useCloudflareEmail) {
-			deliveries = this.sendCloudflare(c, context);
-		} else if (hasMailjet) {
-			// 临时（2026-12-03 起约一周）：Mailjet 优先攒真实发信记录，Compliance 要求样本更大后再复查 10 封/小时上限；到期恢复原顺序。
-			deliveries = this.sendMailjet(c, context);
-		} else if (resendToken) {
-			deliveries = this.sendResend(c, context);
-		} else if (sendkitToken) {
-			deliveries = this.sendSendkit(c, context);
-		} else if (brevoToken) {
-			deliveries = this.sendBrevo(c, context);
+			attempts = [() => this.sendInternal(c, context)];
+		} else if (domainProvider && providerUsable[domainProvider]) {
+			attempts = [domainProvider, ...providerOrder.filter(p => p !== domainProvider && providerUsable[p])]
+				.map(p => providerSenders[p]);
 		} else {
-			deliveries = this.sendMailjet(c, context);
+			attempts = [providerSenders[providerOrder.find(p => providerUsable[p]) || 'mailjet']];
 		}
 
 		const emailResults = [];
 		let sendError = '';
 
 		// 渠道每完成一组发送并保存记录后返回结果，后续发送失败仍保留已完成部分。
-		for await (const delivery of deliveries) {
-			if (delivery.error) {
-				sendError = delivery.error.message;
-				break;
-			}
+		for (let i = 0; i < attempts.length; i++) {
+			sendError = '';
+			try {
+				for await (const delivery of attempts[i]()) {
+					if (delivery.error) {
+						sendError = delivery.error.message;
+						break;
+					}
 
-			emailResults.push(...delivery.emails);
+					emailResults.push(...delivery.emails);
+				}
+			} catch (e) {
+				// 还有下一家可试且一封都没发出去时吞掉错误换下一家；否则原样抛出，保持现行行为
+				if (i === attempts.length - 1 || emailResults.length > 0) throw e;
+				sendError = e.message;
+			}
+			if (!sendError || emailResults.length > 0) break;
 		}
 
 		if (!separate) {
