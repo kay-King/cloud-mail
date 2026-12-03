@@ -12,6 +12,10 @@ export function settingQuery() {
     return http.get('/setting/query')
 }
 
+export function mailjetAccount() {
+    return http.get('/setting/mailjetAccount', {noMsg: true})
+}
+
 export function websiteConfig() {
     return http.get('/setting/websiteConfig')
 }

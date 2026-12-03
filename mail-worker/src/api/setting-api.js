@@ -82,6 +82,28 @@ app.get('/setting/query', async (c) => {
 	return c.json(result.ok(setting));
 });
 
+// Mailjet 账号识别：用已存的账号级密钥对向 Mailjet 查账号邮箱，供设置页弹窗展示；不返回密钥本身
+app.get('/setting/mailjetAccount', async (c) => {
+	const setting = await settingService.query(c);
+	const mj = settingService.mailjetConfig(setting);
+	if (!mj.apiKey || !mj.secretKey) {
+		return c.json(result.ok({ configured: false, email: '' }));
+	}
+	try {
+		const resp = await fetch('https://api.mailjet.com/v3/REST/user', {
+			headers: { Authorization: 'Basic ' + btoa(mj.apiKey + ':' + mj.secretKey) }
+		});
+		if (!resp.ok) {
+			return c.json(result.ok({ configured: true, email: '' }));
+		}
+		const data = await resp.json();
+		const email = data?.Data?.[0]?.Email || '';
+		return c.json(result.ok({ configured: true, email }));
+	} catch {
+		return c.json(result.ok({ configured: true, email: '' }));
+	}
+});
+
 app.get('/setting/websiteConfig', async (c) => {
 	const setting = await settingService.websiteConfig(c);
 	return c.json(result.ok(setting));
