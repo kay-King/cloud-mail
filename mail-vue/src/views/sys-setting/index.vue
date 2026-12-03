@@ -712,12 +712,10 @@
       <el-dialog v-model="mailjetTokenFormShow" :title="$t('mailjetToken')" width="340" @closed="cleanMailjetTokenForm">
         <form @submit.prevent>
           <div style="font-size: 12px; color: var(--el-text-color-secondary); margin-bottom: 12px">{{ $t('mailjetAccountKeyNote') }}</div>
-          <el-form-item label="API Key" label-position="top">
-            <el-input type="text" :placeholder="$t('addMailjetApiKeyDesc')" v-model="mailjetTokenForm.apiKey" @keyup.enter="saveMailjetToken"/>
-          </el-form-item>
-          <el-form-item label="Secret Key" label-position="top">
-            <el-input type="text" :placeholder="$t('addMailjetSecretKeyDesc')" v-model="mailjetTokenForm.secretKey" @keyup.enter="saveMailjetToken"/>
-          </el-form-item>
+          <div style="font-size: 13px; margin-bottom: 6px">API Key</div>
+          <el-input type="text" :placeholder="$t('addMailjetApiKeyDesc')" v-model="mailjetTokenForm.apiKey" @keyup.enter="saveMailjetToken"/>
+          <div style="font-size: 13px; margin: 15px 0 6px">Secret Key</div>
+          <el-input type="text" :placeholder="$t('addMailjetSecretKeyDesc')" v-model="mailjetTokenForm.secretKey" @keyup.enter="saveMailjetToken"/>
           <el-button type="primary" :loading="settingLoading" @click="saveMailjetToken">{{ $t('save') }}</el-button>
         </form>
       </el-dialog>
