@@ -717,7 +717,7 @@
             <el-option
                 v-for="item in settingStore.domainList"
                 :key="item"
-                :label="item"
+                :label="item + (mailjetDomainAuthed(item.slice(1)) ? '' : '（' + $t('mailjetDomainUnauthed') + '）')"
                 :value="item.slice(1)"
             />
           </el-select>
@@ -1542,8 +1542,16 @@ const mailjetAccountText = computed(() => {
   return ''
 })
 const showMailjetList = ref(false)
+function mailjetDomainAuthed(domain) {
+  // 当前选中密钥对在 Mailjet 已认证的域名才算可用；还没查到时先不标未认证
+  if (mailjetAccountState.value !== 'ok') return true
+  const domains = mailjetAccounts.value[mailjetTokenForm.domain]?.domains || []
+  return domains.includes(domain)
+}
 const mailjetList = computed(() => Object.entries(setting.value.mailjetConfig?.pairs || {}).map(([domain, v]) => ({
-  domain: domain === '*' ? t('mailjetAllDomains') : domain,
+  domain: domain === '*'
+    ? ((mailjetAccounts.value[domain]?.domains || []).join(', ') || t('mailjetAllDomains'))
+    : domain,
   account: mailjetAccountOf(domain),
   apiKey: v.apiKey || '',
 })))

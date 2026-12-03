@@ -90,18 +90,39 @@ app.get('/setting/mailjetAccount', async (c) => {
 	const out = {};
 	await Promise.all(Object.entries(pairs).map(async ([d, v]) => {
 		let email = '';
+		let domains = [];
 		if (v.apiKey && v.secretKey) {
+			const headers = { Authorization: 'Basic ' + btoa(v.apiKey + ':' + v.secretKey) };
 			try {
-				const resp = await fetch('https://api.mailjet.com/v3/REST/user', {
-					headers: { Authorization: 'Basic ' + btoa(v.apiKey + ':' + v.secretKey) }
-				});
+				const resp = await fetch('https://api.mailjet.com/v3/REST/user', { headers });
 				if (resp.ok) {
 					const data = await resp.json();
 					email = data?.Data?.[0]?.Email || '';
 				}
 			} catch {}
+			// 该账号在 Mailjet 已认证的域名（SPF/DKIM 均 OK，或有 *@域名 的 Active 发件人）
+			try {
+				const [dnsResp, senderResp] = await Promise.all([
+					fetch('https://api.mailjet.com/v3/REST/dns', { headers }),
+					fetch('https://api.mailjet.com/v3/REST/sender', { headers }),
+				]);
+				const ok = new Set();
+				if (dnsResp.ok) {
+					const dns = await dnsResp.json();
+					for (const item of dns?.Data || []) {
+						if (item.Domain && item.SPFStatus === 'OK' && item.DKIMStatus === 'OK') ok.add(item.Domain);
+					}
+				}
+				if (senderResp.ok) {
+					const senders = await senderResp.json();
+					for (const item of senders?.Data || []) {
+						if (item.Status === 'Active' && typeof item.Email === 'string' && item.Email.startsWith('*@')) ok.add(item.Email.slice(2));
+					}
+				}
+				domains = [...ok];
+			} catch {}
 		}
-		out[d] = { email, manualEmail: v.accountEmail || '' };
+		out[d] = { email, manualEmail: v.accountEmail || '', domains };
 	}));
 	return c.json(result.ok({ pairs: out }));
 });
