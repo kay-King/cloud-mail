@@ -711,7 +711,7 @@
       <!-- Mailjet 是账号级一对密钥（各域名共用），没有按域名列表；打开即预填脱敏值，改了才保存，清空则删除 -->
       <el-dialog v-model="mailjetTokenFormShow" :title="$t('mailjetToken')" width="340" @closed="cleanMailjetTokenForm">
         <form @submit.prevent>
-          <div style="font-size: 12px; color: var(--el-text-color-secondary); margin-bottom: 12px">{{ $t('mailjetAccountKeyNote') }}<br>admin@suny.qzz.io</div>
+          <div style="font-size: 12px; color: var(--el-text-color-secondary); margin-bottom: 12px">{{ $t('mailjetAccountKeyNote') }}</div>
           <div style="font-size: 13px; margin-bottom: 6px">API Key</div>
           <el-input type="text" :placeholder="$t('addMailjetApiKeyDesc')" v-model="mailjetTokenForm.apiKey" @keyup.enter="saveMailjetToken"/>
           <div style="font-size: 13px; margin: 15px 0 6px">Secret Key</div>
