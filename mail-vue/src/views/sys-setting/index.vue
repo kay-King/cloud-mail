@@ -768,9 +768,7 @@
       <el-dialog v-model="domainProviderFormShow" :title="$t('domainSendProvider')" width="340" @closed="cleanDomainProviderForm">
         <form @submit.prevent>
           <div style="font-size: 13px; margin: 0 0 6px">{{ $t('domain') }}</div>
-          <el-select v-model="domainProviderForm.domain" style="width: 100%" :placeholder="$t('select')" @change="onDomainProviderDomainChange">
-            <el-option v-for="item in settingStore.domainList" :key="item" :label="item" :value="item.slice(1)"/>
-          </el-select>
+          <el-input :model-value="'@' + domainProviderForm.domain" readonly style="width: 100%"/>
           <div style="font-size: 13px; margin: 15px 0 6px">{{ $t('sendProvider') }}</div>
           <el-select v-model="domainProviderForm.provider" style="width: 100%" clearable :placeholder="$t('select')">
             <el-option v-for="p in domainProviderOptions" :key="p.value" :label="p.label" :value="p.value"/>
@@ -2902,10 +2900,6 @@ function openDomainProviderForm(domain) {
   domainProviderForm.domain = domain || domainProviderDomain.value || settingStore.domainList[0]?.slice(1) || ''
   domainProviderForm.provider = domainProviderMap.value[domainProviderForm.domain] || ''
   domainProviderFormShow.value = true
-}
-
-function onDomainProviderDomainChange(domain) {
-  domainProviderForm.provider = domainProviderMap.value[domain] || ''
 }
 
 function editDomainProvider(row) {
