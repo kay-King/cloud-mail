@@ -467,7 +467,7 @@ const zh = {
     addBrevoTokenDesc: '输入内容添加，不填则删除',
     addMailjetApiKeyDesc: '输入 API Key 修改，清空则删除',
     addMailjetSecretKeyDesc: '输入 Secret Key 修改，清空则删除',
-    mailjetAccountKeyNote: '账号级密钥对，所有域名共用（Mailjet 登录账号 admin@suny.qzz.io）',
+    mailjetAccountKeyNote: '账号级密钥对，所有域名共用（Mailjet 登录账号见下行）',
     addTurnstileSecret: '添加 Turnstile 密钥',
     backgroundTitle: '设置背景',
     tgBotDesc: '可以将接收的邮件转发到Tg机器人',

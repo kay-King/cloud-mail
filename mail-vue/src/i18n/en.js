@@ -467,7 +467,7 @@ const en = {
     addBrevoTokenDesc: 'Input to add; leave empty to delete',
     addMailjetApiKeyDesc: 'Enter API Key to update; clear to delete',
     addMailjetSecretKeyDesc: 'Enter Secret Key to update; clear to delete',
-    mailjetAccountKeyNote: 'Account-level key pair, shared by all domains (Mailjet login admin@suny.qzz.io)',
+    mailjetAccountKeyNote: 'Account-level key pair, shared by all domains (Mailjet login below)',
     addTurnstileSecret: 'Add Turnstile secret',
     backgroundTitle: 'Change background',
     tgBotDesc: 'Forward received emails to a Telegram bot',
