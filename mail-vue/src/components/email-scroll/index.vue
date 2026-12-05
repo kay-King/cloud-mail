@@ -145,7 +145,7 @@
       <div class="header-right">
         <span class="email-count" v-if="displayTotal">{{ checkedEmailCount > 0 ? $t('emailSelectedCount', {count: checkedEmailCount}) : $t('emailCount', {total: displayTotal}) }}</span>
         <!-- 三栏下两个切换按钮移到阅读栏右上角（见 .reading-pane-toggles），这里只留计数 -->
-        <el-tooltip v-if="uiStore.finePointer && props.type !== 'draft' && !threePane" effect="dark" :hide-after="0" :content="$t('switchToReadingPane')">
+        <el-tooltip v-if="uiStore.canThreePane && props.type !== 'draft' && !threePane" effect="dark" :hide-after="0" :content="$t('switchToReadingPane')">
           <Icon class="more-icon icon" width="18" height="18"
                 icon="fluent:panel-right-20-regular"
                 @click="toggleReadingPane"/>
@@ -324,7 +324,7 @@
       <!-- 三栏下两个切换按钮放阅读栏右上角（跟列表模式下位于窗口右上角一致）；
            绝对定位叠在正文工具栏行里（那行右侧是空的），没选中邮件时也还在 -->
       <div class="reading-pane-toggles">
-        <el-tooltip v-if="uiStore.finePointer && props.type !== 'draft'" effect="dark" :hide-after="0" :content="$t('switchToListMode')">
+        <el-tooltip v-if="uiStore.canThreePane && props.type !== 'draft'" effect="dark" :hide-after="0" :content="$t('switchToListMode')">
           <Icon class="icon" width="18" height="18" icon="fluent:list-20-regular"
                 @click="toggleReadingPane"/>
         </el-tooltip>
@@ -581,7 +581,7 @@ const userStore = useUserStore();
 const sidebarStore = useSidebarStore();
 const route = useRoute()
 
-// 三栏阅读：桌面端（鼠标）+ 开关打开 + 非草稿视图；草稿点开是编辑器，没有正文可看
+// 三栏阅读：有鼠标或视口够宽 + 开关打开 + 非草稿视图；草稿点开是编辑器，没有正文可看
 const threePane = computed(() => uiStore.isThreePane && props.type !== 'draft')
 // 只在邮件列表路由下渲染阅读窗：去整页详情/通讯录等页面时卸载，避免与整页详情重复挂载
 const isListRoute = computed(() => ['email', 'send', 'star', 'all-email', 'trash', 'spam'].includes(route.name))

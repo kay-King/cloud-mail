@@ -18,12 +18,17 @@ export const useUiStore = defineStore('ui', {
             send: 0,
             sysEmail: 0
         },
-        // 三栏阅读：桌面端（鼠标）默认开，点邮件正文直接在右边打开；触屏设备不启用
+        // 三栏阅读：默认开，点邮件正文直接在右边打开；有鼠标或视口够宽（平板横屏）时可用
         readingPane: true,
         finePointer: window.matchMedia('(pointer: fine)').matches,
+        // 视口够宽（≥1024，与侧边栏断点一致：侧边栏 260 + 列表 380 + 正文栏约 384）；
+        // 平板横屏等宽屏触屏设备靠它开三栏
+        wideViewport: window.matchMedia('(min-width: 1024px)').matches,
     }),
     getters: {
-        isThreePane: (state) => state.readingPane && state.finePointer,
+        // 三栏可用条件：有鼠标或视口够宽，满足一个即可（开关按钮按它显隐）
+        canThreePane: (state) => state.finePointer || state.wideViewport,
+        isThreePane: (state) => state.readingPane && (state.finePointer || state.wideViewport),
     },
     actions: {
         showNotice() {
@@ -33,7 +38,8 @@ export const useUiStore = defineStore('ui', {
             this.previewData = data
             this.changePreview ++
         },
-        // finePointer 会话内也要跟着变（二合一设备接/拔鼠标、平板接键盘），否则复选框/三栏/头像的显示逻辑须刷新才生效
+        // finePointer 会话内也要跟着变（二合一设备接/拔鼠标、平板接键盘），否则复选框/三栏/头像的显示逻辑须刷新才生效；
+        // wideViewport 同理：窗口拉宽/拉窄跨过 1024 时三栏实时开关，不用刷新
         initPointerListener() {
             const mq = window.matchMedia('(pointer: fine)')
             const sync = () => { this.finePointer = mq.matches }
@@ -41,6 +47,13 @@ export const useUiStore = defineStore('ui', {
                 mq.addEventListener('change', sync)
             } else if (typeof mq.addListener === 'function') {
                 mq.addListener(sync)
+            }
+            const mqWide = window.matchMedia('(min-width: 1024px)')
+            const syncWide = () => { this.wideViewport = mqWide.matches }
+            if (typeof mqWide.addEventListener === 'function') {
+                mqWide.addEventListener('change', syncWide)
+            } else if (typeof mqWide.addListener === 'function') {
+                mqWide.addListener(syncWide)
             }
         }
     },
