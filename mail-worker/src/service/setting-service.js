@@ -10,6 +10,7 @@ import {t} from '../i18n/i18n'
 import verifyRecordService from './verify-record-service';
 import userContext from '../security/user-context';
 import domainUtils from '../utils/domain-uitls';
+import { dbInit } from '../init/init';
 
 // 打包成 JSON 存的设置列（refresh 时逐个解析；新增打包组时这里、get() 的脱敏清单、
 // set() 的 delete 清单三处都要同步——见 mail-worker/scripts/check-setting-groups.mjs）
@@ -40,8 +41,9 @@ const settingService = {
 			settingRow[col] = safeJsonParse(settingRow[col], col);
 		}
 		settingRow.r2Domain = '';
-		c.set('setting', settingRow);
+		settingRow.version = constant.SETTING_VERSION;
 		await c.env.kv.put(KvConst.SETTING, JSON.stringify(settingRow));
+		return this.load(c, settingRow);
 	},
 
 	// 通知开关读值（notify_flags 打包后）：新格式是 setting.notifyFlags 对象里的字段；
@@ -342,16 +344,22 @@ const settingService = {
 
 	async query(c) {
 
-		if (c.get?.('setting')) {
-			return c.get('setting')
+		const current = c.get?.('setting');
+		if (current?.version === constant.SETTING_VERSION) {
+			return current;
 		}
 
 		const setting = await c.env.kv.get(KvConst.SETTING, { type: 'json' });
 
-		if (!setting) {
-			throw new BizError('数据库未初始化 Database not initialized.');
+		if (setting?.version !== constant.SETTING_VERSION) {
+			await dbInit.init(c);
+			return this.refresh(c);
 		}
 
+		return this.load(c, setting);
+	},
+
+	load(c, setting) {
 		let domainList = c.env.domain;
 
 		if (typeof domainList === 'string') {
