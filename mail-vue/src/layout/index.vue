@@ -35,14 +35,23 @@ const uiStore = useUiStore();
 const userStore = useUserStore();
 const writerRef = ref({})
 const isMobile = ref(window.innerWidth < 1025)
+// 侧边栏只在跨过 1024 断点时才动：进窄屏抽屉模式先收起别盖屏，回宽屏恢复手动状态
+//（没手动过按宽度默认展开）；同一模式内拉宽拉窄不碰手动收起/展开
+let asideWide = window.innerWidth > 1024
 const handleResize = () => {
   isMobile.value = window.innerWidth < 1025
-  uiStore.asideShow = window.innerWidth > 1024;
+  const wide = window.innerWidth > 1024
+  if (wide !== asideWide) {
+    asideWide = wide
+    uiStore.asideShow = wide ? (uiStore.asideManual ?? true) : false
+  }
 }
 
 onMounted(() => {
   uiStore.writerRef = writerRef
 
+  // 侧边栏初始状态：窄屏收起、宽屏按手动状态（持久化已恢复）
+  uiStore.initAside()
   window.addEventListener('resize', handleResize)
   handleResize()
 

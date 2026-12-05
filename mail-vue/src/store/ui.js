@@ -3,6 +3,8 @@ import { defineStore } from 'pinia'
 export const useUiStore = defineStore('ui', {
     state: () => ({
         asideShow: window.innerWidth > 1024,
+        // 侧边栏手动状态：null=还没手动点过（按宽度默认），true/false=用户点菜单按钮定下的，持久化记住
+        asideManual: null,
         accountShow: false,
         backgroundLoading: true,
         changeNotice: 0,
@@ -31,6 +33,16 @@ export const useUiStore = defineStore('ui', {
         isThreePane: (state) => state.readingPane && (state.finePointer || state.wideViewport),
     },
     actions: {
+        // 菜单按钮手动收起/展开：记下手动状态（持久化），之后 resize/刷新都不改回去
+        toggleAside() {
+            this.asideShow = !this.asideShow
+            this.asideManual = this.asideShow
+        },
+        // 启动时定侧边栏初始状态：窄屏（抽屉模式）一律收起别盖屏，哪怕存的是展开；
+        // 宽屏用手动状态，没手动过按宽度默认展开
+        initAside() {
+            this.asideShow = window.innerWidth > 1024 ? (this.asideManual ?? true) : false
+        },
         showNotice() {
             this.changeNotice ++
         },
@@ -58,6 +70,6 @@ export const useUiStore = defineStore('ui', {
         }
     },
     persist: {
-        pick: ['accountShow','dark','brand','readingPane'],
+        pick: ['accountShow','dark','brand','readingPane','asideManual'],
     },
 })

@@ -257,7 +257,7 @@ function openSend() {
 }
 
 function changeAside() {
-  uiStore.asideShow = !uiStore.asideShow
+  uiStore.toggleAside()
 }
 
 function clickLogout() {
