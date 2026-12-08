@@ -2,6 +2,7 @@ import axios from "axios";
 import router from "@/router";
 import i18n from "@/i18n/index.js";
 import {useSettingStore} from "@/store/setting.js";
+import {pruneStaleCurrentAccount} from "@/utils/saved-accounts.js";
 
 let http = axios.create({
     baseURL: import.meta.env.VITE_BASE_URL,
@@ -43,6 +44,8 @@ http.interceptors.response.use((res) => {
                     repeatNum: -4,
                 })
                 localStorage.removeItem('token')
+                // token 已失效：清掉该账号的保存记录，下次切换不再撞上过期 token
+                pruneStaleCurrentAccount()
                 router.replace('/login')
                 reject(data)
             } else if (data.code === 403) {

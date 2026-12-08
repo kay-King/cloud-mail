@@ -14,6 +14,10 @@
     <div v-else :style="background"></div>
     <div class="form-wrapper">
       <div class="container">
+        <div v-if="addingAccount" class="add-account-bar">
+          <span class="back-link" @click="cancelAdd">← {{ $t('backToMailbox') }}</span>
+          <span class="add-account-tip">{{ $t('addingAccountTip') }}（{{ addingCurrentEmail }}）</span>
+        </div>
         <span class="form-title">{{ settingStore.settings.title }}</span>
         <span class="form-desc" v-if="show === 'login'">{{ $t('loginTitle') }}</span>
         <span class="form-desc" v-else>{{ $t('regTitle') }}</span>
@@ -173,6 +177,7 @@ import {useUiStore} from "@/store/ui.js";
 import {Icon} from "@iconify/vue";
 import {cvtR2Url} from "@/utils/convert.js";
 import {loginUserInfo} from "@/request/my.js";
+import {getCurrentAccountEmail, isAddingAccount, saveAccount, setAddingAccount} from "@/utils/saved-accounts.js";
 import {permsToRouter} from "@/perm/perm.js";
 import {useI18n} from "vue-i18n";
 import {oauthBindUser, oauthLinuxDoLogin, oauthGithubLogin, oauthGoogleLogin} from "@/request/ouath.js";
@@ -190,6 +195,9 @@ const bindLoading = ref(false)
 const oauthLoading = ref(false);
 const showBindForm = ref(false);
 const show = ref('login')
+// 添加账号模式：从已登录状态进来加第二个账号，当前账号保持登录
+const addingAccount = ref(isAddingAccount())
+const addingCurrentEmail = ref(getCurrentAccountEmail())
 
 const oauthKeys = ['linuxdo', 'github', 'google']
 
@@ -357,6 +365,11 @@ const getEmailName = (email) => {
   return email.split('@')[0]
 }
 
+function cancelAdd() {
+  setAddingAccount(false)
+  router.replace({name: 'layout'})
+}
+
 function oauthLogin(provider) {
   const clientId = settingStore.settings[provider + 'ClientId']
   const redirectUri = encodeURIComponent(window.location.origin + '/login')
@@ -519,6 +532,9 @@ async function saveToken(token) {
   localStorage.setItem('token', token)
   refreshWebsiteConfig()
   const user = await loginUserInfo();
+  // 登过的账号记进切换列表（当前账号打勾）；添加模式下旧账号保留在列表里
+  saveAccount(user.email, token, user.account?.name)
+  setAddingAccount(false)
   accountStore.currentAccountId = user.account.accountId;
   accountStore.currentAccount = user.account;
   userStore.user = user;
@@ -684,6 +700,24 @@ function submitRegister() {
   justify-content: center;
   @media (max-width: 767px) {
     width: 100%;
+  }
+}
+
+.add-account-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+  font-size: 13px;
+
+  .back-link {
+    color: var(--el-color-primary);
+    cursor: pointer;
+    width: fit-content;
+  }
+
+  .add-account-tip {
+    color: var(--form-desc-color);
   }
 }
 

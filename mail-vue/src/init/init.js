@@ -6,6 +6,7 @@ import {permsToRouter} from "@/perm/perm.js";
 import router from "@/router";
 import {websiteConfig} from "@/request/setting.js";
 import i18n from "@/i18n/index.js";
+import {saveAccount} from "@/utils/saved-accounts.js";
 
 // 网站配置加载失败时的兜底：用默认值继续启动，不要白屏
 const FALLBACK_SETTING = {
@@ -72,6 +73,8 @@ export async function init() {
             accountStore.currentAccountId = user.account.accountId;
             accountStore.currentAccount = user.account;
             userStore.user = user;
+            // 已登录的当前账号记进切换列表（升级后不用重新登录就出现在列表里）
+            saveAccount(user.email, token, user.account?.name);
 
             const routers = permsToRouter(user.permKeys);
             routers.forEach(routerData => {

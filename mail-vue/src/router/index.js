@@ -4,6 +4,7 @@ import {useUiStore} from "@/store/ui.js";
 import {useEmailStore} from "@/store/email.js";
 import {useSettingStore} from "@/store/setting.js";
 import {cvtR2Url} from "@/utils/convert.js";
+import {isAddingAccount} from "@/utils/saved-accounts.js";
 
 // 懒加载页面失败时先重试一次再报错：国内到 Cloudflare 的链路偶有抖动，
 // 动态 import 一次失败常常是瞬时的，重试一次能成就不用整页刷新；
@@ -177,6 +178,11 @@ router.beforeEach((to, from, next) => {
     }
 
     if (token && to.path.startsWith('/login')) {
+        // 添加账号模式：已登录状态下允许进登录页加第二个账号
+        if (isAddingAccount()) {
+            loadBackground(next)
+            return
+        }
         return next(from.path)
     }
 

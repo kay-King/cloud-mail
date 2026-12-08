@@ -204,6 +204,7 @@ import dayjs from "dayjs";
 import {useI18n} from "vue-i18n";
 import router from "@/router/index.js";
 import {ElMessageBox} from "element-plus";
+import {pruneStaleCurrentAccount} from "@/utils/saved-accounts.js";
 
 defineExpose({
   open,
@@ -637,6 +638,7 @@ async function sendEmail() {
     })
     if (e.code === 401) {
       localStorage.removeItem('token');
+      pruneStaleCurrentAccount();
       router.replace('/login');
     }
     show.value = true
