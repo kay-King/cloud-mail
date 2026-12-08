@@ -65,6 +65,7 @@ const dbInit = {
 		await this.v3_30DB(c);
 		await this.v3_31DB(c);
 		await this.v3_32DB(c);
+		await this.v3_33DB(c);
 		await userService.initAdmin(c);
 		await settingService.refresh(c);
 		return c.text('success');
@@ -742,6 +743,31 @@ const dbInit = {
 		// 按域名默认发信服务商：send_provider_config JSON 列（{domainSendProvider: {域名: 服务商标识}}）。
 		try {
 			await c.env.db.prepare(`ALTER TABLE setting ADD COLUMN send_provider_config TEXT NOT NULL DEFAULT '{}';`).run();
+		} catch (e) {
+			console.warn(`跳过字段：${e.message}`);
+		}
+	},
+
+	async v3_33DB(c) {
+		// 自定义文件夹：folder 表（按邮箱账号分）+ email.folder_id（0=无文件夹，在收件箱里）。
+		try {
+			await c.env.db.prepare(`CREATE TABLE IF NOT EXISTS folder (
+				folder_id INTEGER PRIMARY KEY AUTOINCREMENT,
+				account_id INTEGER NOT NULL,
+				name TEXT NOT NULL DEFAULT '',
+				sort INTEGER NOT NULL DEFAULT 0,
+				create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
+			);`).run();
+		} catch (e) {
+			console.warn(`跳过字段：${e.message}`);
+		}
+		try {
+			await c.env.db.prepare(`ALTER TABLE email ADD COLUMN folder_id INTEGER NOT NULL DEFAULT 0;`).run();
+		} catch (e) {
+			console.warn(`跳过字段：${e.message}`);
+		}
+		try {
+			await c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_folder ON email(account_id, folder_id, email_id);`).run();
 		} catch (e) {
 			console.warn(`跳过字段：${e.message}`);
 		}
@@ -1455,13 +1481,22 @@ const dbInit = {
 			text TEXT,
 			create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
 			is_del INTEGER DEFAULT 0 NOT NULL
-		  , status INTEGER NOT NULL DEFAULT 0, type INTEGER NOT NULL DEFAULT 0, resend_email_id TEXT, message TEXT, message_id TEXT NOT NULL DEFAULT '', relation TEXT NOT NULL DEFAULT '', in_reply_to TEXT NOT NULL DEFAULT '', bcc TEXT NOT NULL DEFAULT '[]', cc TEXT NOT NULL DEFAULT '[]', recipient TEXT NOT NULL DEFAULT '[]', to_email TEXT NOT NULL DEFAULT '', to_name TEXT NOT NULL DEFAULT '', unread INTEGER NOT NULL DEFAULT 0, code TEXT NOT NULL DEFAULT '', sender_email TEXT NOT NULL DEFAULT '', is_spam INTEGER NOT NULL DEFAULT 0)
+		  , status INTEGER NOT NULL DEFAULT 0, type INTEGER NOT NULL DEFAULT 0, resend_email_id TEXT, message TEXT, message_id TEXT NOT NULL DEFAULT '', relation TEXT NOT NULL DEFAULT '', in_reply_to TEXT NOT NULL DEFAULT '', bcc TEXT NOT NULL DEFAULT '[]', cc TEXT NOT NULL DEFAULT '[]', recipient TEXT NOT NULL DEFAULT '[]', to_email TEXT NOT NULL DEFAULT '', to_name TEXT NOT NULL DEFAULT '', unread INTEGER NOT NULL DEFAULT 0, code TEXT NOT NULL DEFAULT '', sender_email TEXT NOT NULL DEFAULT '', is_spam INTEGER NOT NULL DEFAULT 0, folder_id INTEGER NOT NULL DEFAULT 0)
 		`).run();
 		await c.env.db.prepare(`
 		  CREATE TABLE IF NOT EXISTS star (
 			star_id INTEGER PRIMARY KEY AUTOINCREMENT,
 			user_id INTEGER NOT NULL,
 			email_id INTEGER NOT NULL,
+			create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
+		  )
+		`).run();
+		await c.env.db.prepare(`
+		  CREATE TABLE IF NOT EXISTS folder (
+			folder_id INTEGER PRIMARY KEY AUTOINCREMENT,
+			account_id INTEGER NOT NULL,
+			name TEXT NOT NULL DEFAULT '',
+			sort INTEGER NOT NULL DEFAULT 0,
 			create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
 		  )
 		`).run();
@@ -1648,6 +1683,9 @@ const dbInit = {
 		`).run();
 		await c.env.db.prepare(`
 		  CREATE INDEX IF NOT EXISTS idx_email_type_id ON email(type, email_id)
+		`).run();
+		await c.env.db.prepare(`
+		  CREATE INDEX IF NOT EXISTS idx_email_folder ON email(account_id, folder_id, email_id)
 		`).run();
 		await c.env.db.prepare(`
 		  CREATE INDEX IF NOT EXISTS idx_email_type_name ON email(type, name)

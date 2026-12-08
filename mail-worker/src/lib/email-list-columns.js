@@ -20,6 +20,11 @@ export const emailListColumns = getTableColumns(email);
 
 /** 摘要查询：列表 + 详情头部；有 text 则不读 content，没有才查 content（去空白），响应里不返回 content */
 export const emailBriefColumns = {
+	// accountId/folderId：列表项也要带——「移动到」按 accountId 判归属（getMovableIds/
+	// 右键菜单/详情页 canMove 都读它），缺了就是 undefined、永远移不动（2026-12-08 实测）；
+	// 完整列表（emailListColumns）本来就有这两列，摘要这里只是补上
+	accountId: email.accountId,
+	folderId: email.folderId,
 	emailId: email.emailId,
 	sendEmail: email.sendEmail,
 	name: email.name,

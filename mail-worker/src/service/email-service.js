@@ -52,6 +52,7 @@ const emailService = {
 			endDate,
 			del,
 			spam,
+			folderId,
 		} = params;
 
 		size = Number(size);
@@ -65,6 +66,12 @@ const emailService = {
 		del = Number(del) === 1;
 		// spam=1 时只查垃圾邮件（垃圾箱用）；其余视图默认排除垃圾
 		spam = Number(spam) === 1;
+		// folderId：文件夹视图传具体 id；没传时收件箱语义默认 0（只看没进文件夹的），
+		// 回收站（del=1）与垃圾箱（spam=1）不按文件夹过滤
+		folderId = Number(folderId);
+		if (isNaN(folderId) && !del && !spam) {
+			folderId = 0;
+		}
 
 		if (isNaN(type)) {
 			type = 0;
@@ -106,6 +113,7 @@ const emailService = {
 			endDate,
 			del,
 			spam,
+			folderId,
 		});
 		const countFilters = this.emailListFilters({
 			userId,
@@ -119,6 +127,7 @@ const emailService = {
 			endDate,
 			del,
 			spam,
+			folderId,
 		});
 		const columns = full ? emailListColumns : emailBriefColumns;
 
@@ -170,6 +179,7 @@ const emailService = {
 				eq(email.userId, userId),
 				eq(email.type, type),
 				eq(email.isDel, isDel.NORMAL),
+				Number.isFinite(folderId) ? eq(email.folderId, folderId) : undefined,
 				allReceive ? undefined : eq(email.accountId, accountId)
 			))
 			.orderBy(desc(email.emailId)).limit(1).get();
@@ -281,6 +291,7 @@ const emailService = {
 		endDate,
 		del = false,
 		spam = false,
+		folderId,
 	}) {
 		const conditions = [
 			eq(email.userId, userId),
@@ -289,6 +300,8 @@ const emailService = {
 			eq(email.isDel, del ? isDel.DELETE : isDel.NORMAL),
 			// 回收站不过滤垃圾（已删的垃圾也要在回收站里看得到）；其余视图按 spam 查垃圾或排除垃圾
 			del ? undefined : eq(email.isSpam, spam ? 1 : 0),
+			// 文件夹过滤：收件箱 folderId=0，文件夹视图是具体 id；回收站/垃圾箱不传
+			Number.isFinite(folderId) ? eq(email.folderId, folderId) : undefined,
 			eq(account.isDel, isDel.NORMAL),
 		];
 		if (!allReceive) {
@@ -457,7 +470,8 @@ const emailService = {
 			return;
 		}
 
-		await orm(c).update(email).set({ isDel: isDel.DELETE }).where(
+		// 删进回收站时清 folder_id：恢复时回的是收件箱，不是原文件夹
+		await orm(c).update(email).set({ isDel: isDel.DELETE, folderId: 0 }).where(
 			and(
 				eq(email.userId, userId),
 				inArray(email.emailId, emailIdList)))
