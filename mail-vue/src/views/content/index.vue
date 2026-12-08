@@ -14,6 +14,31 @@
         <Icon icon="hugeicons:delete-02" width="16" height="16"/>
         <span>{{ emailStore.contentData.delType === 'trash' ? $t('deleteForever') : $t('delete') }}</span>
       </button>
+      <!-- 详情页「移动到」：收件箱/文件夹/全部邮件详情里才有（收到的、当前账号的邮件）；
+           目标是当前账号的文件夹（当前文件夹不列）+ 收件箱（收件箱详情里不用） -->
+      <el-dropdown v-if="uiStore.finePointer && canMove" trigger="click" placement="bottom-start">
+        <button class="toolbar-btn">
+          <Icon icon="fluent:folder-arrow-right-20-regular" width="16" height="16"/>
+          <span>{{ $t('moveTo') }}</span>
+          <Icon icon="fluent:chevron-down-16-regular" width="14" height="14"/>
+        </button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item v-for="f in moveTargets" :key="f.folderId" @click="handleMove(f.folderId)">
+              <div class="right-dropdown-item">
+                <Icon icon="fluent:folder-20-regular" width="20" height="20"/>
+                <span>{{ f.name }}</span>
+              </div>
+            </el-dropdown-item>
+            <el-dropdown-item v-if="currentMailbox !== 'inbox'" @click="handleMove(0)">
+              <div class="right-dropdown-item">
+                <Icon icon="fluent:mail-inbox-20-regular" width="20" height="20"/>
+                <span>{{ $t('inbox') }}</span>
+              </div>
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
       <button v-if="emailStore.contentData.delType === 'trash'" v-perm="'email:delete'" class="toolbar-btn" @click="handleRestore">
         <Icon icon="fluent:arrow-undo-20-regular" width="16" height="16"/>
         <span>{{ $t('restore') }}</span>
@@ -77,6 +102,21 @@
                 <span>{{ email.isStar ? $t('unstar') : $t('starIt') }}</span>
               </div>
             </el-dropdown-item>
+            <!-- 触屏详情页「移动到」平铺项，文案带「移至」 -->
+            <template v-if="canMove">
+              <el-dropdown-item v-for="f in moveTargets" :key="'mv-' + f.folderId" @click="handleMove(f.folderId)">
+                <div class="more-menu-item">
+                  <Icon icon="fluent:folder-20-regular" width="20" height="20" />
+                  <span>{{ $t('moveToFolder', { name: f.name }) }}</span>
+                </div>
+              </el-dropdown-item>
+              <el-dropdown-item v-if="currentMailbox !== 'inbox'" @click="handleMove(0)">
+                <div class="more-menu-item">
+                  <Icon icon="fluent:mail-inbox-20-regular" width="20" height="20" />
+                  <span>{{ $t('moveToInbox') }}</span>
+                </div>
+              </el-dropdown-item>
+            </template>
             <el-dropdown-item @click="handleExport">
               <div class="more-menu-item">
                 <Icon icon="fluent:arrow-download-20-regular" width="20" height="20" />
@@ -208,6 +248,8 @@ import {avatarLetter} from "@/utils/avatar.js";
 import {Icon} from "@iconify/vue";
 import {useEmailStore} from "@/store/email.js";
 import {useSidebarStore} from "@/store/sidebar.js";
+import {useFolderStore} from "@/store/folder.js";
+import {folderMove} from "@/request/folder.js";
 import {useUserStore} from "@/store/user.js";
 import {useAccountStore} from "@/store/account.js";
 import {formatDetailDate} from "@/utils/day.js";
@@ -237,6 +279,7 @@ const settingStore = useSettingStore();
 const accountStore = useAccountStore();
 const emailStore = useEmailStore();
 const sidebarStore = useSidebarStore();
+const folderStore = useFolderStore();
 const userStore = useUserStore();
 const router = useRouter()
 const route = useRoute()
@@ -508,6 +551,38 @@ function changeStar() {
   }
 }
 
+// 当前详情属于哪个邮箱：独立详情页（路由 content）看路由 mailbox；
+// 三栏阅读栏里路由还停在列表页（/folder/:id 等），mailbox 看上次列表路由
+// （lastListRoute 由 router afterEach 维护：email=收件箱、folder、all-email）
+const currentMailbox = computed(() => {
+  if (route.meta.name === 'content') return route.params.mailbox
+  return { email: 'inbox', folder: 'folder', 'all-email': 'all-mail' }[emailStore.lastListRoute]
+})
+
+// 详情页「移动到」是否显示：收件箱/文件夹/全部邮件详情 + 收到的 + 当前账号的邮件
+const canMove = computed(() =>
+  ['inbox', 'folder', 'all-mail'].includes(currentMailbox.value)
+  && email.value?.type === 0
+  && email.value?.accountId === accountStore.currentAccountId
+)
+// 移动目标：当前账号的文件夹（当前文件夹不列出来）
+const moveTargets = computed(() =>
+  folderStore.folders.filter(f => f.folderId !== (email.value?.folderId || 0))
+)
+
+// 详情页移动：成功后提示 + 归属信号 + 刷新文件夹与侧边栏未读，返回列表
+// （邮件已离开当前视图，留在详情页没有意义，跟删除一样返回）
+const handleMove = (folderId) => {
+  if (!email.value?.emailId) return
+  folderMove([email.value.emailId], folderId, email.value.accountId).then(() => {
+    ElMessage({ message: t('moveSuccessMsg'), type: 'success', plain: true })
+    emailStore.pushDeleteIds([email.value.emailId])
+    folderStore.refresh()
+    sidebarStore.refreshUnread()
+    handleBack()
+  })
+}
+
 const handleBack = () => {
   if (props.pane) {
     emailStore.contentData.email = null
@@ -531,9 +606,9 @@ const handleExport = () => {
 // 且地址栏 mailbox 与上次列表路由一致（附件页/往来邮件点进来的详情不算）
 function getDetailUndoTarget() {
   if (uiStore.finePointer) return null
-  const mailboxView = { inbox: 'email', sent: 'send', starred: 'star', spam: 'spam' }[route.params.mailbox]
+  const mailboxView = { inbox: 'email', sent: 'send', starred: 'star', spam: 'spam', folder: 'folder' }[route.params.mailbox]
   if (!mailboxView || emailStore.lastListRoute !== mailboxView) return null
-  const scroll = { email: emailStore.emailScroll, send: emailStore.sendScroll, star: emailStore.starScroll, spam: emailStore.spamScroll }[mailboxView]
+  const scroll = { email: emailStore.emailScroll, send: emailStore.sendScroll, star: emailStore.starScroll, spam: emailStore.spamScroll, folder: emailStore.folderScroll }[mailboxView]
   const list = scroll?.emailList
   if (!list?.length) return null
   const index = list.findIndex(e => e.emailId === email.value?.emailId)

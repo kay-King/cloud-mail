@@ -18,9 +18,57 @@
           <span class="menu-name" :style="{ marginLeft: (item.labelMargin || 16) + 'px' }">{{$t(item.label)}}</span>
           <span v-if="unreadBadge(item.key)" class="menu-badge">{{ unreadBadge(item.key) }}</span>
         </el-menu-item>
-        <div class="manage-title" v-perm="['all-email:query','user:query','role:query','setting:query','analysis:query','reg-key:query','audit:query']">
-          <div>{{$t('manage')}}</div>
+      </el-menu>
+      <!-- 我的文件夹：当前账号的自定义文件夹（独立于 sidebarStore 的 9 条目自定义系统，
+           不进 hidden/order 那套）；点行进文件夹视图，… 菜单里改名/删除。
+           注意：这块不能放进上面的 el-menu 插槽里——插槽编译为 stable，菜单的 effect
+           订阅不到 folderStore.accountId，改值后不重渲染（2026-12-08 实测）；v-if 包在
+           外层 div 上，由 aside 自己的 render effect 跟踪。文件夹行仍用 el-menu-item，
+           它必须有菜单祖先，所以单独包一个 el-menu。 -->
+      <div class="folder-section" v-if="folderStore.accountId">
+        <div class="folder-title">
+          <span>{{$t('myFolders')}}</span>
+          <button class="folder-add" type="button" :title="$t('newFolder')" @click="openFolderDialog(null)">
+            <Icon icon="fluent:add-20-regular" width="16" height="16" />
+          </button>
         </div>
+        <el-menu :collapse="false">
+          <el-menu-item v-for="f in folderStore.folders" :key="f.folderId"
+                        @click="router.push({name: 'folder', params: {id: f.folderId}})" :index="'folder-' + f.folderId"
+                        :class="route.name === 'folder' && Number(route.params.id) === f.folderId ? 'choose-item' : ''">
+            <Icon icon="fluent:folder-20-regular" width="20" height="20" />
+            <span class="menu-name" style="margin-left: 16px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ f.name }}</span>
+            <span v-if="f.unread > 0" class="menu-badge">{{ f.unread > 99 ? '99+' : f.unread }}</span>
+            <span class="folder-more-wrap" @click.stop>
+              <el-dropdown trigger="click" placement="bottom-start">
+                <button class="folder-more" type="button" @click.stop>
+                  <Icon icon="fluent:more-horizontal-20-regular" width="16" height="16" />
+                </button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item @click="openFolderDialog(f)">
+                      <div class="right-dropdown-item">
+                        <Icon icon="fluent:edit-20-regular" width="20" height="20" />
+                        <span>{{$t('rename')}}</span>
+                      </div>
+                    </el-dropdown-item>
+                    <el-dropdown-item @click="confirmDeleteFolder(f)">
+                      <div class="right-dropdown-item">
+                        <Icon class="icon-huge" icon="hugeicons:delete-02" width="20" height="20" />
+                        <span>{{$t('delete')}}</span>
+                      </div>
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </span>
+          </el-menu-item>
+        </el-menu>
+      </div>
+      <div class="manage-title" v-perm="['all-email:query','user:query','role:query','setting:query','analysis:query','reg-key:query','audit:query']">
+        <div>{{$t('manage')}}</div>
+      </div>
+      <el-menu :collapse="false" style="margin-top: 6px">
         <el-menu-item @click="router.push({name: 'analysis'})" index="analysis" v-perm="'analysis:query'"
                       :class="route.meta.name === 'analysis' ? 'choose-item' : ''">
           <Icon icon="fluent:data-pie-20-regular" width="20" height="20" />
@@ -62,23 +110,41 @@
           <span class="menu-name" style="margin-left: 16px">{{$t('SystemSettings')}}</span>
         </el-menu-item>
       </el-menu>
+      <!-- 新建/重命名文件夹弹窗（空名与重名由后端拦，拦截器会弹后端文案） -->
+      <el-dialog v-model="folderDialog.visible" :title="folderDialog.editing ? $t('renameFolder') : $t('newFolder')" width="335">
+        <el-input v-model="folderDialog.name" :placeholder="$t('folderNamePlaceholder')" :maxlength="20" show-word-limit @keyup.enter="saveFolderDialog" />
+        <template #footer>
+          <el-button @click="folderDialog.visible = false">{{ $t('cancel') }}</el-button>
+          <el-button type="primary" @click="saveFolderDialog">{{ $t('confirm') }}</el-button>
+        </template>
+      </el-dialog>
     </div>
   </el-scrollbar>
 </template>
 
 <script setup>
 import router from "@/router/index.js";
-import {computed, onMounted, watch} from "vue";
+import {computed, onMounted, watch, reactive} from "vue";
 import { useRoute } from "vue-router";
 import {Icon} from "@iconify/vue";
+import {ElMessage, ElMessageBox} from "element-plus";
+import {useI18n} from "vue-i18n";
 import {useSettingStore} from "@/store/setting.js";
 import {useUiStore} from "@/store/ui.js";
 import {useSidebarStore} from "@/store/sidebar.js";
+import {useAccountStore} from "@/store/account.js";
+import {useFolderStore} from "@/store/folder.js";
+import {useEmailStore} from "@/store/email.js";
+import {folderAdd, folderRename, folderDelete} from "@/request/folder.js";
 import {hasPerm} from "@/perm/perm.js";
 
 const settingStore = useSettingStore();
 const uiStore = useUiStore();
 const sidebarStore = useSidebarStore();
+const accountStore = useAccountStore();
+const folderStore = useFolderStore();
+const emailStore = useEmailStore();
+const {t} = useI18n();
 const route = useRoute();
 
 // 个人区条目（图标尺寸与边距照抄原来的写法，外观不变；顺序与显隐由 sidebarStore 控制）
@@ -116,12 +182,19 @@ function unreadBadge(key) {
 
 onMounted(() => {
   sidebarStore.load()
+  folderStore.load(accountStore.currentAccountId)
+})
+
+// 切账号时按新账号重拉文件夹（侧边栏只显示当前账号的文件夹）
+watch(() => accountStore.currentAccountId, (id) => {
+  folderStore.load(id)
 })
 
 // 每次切页面都刷新一次未读数：「有未读时显示」的条目靠它决定显隐，
 // 标已读、星标/垃圾切换这些操作做完切页面时，未读数跟着更新
 watch(() => route.fullPath, () => {
   sidebarStore.refreshUnread()
+  folderStore.refresh()
 })
 const logoUrl = computed(() => {
   // Logo 跟随品牌主题：默认用 mail.png，各品牌用对应的 SVG 信封
@@ -133,6 +206,57 @@ const titleUsesDisplayFont = computed(() => !/\p{Script=Han}/u.test(settingStore
 
 function openCompose() {
   uiStore.writerRef.open()
+}
+
+// 新建/重命名文件夹弹窗
+const folderDialog = reactive({
+  visible: false,
+  editing: null,
+  name: '',
+})
+function openFolderDialog(folder) {
+  folderDialog.editing = folder
+  folderDialog.name = folder ? folder.name : ''
+  folderDialog.visible = true
+}
+function saveFolderDialog() {
+  const editing = folderDialog.editing
+  const name = folderDialog.name.trim()
+  const req = editing
+    ? folderRename(editing.folderId, name)
+    : folderAdd(accountStore.currentAccountId, name)
+  req.then(async (data) => {
+    folderDialog.visible = false
+    ElMessage({ message: t(editing ? 'folderRenamedMsg' : 'folderCreatedMsg'), type: 'success', plain: true })
+    await folderStore.refresh()
+    // 新建后直接进该文件夹视图
+    if (!editing && data?.folderId) {
+      router.push({ name: 'folder', params: { id: data.folderId } })
+    }
+  })
+}
+
+// 删除文件夹：里面的邮件先由后端移回收件箱；正在看这个文件夹时跳回收件箱视图
+function confirmDeleteFolder(folder) {
+  ElMessageBox.confirm(t('deleteFolderConfirm'), {
+    confirmButtonText: t('confirm'),
+    cancelButtonText: t('cancel'),
+    type: 'warning'
+  }).then(async () => {
+    const res = await folderDelete(folder.folderId)
+    ElMessage({ message: t('folderDeletedMsg'), type: 'success', plain: true })
+    // 归属信号：回来的邮件不在收件箱列表里（needsRefresh），在文件夹/全部邮件
+    // 列表里则当场拼掉行；没这句 keep-alive 的收件箱切回来还是旧数据
+    if (res?.emailIds?.length) emailStore.pushDeleteIds(res.emailIds)
+    await folderStore.refresh()
+    if (route.name === 'folder' && Number(route.params.id) === folder.folderId) {
+      // 回收件箱视图：路由切换后收件箱重新挂载拉取，邮件已经回来
+      router.push({ name: 'email' })
+    } else if (route.name === 'email') {
+      // 正看着收件箱：删文件夹回来的邮件要立刻出现，不能等手动刷新
+      emailStore.emailScroll?.refreshList()
+    }
+  })
 }
 
 </script>
@@ -224,6 +348,47 @@ function openCompose() {
   margin-top: 12px;
   padding-left: 20px;
   color: var(--aside-text-color);
+}
+
+.folder-section {
+  margin-top: 12px;
+}
+
+.folder-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding-left: 20px;
+  padding-right: 12px;
+  color: var(--aside-text-color);
+}
+
+.folder-add,
+.folder-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--aside-text-color);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .folder-add:hover,
+  .folder-more:hover {
+    background: var(--aside-hover-bg);
+  }
+}
+
+.folder-more-wrap {
+  display: inline-flex;
+  margin-left: 4px;
+  flex-shrink: 0;
 }
 
 .el-menu-item {

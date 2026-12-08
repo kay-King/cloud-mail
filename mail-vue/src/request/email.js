@@ -1,9 +1,9 @@
 import http from '@/axios/index.js';
 import { markLocalOp, unmarkLocalOp } from '@/websocket/remote-op.js';
 
-export function emailList(accountId, allReceive, emailId, timeSort, size, type, full, searchParams = {}, del = 0, spam = 0) {
+export function emailList(accountId, allReceive, emailId, timeSort, size, type, full, searchParams = {}, del = 0, spam = 0, folderId) {
     const {type: searchType, text, startDate, endDate} = searchParams
-    return http.get('/email/list', {params: {accountId, allReceive, emailId, timeSort, size, type, full, searchType, text, startDate, endDate, del, spam}})
+    return http.get('/email/list', {params: {accountId, allReceive, emailId, timeSort, size, type, full, searchType, text, startDate, endDate, del, spam, folderId}})
 }
 
 export function emailDelete(emailIds) {

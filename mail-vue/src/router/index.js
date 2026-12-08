@@ -30,7 +30,7 @@ const routes = [
                 }
             },
             {
-                path: '/:mailbox(inbox|starred|sent|all-mail|trash|spam|exchanged)/messages',
+                path: '/:mailbox(inbox|starred|sent|all-mail|trash|spam|exchanged|folder)/messages',
                 name: 'content',
                 component: lazyImport(() => import('@/views/content/index.vue')),
                 meta: {
@@ -76,6 +76,17 @@ const routes = [
                 meta: {
                     title: 'spam',
                     name: 'spam',
+                    menu: true
+                }
+            },
+            {
+                // 自定义文件夹视图：/folder/:id，文件夹名不进路由，由侧边栏文件夹行高亮标识
+                path: '/folder/:id',
+                name: 'folder',
+                component: lazyImport(() => import('@/views/folder/index.vue')),
+                meta: {
+                    title: 'myFolders',
+                    name: 'folder',
                     menu: true
                 }
             },
@@ -226,7 +237,7 @@ router.afterEach((to) => {
 
     const uiStore = useUiStore()
     if (to.meta.menu) {
-        if (['content', 'email', 'send', 'trash', 'spam', 'exchanged'].includes(to.meta.name)) {
+        if (['content', 'email', 'send', 'trash', 'spam', 'exchanged', 'folder'].includes(to.meta.name)) {
             uiStore.accountShow = window.innerWidth > 767;
         } else {
             uiStore.accountShow = false
@@ -239,7 +250,7 @@ router.afterEach((to) => {
     // 往来邮件视图不在名单里：它是从详情页点进来的，详情页读的是 contentData（地址栏没邮件 ID），
     // 进来就清空的话点返回会落到空白详情；不记它，返回时正文还在。
     const emailStore = useEmailStore()
-    if (['email', 'send', 'star', 'all-email', 'trash', 'spam'].includes(to.name)) {
+    if (['email', 'send', 'star', 'all-email', 'trash', 'spam', 'folder'].includes(to.name)) {
         if (emailStore.lastListRoute !== null && to.name !== emailStore.lastListRoute) {
             emailStore.contentData.email = null
         }

@@ -2,7 +2,7 @@
   <div class="header">
     <div class="header-btn">
       <hanburger @click="changeAside"></hanburger>
-      <span class="breadcrumb-item">{{ $t(route.meta.title) }}</span>
+      <span class="breadcrumb-item">{{ breadcrumbTitle }}</span>
     </div>
     <div v-perm="'email:send'" class="writer-box">
       <el-tooltip effect="dark" :content="$t('compose')">
@@ -121,6 +121,7 @@ import allEmailSearch from '@/components/all-email-search/index.vue'
 import auditSearch from '@/components/audit-search/index.vue'
 import {useEmailStore} from '@/store/email.js'
 import {useSendStore} from '@/store/send.js'
+import {useFolderStore} from '@/store/folder.js'
 
 const {t} = useI18n();
 const route = useRoute();
@@ -129,6 +130,7 @@ const userStore = useUserStore();
 const uiStore = useUiStore();
 const emailStore = useEmailStore()
 const sendStore = useSendStore()
+const folderStore = useFolderStore()
 const logoutLoading = ref(false)
 const userDropdownRef = ref(null)
 const userCardVisible = ref(false)
@@ -167,6 +169,21 @@ function returnToList(listName) {
   if (route.meta.name !== 'content') return
   router.push({name: listName})
 }
+
+// 文件夹视图的面包屑显示文件夹名（不是固定的「我的文件夹」），
+// 文件夹还没加载到时先显示「我的文件夹」，加载完自动更新
+const breadcrumbTitle = computed(() => {
+  if (route.meta.name === 'folder') {
+    const f = folderStore.folders.find(x => x.folderId === Number(route.params.id))
+    return f ? f.name : t('myFolders')
+  }
+  if (route.meta.name === 'content' && route.params.mailbox === 'folder') {
+    // 详情路由只带 mailbox='folder'，文件夹 id 取当前邮件的 folderId
+    const f = folderStore.folders.find(x => x.folderId === Number(emailStore.contentData.email?.folderId))
+    return f ? f.name : t('myFolders')
+  }
+  return t(route.meta.title)
+})
 
 const accountCount = computed(() => {
   return userStore.user.role.accountCount

@@ -51,13 +51,13 @@ export function applyRemoteOp(payload, { pullLatest } = {}) {
   // 全是自己刚做过的：本地已经应用过，跳过（clear-spam 本来就没 id，不走这条）
   if (rawIds.length && !ids.length) return;
 
-  if (op === 'delete' || op === 'restore' || op === 'spam' || op === 'unspam') {
+  if (op === 'delete' || op === 'restore' || op === 'spam' || op === 'unspam' || op === 'move') {
     // 归属变化走现成的 deleteIds 信号：收件箱/星标等拼掉行，全部邮件静默重拉，
     // 移进来的邮件（恢复/取消标垃圾）靠标脏后切回来重拉
     if (ids.length) {
       emailStore.pushDeleteIds(ids);
     }
-    if (op === 'restore' || op === 'unspam') {
+    if (op === 'restore' || op === 'unspam' || op === 'move') {
       // 恢复/取消标垃圾的邮件回到了收件箱：deleteIds 只会拼掉各列表里已有的行，
       // 收件箱里本来没有这封，光靠标脏要等切走再回来才重拉；正在看收件箱或
       // 全部邮件的话直接静默重拉，恢复立刻看得见（没挂载时跳过，进来时本来就拉新的）

@@ -3,6 +3,7 @@
     <emailScroll ref="sysEmailScroll"
                  :get-emailList="getEmailList"
                  :email-delete="allEmailDelete"
+                 :email-move="moveEmails"
                  :star-add="starAdd"
                  :star-cancel="starCancel"
                  :show-star="false"
@@ -75,6 +76,7 @@ import emailScroll from "@/components/email-scroll/index.vue"
 import {defineOptions, reactive, ref, watch, onMounted, onBeforeUnmount} from "vue";
 import {useAllEmailStore} from "@/store/all-email.js";
 import {useEmailStore} from "@/store/email.js";
+import {useMoveEmails} from "@/composables/useListHandlers.js";
 import {useUiStore} from "@/store/ui.js";
 import {
   allEmailList,
@@ -91,6 +93,8 @@ import {isAdminDelNotifyEnabled} from "@/utils/admin-notify.js";
 import {useSettingStore} from "@/store/setting.js";
 import {allEmailWs, isAutoRefreshEnabled} from "@/websocket/client.js";
 import { applyRemoteOp } from "@/websocket/remote-op.js";
+
+const {moveEmails} = useMoveEmails()
 
 defineOptions({
   name: 'all-email'

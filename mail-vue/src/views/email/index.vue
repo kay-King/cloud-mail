@@ -5,6 +5,7 @@
                :getEmailList="getEmailList"
                :emailDelete="emailDelete"
                :email-spam="markSpamEmails"
+               :email-move="moveEmails"
                :star-add="handleStarAdd"
                :star-cancel="handleStarCancel"
                :email-read="handleListRead"
@@ -25,7 +26,7 @@ import {useUiStore} from "@/store/ui.js";
 import {useSidebarStore} from "@/store/sidebar.js";
 import emailScroll from "@/components/email-scroll/index.vue"
 import {emailList, emailDelete, emailMarkSpam} from "@/request/email.js";
-import {useListHandlers} from "@/composables/useListHandlers.js";
+import {useListHandlers, useMoveEmails} from "@/composables/useListHandlers.js";
 import {defineOptions, onMounted, ref, watch} from "vue";
 import {ElMessage} from "element-plus";
 import {useI18n} from "vue-i18n";
@@ -91,6 +92,7 @@ function markSpamEmails(emailIds) {
 
 // 列表里的标已读 / 标为未读 / 星标切换：成功后刷新侧边栏未读数（与星标/垃圾箱视图共用）
 const {handleListRead, handleListUnread, handleStarAdd, handleStarCancel} = useListHandlers()
+const {moveEmails} = useMoveEmails()
 
 
 function addStar(email) {

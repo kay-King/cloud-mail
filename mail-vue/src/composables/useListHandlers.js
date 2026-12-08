@@ -1,8 +1,14 @@
 // 邮件列表视图共用的行处理函数：收件箱 / 星标 / 垃圾箱三处原来逐字重复，抽到这里。
 import {computed} from "vue";
+import {ElMessage} from "element-plus";
+import {useI18n} from "vue-i18n";
 import {useSidebarStore} from "@/store/sidebar.js";
+import {useAccountStore} from "@/store/account.js";
+import {useEmailStore} from "@/store/email.js";
+import {useFolderStore} from "@/store/folder.js";
 import {emailRead, emailUnread} from "@/request/email.js";
 import {starAdd, starCancel} from "@/request/star.js";
+import {folderMove} from "@/request/folder.js";
 
 // 列表里的标已读 / 标为未读 / 加星 / 取消星：成功后刷新侧边栏未读数
 // （各视图按需取用：垃圾箱只用前两个，收件箱与星标四个都用）
@@ -35,6 +41,26 @@ export function useListHandlers() {
   }
 
   return {handleListRead, handleListUnread, handleStarAdd, handleStarCancel}
+}
+
+// 移动邮件到文件夹（收件箱 / 文件夹 / 全部邮件三处共用）：
+// 成功后提示 + 发归属信号（各列表拼行/标脏）+ 刷新文件夹与侧边栏未读数
+export function useMoveEmails() {
+  const accountStore = useAccountStore()
+  const emailStore = useEmailStore()
+  const folderStore = useFolderStore()
+  const sidebarStore = useSidebarStore()
+  const { t } = useI18n()
+  function moveEmails(emailIds, folderId) {
+    const ids = Array.isArray(emailIds) ? emailIds : [emailIds]
+    return folderMove(ids, folderId, accountStore.currentAccountId).then(() => {
+      ElMessage({ message: t('moveSuccessMsg'), type: 'success', plain: true })
+      emailStore.pushDeleteIds(ids)
+      folderStore.refresh()
+      sidebarStore.refreshUnread()
+    })
+  }
+  return { moveEmails }
 }
 
 // 勾选的邮件 id 列表：基于 email-scroll 暴露的 emailList（收件箱 / 垃圾箱 / 回收站三处共用）

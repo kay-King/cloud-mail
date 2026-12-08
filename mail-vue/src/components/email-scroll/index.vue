@@ -70,6 +70,31 @@
             </el-dropdown-menu>
           </template>
         </el-dropdown>
+        <!-- 「移动到」下拉：列出当前账号的文件夹 + 收件箱（收件箱里不用移回收件箱，
+             当前文件夹不列出来）；批量移动勾选的邮件，没勾选提示「未选中邮件」 -->
+        <el-dropdown v-if="props.emailMove && !tucked.move" trigger="click" placement="bottom-start">
+          <button class="toolbar-btn">
+            <Icon icon="fluent:folder-arrow-right-20-regular" width="16" height="16"/>
+            <span>{{ $t('moveTo') }}</span>
+            <Icon icon="fluent:chevron-down-16-regular" width="14" height="14"/>
+          </button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item v-for="f in moveTargets" :key="f.folderId" @click="handleMoveSelected(f.folderId)">
+                <div class="right-dropdown-item">
+                  <Icon icon="fluent:folder-20-regular" width="20" height="20"/>
+                  <span>{{ f.name }}</span>
+                </div>
+              </el-dropdown-item>
+              <el-dropdown-item v-if="showMoveToInbox" @click="handleMoveSelected(0)">
+                <div class="right-dropdown-item">
+                  <Icon icon="fluent:mail-inbox-20-regular" width="20" height="20"/>
+                  <span>{{ $t('inbox') }}</span>
+                </div>
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
         <!-- 删除按钮电脑手机都有（2026-11-21 用户指出手机端缺了它）：原来只在电脑端显示，
              触屏 ⋮ 菜单里的删除又已拿掉，手机上批量删除只能左滑单封删 -->
         <button v-if="!tucked.delete" v-perm="'email:delete'" class="toolbar-btn"
@@ -125,6 +150,21 @@
                   <span>{{ $t('spam') }}</span>
                 </div>
               </el-dropdown-item>
+              <!-- 「移动到」被收进来时平铺成菜单项，文案带「移至」才看得出是移动操作 -->
+              <template v-if="tucked.move && props.emailMove">
+                <el-dropdown-item v-for="f in moveTargets" :key="'move-' + f.folderId" @click="handleMoveSelected(f.folderId)">
+                  <div class="right-dropdown-item more-menu-item">
+                    <Icon icon="fluent:folder-20-regular" width="16" height="16"/>
+                    <span>{{ $t('moveToFolder', { name: f.name }) }}</span>
+                  </div>
+                </el-dropdown-item>
+                <el-dropdown-item v-if="showMoveToInbox" @click="handleMoveSelected(0)">
+                  <div class="right-dropdown-item more-menu-item">
+                    <Icon icon="fluent:mail-inbox-20-regular" width="16" height="16"/>
+                    <span>{{ $t('moveToInbox') }}</span>
+                  </div>
+                </el-dropdown-item>
+              </template>
               <el-dropdown-item v-if="tucked.delete" v-perm="'email:delete'" @click="handleDelete">
                 <div class="right-dropdown-item more-menu-item">
                   <Icon icon="hugeicons:delete-02" width="16" height="16"/>
@@ -409,6 +449,25 @@
               </div>
             </template>
           </el-dropdown-item>
+          <!-- 右键「移动到」：只对收到的邮件显示，文件夹名带「移至」，当前文件夹不列 -->
+          <template v-if="props.emailMove && rightClickEmail.type === 0 && rightClickEmail.accountId === accountStore.currentAccountId">
+            <el-dropdown-item v-for="f in moveTargets" :key="'ctx-' + f.folderId" @click="rightMove(f.folderId)">
+              <template #default>
+                <div class="right-dropdown-item">
+                  <Icon icon="fluent:folder-20-regular" width="20" height="20" />
+                  <span>{{t('moveToFolder', { name: f.name })}}</span>
+                </div>
+              </template>
+            </el-dropdown-item>
+            <el-dropdown-item v-if="showMoveToInbox" @click="rightMove(0)">
+              <template #default>
+                <div class="right-dropdown-item">
+                  <Icon icon="fluent:mail-inbox-20-regular" width="20" height="20" />
+                  <span>{{t('moveToInbox')}}</span>
+                </div>
+              </template>
+            </el-dropdown-item>
+          </template>
           <el-dropdown-item v-if="rightClickEmail.type === 0" @click="addSenderToContacts(rightClickEmail)">
             <template #default>
               <div class="right-dropdown-item">
@@ -504,6 +563,8 @@ import {useUserStore} from "@/store/user.js";
 import {useUiStore} from "@/store/ui.js";
 import {useSettingStore} from "@/store/setting.js";
 import {useSidebarStore} from "@/store/sidebar.js";
+import {useFolderStore} from "@/store/folder.js";
+import {useAccountStore} from "@/store/account.js";
 import {useRoute} from "vue-router";
 import ContentView from "@/views/content/index.vue";
 import {sleep} from "@/utils/time-utils.js"
@@ -519,6 +580,7 @@ const props = defineProps({
   emailDelete: Function,
   emailRestore: Function,
   emailSpam: Function,
+  emailMove: Function,
   emailRead: Function,
   emailUnread: Function,
   starAdd: Function,
@@ -557,6 +619,10 @@ const props = defineProps({
     type: String,
     default: 'email'
   },
+  currentFolderId: {
+    type: Number,
+    default: 0
+  },
   showFirstLoading: {
     type: Boolean,
     default: true
@@ -579,12 +645,14 @@ const uiStore = useUiStore();
 const emailStore = useEmailStore();
 const userStore = useUserStore();
 const sidebarStore = useSidebarStore();
+const folderStore = useFolderStore();
+const accountStore = useAccountStore();
 const route = useRoute()
 
 // 三栏阅读：有鼠标或视口够宽 + 开关打开 + 非草稿视图；草稿点开是编辑器，没有正文可看
 const threePane = computed(() => uiStore.isThreePane && props.type !== 'draft')
 // 只在邮件列表路由下渲染阅读窗：去整页详情/通讯录等页面时卸载，避免与整页详情重复挂载
-const isListRoute = computed(() => ['email', 'send', 'star', 'all-email', 'trash', 'spam'].includes(route.name))
+const isListRoute = computed(() => ['email', 'send', 'star', 'all-email', 'trash', 'spam', 'folder'].includes(route.name))
 
 function toggleReadingPane() {
   uiStore.readingPane = !uiStore.readingPane
@@ -1074,6 +1142,39 @@ function handleSpamSelected() {
   })
 }
 
+// 「移动到」的目标：当前账号的文件夹（当前文件夹不列出来，移过去等于没移）；
+// 收件箱视图里不用「移回收件箱」，文件夹/全部邮件视图里才有
+const moveTargets = computed(() =>
+  folderStore.folders.filter(f => f.folderId !== props.currentFolderId)
+)
+const showMoveToInbox = computed(() => props.type !== 'email')
+
+// 移动到文件夹：只对收到的邮件开放（全部邮件视图里可能混着发件份，type=1 的过滤掉）；
+// 没有可移的就提示，不调接口
+// 可移动的邮件：勾选的、收到的（全部邮件视图里发件份 type=1 不算）、
+// 且属于当前账号的（聚合收件箱里别账号的邮件不能移进当前账号的文件夹）
+function getMovableIds() {
+  return emailList
+    .filter(item => item.checked
+      && (props.type !== 'all-email' || item.type === 0)
+      && item.accountId === accountStore.currentAccountId)
+    .map(item => item.emailId)
+}
+function handleMoveSelected(folderId) {
+  if (!props.emailMove) return
+  if (!requireSelection()) return
+  const emailIds = getMovableIds()
+  if (!emailIds.length) {
+    ElMessage({message: t('noMovableEmail'), type: 'warning', plain: true})
+    return
+  }
+  props.emailMove(emailIds, folderId)
+}
+function rightMove(folderId) {
+  if (!props.emailMove) return
+  props.emailMove([rightClickEmail.value.emailId], folderId)
+}
+
 // 「标记为」下拉有没有可点的项：标已读/未读、星标/取消星标、标为垃圾，
 // 一项都没有就不显示下拉（回收站、草稿箱都没有这些操作）
 const hasMarkActions = computed(() => {
@@ -1088,8 +1189,9 @@ const hasMarkActions = computed(() => {
 // 专属按钮是一组一起收（垃圾邮件的移回收件箱和清空同进同出），省得父视图逐个判断。
 const headerLeftRef = ref(null)
 const slots = useSlots()
-const tucked = reactive({ export: false, slot: false, mark: false, delete: false })
-const TUCK_ORDER = ['export', 'slot', 'delete', 'mark']
+const tucked = reactive({ export: false, slot: false, mark: false, delete: false, move: false })
+// 收的顺序跟顶栏从右往左一致：导出 → 专属按钮 → 删除 → 移动到 → 标记为
+const TUCK_ORDER = ['export', 'slot', 'delete', 'move', 'mark']
 // 各按钮当前是否在顶栏上渲染（没渲染的就不用收）：导出只在电脑端顶栏有，专属按钮
 // 看父视图有没有传 #first，标记为看有没有可标记的操作，删除一直有
 const tuckableVisible = computed(() => ({
@@ -1097,6 +1199,7 @@ const tuckableVisible = computed(() => ({
   slot: !!slots.first,
   mark: hasMarkActions.value,
   delete: true,
+  move: !!props.emailMove,
 }))
 // ⋮ 菜单里的导出项：触屏常驻（顶栏没它的位置），电脑端只在导出被收进来时出现
 const showExportItem = computed(() =>
@@ -1106,6 +1209,7 @@ const showMoreMenu = computed(() =>
   showExportItem.value
   || (tucked.slot && !!slots.overflow)
   || (tucked.mark && hasMarkActions.value)
+  || (tucked.move && !!props.emailMove)
   || tucked.delete)
 let tuckRaf = 0
 let tuckRunning = false
@@ -1117,7 +1221,7 @@ async function updateTuck() {
   try {
     // 先全部放出来量满宽，再从右往左一个一个收，直到放得下；每收一个都重测，
     // ⋮ 触发器出现后占的宽度也算在内，不会收少了
-    tucked.export = tucked.slot = tucked.mark = tucked.delete = false
+    tucked.export = tucked.slot = tucked.mark = tucked.delete = tucked.move = false
     await nextTick()
     for (let i = 0; i < TUCK_ORDER.length; i++) {
       if (el.scrollWidth <= el.clientWidth + 1) break
