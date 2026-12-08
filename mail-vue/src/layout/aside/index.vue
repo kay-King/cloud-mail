@@ -87,15 +87,18 @@
             </span>
           </el-menu-item>
         </el-menu>
-        <!-- 内联新建：学 QQ，点 + 后在列表下方出现输入框 + 保存，不再弹新建弹窗 -->
+        <!-- 内联新建：学 QQ，点 + 后在列表下方出现输入框 + 保存，不再弹新建弹窗；
+             输入框与保存/× 合成一个控件：边框画在外层盒子上，保存与 × 都嵌在框内右侧 -->
         <div v-if="foldersExpanded && inlineCreate.visible" class="folder-inline-create">
-          <input ref="inlineCreateInput" v-model="inlineCreate.name" class="folder-inline-input"
-                 :placeholder="$t('folderName')" maxlength="20"
-                 @keyup.enter="saveInlineCreate" @keyup.esc="cancelInlineCreate" />
-          <button class="folder-inline-save" type="button" @click="saveInlineCreate">{{ $t('save') }}</button>
-          <button class="folder-inline-cancel" type="button" :title="$t('cancel')" @click="cancelInlineCreate">
-            <Icon icon="fluent:dismiss-20-regular" width="16" height="16" />
-          </button>
+          <div class="folder-inline-box">
+            <input ref="inlineCreateInput" v-model="inlineCreate.name" class="folder-inline-input"
+                   :placeholder="$t('folderName')" maxlength="20"
+                   @keyup.enter="saveInlineCreate" @keyup.esc="cancelInlineCreate" />
+            <button class="folder-inline-save" type="button" @click="saveInlineCreate">{{ $t('save') }}</button>
+            <button class="folder-inline-cancel" type="button" :title="$t('cancel')" @click="cancelInlineCreate">
+              <Icon icon="fluent:dismiss-20-regular" width="16" height="16" />
+            </button>
+          </div>
         </div>
       </div>
       <div class="manage-title" v-perm="['all-email:query','user:query','role:query','setting:query','analysis:query','reg-key:query','audit:query']">
@@ -253,8 +256,11 @@ function openCompose() {
   uiStore.writerRef.open()
 }
 
-// 文件夹组展开/收起（QQ 式 ▸/▾，默认展开）
-const foldersExpanded = ref(true)
+// 文件夹组展开/收起（QQ 式 ▸/▾，默认折叠；点过后持久化记住，刷新按上次的来）
+const foldersExpanded = computed({
+  get: () => uiStore.foldersExpanded ?? false,
+  set: (v) => { uiStore.foldersExpanded = v },
+})
 
 // 内联新建文件夹（学 QQ）：点 + 后在列表下方出输入框 + 保存；回车保存、Esc/× 取消
 const inlineCreate = reactive({ visible: false, name: '' })
@@ -456,42 +462,63 @@ function confirmDeleteFolder(folder) {
   padding-left: 34px !important;
 }
 
-/* 内联新建行：输入框 + 保存 + ×，与菜单行同高同边距 */
+/* 内联新建行：与子文件夹行同边距；左边留 34px，让输入框左缘与子行图标左缘对齐、
+   右缘与子行右缘对齐（2026-12-08 用户截图指出输入框边缘没对齐） */
 .folder-inline-create {
   display: flex;
   align-items: center;
-  gap: 6px;
   height: 36px;
   margin: 3px 12px;
-  padding: 0 10px;
+  padding: 0 0 0 34px;
   border-radius: 6px;
 }
 
-.folder-inline-input {
+/* 输入框与保存/× 合成一个控件：边框画在外层盒子上，保存与 × 都嵌在框内右侧；
+   盒子 flex:1 + min-width:0，收进现有侧边栏宽度、不撑宽 */
+.folder-inline-box {
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
   height: 30px;
-  padding: 0 8px;
   border: 1px solid var(--el-border-color);
   border-radius: 6px;
   background: var(--el-bg-color);
+  overflow: hidden;
+}
+
+.folder-inline-box:focus-within {
+  border-color: var(--el-color-primary);
+}
+
+.folder-inline-input {
+  /* flex-basis 用 0px 定长而不用 0%：侧边栏是不定宽容器（el-aside 按内容定宽），
+     百分比 basis 会退化成内容宽（input 默认 size=20 约 190px），整行最大内容宽
+     287px、把侧边栏从 260px 撑到 311px（2026-12-08 用户实测指出新建时侧边栏被拉宽） */
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
   color: var(--el-text-color-primary);
   font-size: 14px;
   outline: none;
 }
 
-.folder-inline-input:focus {
-  border-color: var(--el-color-primary);
-}
-
 .folder-inline-save {
   flex-shrink: 0;
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
   border: 0;
   background: transparent;
   color: var(--el-color-primary);
   font-size: 14px;
   cursor: pointer;
-  padding: 4px 2px;
+  padding: 0 6px;
 }
 
 .folder-inline-cancel {
@@ -501,6 +528,7 @@ function confirmDeleteFolder(folder) {
   justify-content: center;
   width: 24px;
   height: 24px;
+  margin-right: 3px;
   border: 0;
   border-radius: 6px;
   background: transparent;

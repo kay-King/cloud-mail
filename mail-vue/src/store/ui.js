@@ -5,6 +5,8 @@ export const useUiStore = defineStore('ui', {
         asideShow: window.innerWidth > 1024,
         // 侧边栏手动状态：null=还没手动点过（按宽度默认），true/false=用户点菜单按钮定下的，持久化记住
         asideManual: null,
+        // 文件夹组展开状态：null=还没手动点过（默认折叠），true/false=用户点组头定下的，持久化记住
+        foldersExpanded: null,
         accountShow: false,
         backgroundLoading: true,
         changeNotice: 0,
@@ -70,6 +72,6 @@ export const useUiStore = defineStore('ui', {
         }
     },
     persist: {
-        pick: ['accountShow','dark','brand','readingPane','asideManual'],
+        pick: ['accountShow','dark','brand','readingPane','asideManual','foldersExpanded'],
     },
 })
