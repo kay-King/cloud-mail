@@ -605,8 +605,9 @@ const canMove = computed(() =>
   && email.value?.accountId === accountStore.currentAccountId
 )
 // 移动目标：当前账号的文件夹（当前文件夹不列出来）
+// 正在创建中的临时行不列出来：它还没有真实 id，移进去后端会报文件夹不存在
 const moveTargets = computed(() =>
-  folderStore.folders.filter(f => f.folderId !== (email.value?.folderId || 0))
+  folderStore.folders.filter(f => !f._pending && f.folderId !== (email.value?.folderId || 0))
 )
 
 // 详情页移动：成功后提示 + 归属信号 + 刷新文件夹与侧边栏未读，返回列表
@@ -743,7 +744,8 @@ const canRestoreTo = computed(() =>
   && email.value?.accountId === accountStore.currentAccountId
 )
 // 恢复目标：当前账号的全部文件夹（在回收站里，原文件夹也是合法目标）+ 收件箱
-const restoreTargets = computed(() => folderStore.folders)
+// 正在创建中的临时行不列出来：它还没有真实 id，恢复进去后端会报文件夹不存在
+const restoreTargets = computed(() => folderStore.folders.filter(f => !f._pending))
 
 // 详情页恢复到文件夹：成功后提示 + 归属信号 + 刷新文件夹与侧边栏未读，返回列表
 const handleRestoreTo = (folderId) => {

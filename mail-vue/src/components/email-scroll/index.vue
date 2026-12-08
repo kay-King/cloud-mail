@@ -1144,8 +1144,9 @@ function handleSpamSelected() {
 
 // 「移动到」的目标：当前账号的文件夹（当前文件夹不列出来，移过去等于没移）；
 // 收件箱视图里不用「移回收件箱」，文件夹/全部邮件视图里才有
+// 正在创建中的临时行不列出来：它还没有真实 id，移进去后端会报文件夹不存在
 const moveTargets = computed(() =>
-  folderStore.folders.filter(f => f.folderId !== props.currentFolderId)
+  folderStore.folders.filter(f => !f._pending && f.folderId !== props.currentFolderId)
 )
 const showMoveToInbox = computed(() => props.type !== 'email')
 

@@ -281,15 +281,33 @@ function saveInlineCreate() {
     ElMessage({ message: t('folderNamePlaceholder'), type: 'warning', plain: true })
     return
   }
-  // 重名由后端拦，拦截器会弹后端文案；行留在原地可改名再试
-  folderAdd(accountStore.currentAccountId, name).then(async (data) => {
-    inlineCreate.visible = false
-    inlineCreate.name = ''
-    ElMessage({ message: t('folderCreatedMsg'), type: 'success', plain: true })
-    await folderStore.refresh()
-    // 新建后直接进该文件夹视图
+  // 乐观新建：立刻在侧边栏出现新行并跳进视图，接口在后台跑（链路 1–5 秒，
+  // 原来要等新建 + 刷新两轮请求回来才有动静，用户手机上卡几秒）。
+  // 临时 id 是负数，进视图后邮件列表为空（后端按 folder_id 过滤，不存在的 id
+  // 就是空列表，不报错）；接口回来后用真实 id 替换，路由也换成真实 id。
+  // 失败（重名等）时撤回临时行并跳回收件箱，拦截器已弹后端文案，这里不再重复弹错
+  const temp = folderStore.addOptimistic(name)
+  inlineCreate.visible = false
+  inlineCreate.name = ''
+  if (!foldersExpanded.value) foldersExpanded.value = true
+  router.push({ name: 'folder', params: { id: temp.folderId } })
+  folderAdd(accountStore.currentAccountId, name).then((data) => {
     if (data?.folderId) {
-      router.push({ name: 'folder', params: { id: data.folderId } })
+      folderStore.replaceTemp(temp.folderId, data)
+      if (route.name === 'folder' && Number(route.params.id) === temp.folderId) {
+        router.replace({ name: 'folder', params: { id: data.folderId } })
+      }
+      ElMessage({ message: t('folderCreatedMsg'), type: 'success', plain: true })
+    } else {
+      folderStore.removeTemp(temp.folderId)
+      if (route.name === 'folder' && Number(route.params.id) === temp.folderId) {
+        router.replace({ name: 'email' })
+      }
+    }
+  }).catch(() => {
+    folderStore.removeTemp(temp.folderId)
+    if (route.name === 'folder' && Number(route.params.id) === temp.folderId) {
+      router.replace({ name: 'email' })
     }
   })
 }
@@ -301,6 +319,11 @@ const folderDialog = reactive({
   name: '',
 })
 function openRenameDialog(folder) {
+  // 正在创建中的临时行没有真实 id，改名没有意义，等接口回来再说
+  if (folder._pending) {
+    ElMessage({ message: t('folderPendingMsg'), type: 'warning', plain: true })
+    return
+  }
   folderDialog.editing = folder
   folderDialog.name = folder ? folder.name : ''
   folderDialog.visible = true
@@ -317,24 +340,42 @@ function saveRenameDialog() {
 
 // 删除文件夹：里面的邮件先由后端移回收件箱；正在看这个文件夹时跳回收件箱视图
 function confirmDeleteFolder(folder) {
+  // 正在创建中的临时行没有真实 id，删它没有意义，等接口回来再说
+  if (folder._pending) {
+    ElMessage({ message: t('folderPendingMsg'), type: 'warning', plain: true })
+    return
+  }
   ElMessageBox.confirm(t('deleteFolderConfirm'), {
     confirmButtonText: t('confirm'),
     cancelButtonText: t('cancel'),
     type: 'warning'
-  }).then(async () => {
-    const res = await folderDelete(folder.folderId)
-    ElMessage({ message: t('folderDeletedMsg'), type: 'success', plain: true })
-    // 归属信号：回来的邮件不在收件箱列表里（needsRefresh），在文件夹/全部邮件
-    // 列表里则当场拼掉行；没这句 keep-alive 的收件箱切回来还是旧数据
-    if (res?.emailIds?.length) emailStore.pushDeleteIds(res.emailIds)
-    await folderStore.refresh()
-    if (route.name === 'folder' && Number(route.params.id) === folder.folderId) {
-      // 回收件箱视图：路由切换后收件箱重新挂载拉取，邮件已经回来
+  }).then(() => {
+    // 乐观删除：点确定立刻从侧边栏消失；正在看它就立刻回收件箱，接口在后台跑
+    // （原来要等删除 + 刷新两轮请求回来才有动静，用户手机上卡几秒）。
+    // 失败时把行插回原位置（拦截器已弹后端文案，这里不再重复弹错）
+    const removed = folderStore.removeOptimistic(folder.folderId)
+    const wasViewing = route.name === 'folder' && Number(route.params.id) === folder.folderId
+    if (wasViewing) {
       router.push({ name: 'email' })
-    } else if (route.name === 'email') {
-      // 正看着收件箱：删文件夹回来的邮件要立刻出现，不能等手动刷新
-      emailStore.emailScroll?.refreshList()
     }
+    folderDelete(folder.folderId).then((res) => {
+      ElMessage({ message: t('folderDeletedMsg'), type: 'success', plain: true })
+      // 归属信号：回来的邮件不在收件箱列表里（needsRefresh），在文件夹/全部邮件
+      // 列表里则当场拼掉行；没这句 keep-alive 的收件箱切回来还是旧数据
+      if (res?.emailIds?.length) emailStore.pushDeleteIds(res.emailIds)
+      if (route.name === 'email') {
+        // 正看着收件箱：删文件夹回来的邮件要立刻出现，不能等手动刷新
+        emailStore.emailScroll?.refreshList()
+      }
+      // 后台同步一份列表，再把 hiddenIds 里的 id 清掉（refresh 进行中时复用同一请求，
+      // 结算时 hiddenIds 还在，刚删的行不会闪回来）
+      Promise.resolve(folderStore.refresh()).finally(() => folderStore.confirmRemoved(folder.folderId))
+    }).catch(() => {
+      if (removed) folderStore.restoreAt(removed.folder, removed.index)
+      if (wasViewing) {
+        router.push({ name: 'folder', params: { id: folder.folderId } })
+      }
+    })
   })
 }
 

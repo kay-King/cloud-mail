@@ -67,6 +67,7 @@ const zh = {
     folderCreatedMsg: '文件夹已创建',
     folderRenamedMsg: '已重命名',
     folderDeletedMsg: '文件夹已删除',
+    folderPendingMsg: '文件夹正在创建中，请稍候',
     emptySpam: '清空',
     sortByTime: '按时间排序',
     deleteSelectedUsers: '删除选中用户',

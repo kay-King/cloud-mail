@@ -67,6 +67,7 @@ const en = {
     folderCreatedMsg: 'Folder created',
     folderRenamedMsg: 'Renamed',
     folderDeletedMsg: 'Folder deleted',
+    folderPendingMsg: 'Folder is still being created, please wait',
     emptySpam: 'Empty',
     sortByTime: 'Sort by time',
     deleteSelectedUsers: 'Delete selected users',
