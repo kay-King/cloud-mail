@@ -149,9 +149,9 @@
       <!-- 重命名文件夹弹窗（新建已改成内联输入，不再走弹窗；空名与重名由后端拦，拦截器会弹后端文案）。
            append-to-body 必须加：Element Plus 2.13.1 的 el-dialog 默认不传送到 body
            （appendToBody 是无默认值的 Boolean，缺省 false），对话框会原地渲染在侧边栏 aside
-           的滚动容器里；手机抽屉只有 260px 宽且裁切内容，335px 的弹窗右半边被裁掉、确定按钮
-           看不见（2026-12-08 用户截图 + 无头复现实测：抽屉打开态对话框被裁在 260px 处，只剩
-           取消可见；抽屉收起态整个对话框在 x=-260，两个按钮都在屏幕外）。 -->
+           的滚动容器里；手机抽屉只有 220px 宽且裁切内容，335px 的弹窗右半边被裁掉、确定按钮
+           看不见（2026-12-08 用户截图 + 无头复现实测：抽屉打开态对话框被裁在抽屉宽处，只剩
+           取消可见；抽屉收起态整个对话框在屏幕外，两个按钮都看不见）。 -->
       <el-dialog v-model="folderDialog.visible" :title="$t('renameFolder')" width="335" append-to-body>
         <el-input v-model="folderDialog.name" :placeholder="$t('folderNamePlaceholder')" :maxlength="20" show-word-limit @keyup.enter="saveRenameDialog" />
         <template #footer>
@@ -681,7 +681,7 @@ function confirmDeleteFolder(folder) {
 
 .el-menu {
   border-right: 0;
-  width: 260px;
+  width: 220px; /* 侧边栏宽 260→220px（2026-12-08 用户要求再缩减一点） */
   /* 菜单文字/悬停跟随品牌主题（原 text-color/active-text-color 属性已改由变量控制） */
   --el-menu-text-color: var(--aside-text-color);
   --el-menu-active-color: var(--aside-text-color);

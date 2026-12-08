@@ -25,7 +25,7 @@ export const useUiStore = defineStore('ui', {
         // 三栏阅读：默认开，点邮件正文直接在右边打开；有鼠标或视口够宽（平板横屏）时可用
         readingPane: true,
         finePointer: window.matchMedia('(pointer: fine)').matches,
-        // 视口够宽（≥1024，与侧边栏断点一致：侧边栏 260 + 列表 380 + 正文栏约 384）；
+        // 视口够宽（≥1024，与侧边栏断点一致：侧边栏 220 + 列表 380 + 正文栏约 384）；
         // 平板横屏等宽屏触屏设备靠它开三栏
         wideViewport: window.matchMedia('(min-width: 1024px)').matches,
     }),
