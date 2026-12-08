@@ -75,7 +75,7 @@
         <el-dropdown v-if="props.emailMove && !tucked.move" trigger="click" placement="bottom-start">
           <button class="toolbar-btn">
             <Icon icon="fluent:folder-arrow-right-20-regular" width="16" height="16"/>
-            <span>{{ $t('moveTo') }}</span>
+            <span>{{ props.type === 'trash' ? $t('restoreTo') : $t('moveTo') }}</span>
             <Icon icon="fluent:chevron-down-16-regular" width="14" height="14"/>
           </button>
           <template #dropdown>
@@ -155,13 +155,13 @@
                 <el-dropdown-item v-for="f in moveTargets" :key="'move-' + f.folderId" @click="handleMoveSelected(f.folderId)">
                   <div class="right-dropdown-item more-menu-item">
                     <Icon icon="fluent:folder-20-regular" width="16" height="16"/>
-                    <span>{{ $t('moveToFolder', { name: f.name }) }}</span>
+                    <span>{{ props.type === 'trash' ? $t('restoreToFolder', { name: f.name }) : $t('moveToFolder', { name: f.name }) }}</span>
                   </div>
                 </el-dropdown-item>
                 <el-dropdown-item v-if="showMoveToInbox" @click="handleMoveSelected(0)">
                   <div class="right-dropdown-item more-menu-item">
                     <Icon icon="fluent:mail-inbox-20-regular" width="16" height="16"/>
-                    <span>{{ $t('moveToInbox') }}</span>
+                    <span>{{ props.type === 'trash' ? $t('restoreToInbox') : $t('moveToInbox') }}</span>
                   </div>
                 </el-dropdown-item>
               </template>
@@ -455,7 +455,7 @@
               <template #default>
                 <div class="right-dropdown-item">
                   <Icon icon="fluent:folder-20-regular" width="20" height="20" />
-                  <span>{{t('moveToFolder', { name: f.name })}}</span>
+                  <span>{{ props.type === 'trash' ? t('restoreToFolder', { name: f.name }) : t('moveToFolder', { name: f.name }) }}</span>
                 </div>
               </template>
             </el-dropdown-item>
@@ -463,7 +463,7 @@
               <template #default>
                 <div class="right-dropdown-item">
                   <Icon icon="fluent:mail-inbox-20-regular" width="20" height="20" />
-                  <span>{{t('moveToInbox')}}</span>
+                  <span>{{ props.type === 'trash' ? t('restoreToInbox') : t('moveToInbox') }}</span>
                 </div>
               </template>
             </el-dropdown-item>

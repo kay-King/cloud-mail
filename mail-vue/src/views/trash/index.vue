@@ -4,6 +4,7 @@
                :getEmailList="getEmailList"
                :emailDelete="emailPhysicsDelete"
                :emailRestore="restoreEmails"
+               :email-move="restoreEmails"
                :show-unread="false"
                :highlight-text="emailStore.searchParams.text"
                actionLeft="4px"
@@ -33,6 +34,7 @@ import {useAccountStore} from "@/store/account.js";
 import {useEmailStore} from "@/store/email.js";
 import {useUiStore} from "@/store/ui.js";
 import {useSidebarStore} from "@/store/sidebar.js";
+import {useFolderStore} from "@/store/folder.js";
 import emailScroll from "@/components/email-scroll/index.vue"
 import {Icon} from "@iconify/vue";
 import {emailList, emailPhysicsDelete, emailRestore} from "@/request/email.js";
@@ -51,6 +53,7 @@ const emailStore = useEmailStore();
 const uiStore = useUiStore();
 const accountStore = useAccountStore();
 const sidebarStore = useSidebarStore();
+const folderStore = useFolderStore();
 const scroll = ref({})
 
 const selectedIds = useSelectedIds(scroll)
@@ -95,14 +98,17 @@ function getEmailList(emailId, size) {
   })
 }
 
-function restoreEmails(emailIds) {
-  return emailRestore(emailIds).then(() => {
+// 恢复：不传 folderId → 回原文件夹；传了 → 恢复到指定文件夹（emailMove 复用同一函数，
+// 工具栏「恢复到」下拉与右键菜单都走这里）；恢复后文件夹未读数也要刷新
+function restoreEmails(emailIds, folderId) {
+  return emailRestore(emailIds, folderId).then(() => {
     ElMessage({
       message: t('restoreSuccessMsg'),
       type: 'success',
       plain: true
     })
     emailStore.pushDeleteIds(Array.isArray(emailIds) ? emailIds : [emailIds]);
+    folderStore.refresh()
     sidebarStore.refreshUnread()
   })
 }

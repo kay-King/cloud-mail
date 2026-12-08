@@ -4,8 +4,8 @@
       <!-- 详情页顶栏按钮也带文字，跟列表顶栏同一个 .toolbar-btn 样式（16px 图标 + 13px 文字），
            间距与内边距也跟列表统一；悬浮提示不要了，文字本身就是说明；
            触屏上标垃圾/取消垃圾/标为未读/导出/星标收进 ⋮ 菜单，电脑端直接显示
-           （手机端顶栏一行放不下，2026-11-21 用户要求）；回收站只有返回/彻底删除/恢复三个按钮，
-           一行放得下、不折叠，恢复直接显示，回收站不要导出（2026-11-21 用户要求） -->
+           （手机端顶栏一行放不下，2026-11-21 用户要求）；回收站电脑端只有返回/彻底删除/恢复/恢复到四个按钮，
+           一行放得下、不折叠，恢复直接显示，回收站不要导出（2026-11-21 用户要求）；触屏回收站的恢复到收进 ⋮ -->
       <button v-if="!props.pane" class="toolbar-btn" @click="handleBack">
         <Icon icon="fluent:chevron-left-20-regular" width="16" height="16"/>
         <span>{{ $t('back') }}</span>
@@ -43,6 +43,30 @@
         <Icon icon="fluent:arrow-undo-20-regular" width="16" height="16"/>
         <span>{{ $t('restore') }}</span>
       </button>
+      <!-- 详情页「恢复到」：回收站详情里才有（收到的、当前账号的邮件）；目标是当前账号的全部文件夹 + 收件箱 -->
+      <el-dropdown v-if="uiStore.finePointer && canRestoreTo" trigger="click" placement="bottom-start">
+        <button class="toolbar-btn">
+          <Icon icon="fluent:folder-arrow-right-20-regular" width="16" height="16"/>
+          <span>{{ $t('restoreTo') }}</span>
+          <Icon icon="fluent:chevron-down-16-regular" width="14" height="14"/>
+        </button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item v-for="f in restoreTargets" :key="f.folderId" @click="handleRestoreTo(f.folderId)">
+              <div class="right-dropdown-item">
+                <Icon icon="fluent:folder-20-regular" width="20" height="20"/>
+                <span>{{ f.name }}</span>
+              </div>
+            </el-dropdown-item>
+            <el-dropdown-item @click="handleRestoreTo(0)">
+              <div class="right-dropdown-item">
+                <Icon icon="fluent:mail-inbox-20-regular" width="20" height="20"/>
+                <span>{{ $t('inbox') }}</span>
+              </div>
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
       <button v-if="uiStore.finePointer && emailStore.contentData.showSpam" v-perm="'email:delete'" class="toolbar-btn" @click="handleMarkSpam">
         <Icon class="icon-spam-badge" icon="hugeicons:mail-block-01" width="16" height="16"/>
         <span>{{ $t('markSpam') }}</span>
@@ -72,9 +96,9 @@
         <span>{{ $t('export') }}</span>
       </button>
       <!-- 触屏详情页 ⋮ 菜单：标为未读/标垃圾（或取消垃圾）/星标/导出；导出始终显示，菜单不会为空；
-           回收站没有 ⋮（只剩三个直接按钮、回收站不要导出，菜单会是空的）；
+           回收站的 ⋮ 里只有恢复到各项（回收站不要导出；发件份没有恢复到，⋮ 不显示）；
            bottom-end：⋮ 在顶栏最右端，菜单右缘对齐触发器，不会超出屏幕右缘 -->
-      <el-dropdown v-if="!uiStore.finePointer && emailStore.contentData.delType !== 'trash'" trigger="click" placement="bottom-end">
+      <el-dropdown v-if="!uiStore.finePointer && (emailStore.contentData.delType !== 'trash' || canRestoreTo)" trigger="click" placement="bottom-end">
         <Icon class="icon" icon="fluent:more-vertical-20-regular" width="20" height="20" />
         <template #dropdown>
           <el-dropdown-menu>
@@ -117,7 +141,22 @@
                 </div>
               </el-dropdown-item>
             </template>
-            <el-dropdown-item @click="handleExport">
+            <!-- 触屏回收站详情页「恢复到」平铺项，文案带「恢复到」；回收站不要导出 -->
+            <template v-if="emailStore.contentData.delType === 'trash' && canRestoreTo">
+              <el-dropdown-item v-for="f in restoreTargets" :key="'rs-' + f.folderId" @click="handleRestoreTo(f.folderId)">
+                <div class="more-menu-item">
+                  <Icon icon="fluent:folder-20-regular" width="20" height="20" />
+                  <span>{{ $t('restoreToFolder', { name: f.name }) }}</span>
+                </div>
+              </el-dropdown-item>
+              <el-dropdown-item @click="handleRestoreTo(0)">
+                <div class="more-menu-item">
+                  <Icon icon="fluent:mail-inbox-20-regular" width="20" height="20" />
+                  <span>{{ $t('restoreToInbox') }}</span>
+                </div>
+              </el-dropdown-item>
+            </template>
+            <el-dropdown-item v-if="emailStore.contentData.delType !== 'trash'" @click="handleExport">
               <div class="more-menu-item">
                 <Icon icon="fluent:arrow-download-20-regular" width="20" height="20" />
                 <span>{{ $t('exportMail') }}</span>
@@ -691,6 +730,28 @@ const handleRestore = () => {
       plain: true,
     })
     emailStore.pushDeleteIds([email.value.emailId])
+    folderStore.refresh()
+    sidebarStore.refreshUnread()
+    handleBack()
+  })
+}
+
+// 详情页「恢复到」是否显示：回收站详情 + 收到的 + 当前账号的邮件
+const canRestoreTo = computed(() =>
+  emailStore.contentData.delType === 'trash'
+  && email.value?.type === 0
+  && email.value?.accountId === accountStore.currentAccountId
+)
+// 恢复目标：当前账号的全部文件夹（在回收站里，原文件夹也是合法目标）+ 收件箱
+const restoreTargets = computed(() => folderStore.folders)
+
+// 详情页恢复到文件夹：成功后提示 + 归属信号 + 刷新文件夹与侧边栏未读，返回列表
+const handleRestoreTo = (folderId) => {
+  if (!email.value?.emailId) return
+  emailRestore([email.value.emailId], folderId).then(() => {
+    ElMessage({ message: t('restoreSuccessMsg'), type: 'success', plain: true })
+    emailStore.pushDeleteIds([email.value.emailId])
+    folderStore.refresh()
     sidebarStore.refreshUnread()
     handleBack()
   })

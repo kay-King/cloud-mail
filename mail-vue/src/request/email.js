@@ -14,9 +14,12 @@ export function emailDelete(emailIds) {
     })
 }
 
-export function emailRestore(emailIds) {
+// folderId 不传 → 回原文件夹；传了 → 恢复到指定文件夹（0=收件箱）
+export function emailRestore(emailIds, folderId) {
     markLocalOp('restore', emailIds)
-    return http.put('/email/restore', {emailIds}).catch(e => {
+    const body = {emailIds}
+    if (folderId !== undefined && folderId !== null) body.folderId = folderId
+    return http.put('/email/restore', body).catch(e => {
         unmarkLocalOp('restore', emailIds)
         throw e
     })

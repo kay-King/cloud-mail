@@ -4,6 +4,7 @@ import { emailListColumns, emailBriefColumns, EMAIL_LIST_TEXT_LEN } from '../lib
 import { attConst, emailConst, isDel, settingConst } from '../const/entity-const';
 import { and, desc, eq, gt, inArray, notInArray, lt, count, asc, sql, ne, or, like, lte, gte } from 'drizzle-orm';
 import { star } from '../entity/star';
+import { folder } from '../entity/folder';
 import settingService from './setting-service';
 import accountService from './account-service';
 import BizError from '../error/biz-error';
@@ -470,23 +471,77 @@ const emailService = {
 			return;
 		}
 
-		// 删进回收站时清 folder_id：恢复时回的是收件箱，不是原文件夹
-		await orm(c).update(email).set({ isDel: isDel.DELETE, folderId: 0 }).where(
+		// 删进回收站时保留 folder_id：恢复时回原文件夹（QQ 式）；删文件夹时才清
+		await orm(c).update(email).set({ isDel: isDel.DELETE }).where(
 			and(
 				eq(email.userId, userId),
 				inArray(email.emailId, emailIdList)))
 			.run();
 	},
 
-	// 回收站恢复：只恢复自己的邮件
+	// 回收站恢复：只恢复自己的邮件（QQ 式）
+	// folderId 不传 → 回原文件夹（原文件夹已删 → 回收件箱）；传了 → 恢复到指定文件夹（0=收件箱）
+	// 发件份（type≠0）没有文件夹概念，恢复时 folder_id 始终置 0（回已发送）
 	async restore(c, params, userId) {
-		const { emailIds } = params;
-		const emailIdList = (Array.isArray(emailIds) ? emailIds : String(emailIds).split(',')).map(Number);
-		await orm(c).update(email).set({ isDel: isDel.NORMAL }).where(
-			and(
-				eq(email.userId, userId),
-				inArray(email.emailId, emailIdList))
-		).run();
+		const { emailIds, folderId } = params;
+		const emailIdList = (Array.isArray(emailIds) ? emailIds : String(emailIds).split(',')).map(Number).filter(Number.isFinite);
+		if (!emailIdList.length) {
+			return;
+		}
+		const mails = await orm(c).select({
+			emailId: email.emailId, accountId: email.accountId, type: email.type, folderId: email.folderId,
+		}).from(email).where(and(
+			eq(email.userId, userId),
+			inArray(email.emailId, emailIdList),
+		)).all();
+		if (!mails.length) {
+			return;
+		}
+		// 指定恢复目标时：目标文件夹必须存在且属于当前用户
+		let wantFolderId = (folderId === undefined || folderId === null || folderId === '') ? null : Number(folderId);
+		if (wantFolderId !== null && Number.isNaN(wantFolderId)) {
+			wantFolderId = null;
+		}
+		let targetFolder = null;
+		if (wantFolderId !== null && wantFolderId !== 0) {
+			targetFolder = await orm(c).select().from(folder).where(eq(folder.folderId, wantFolderId)).get();
+			if (!targetFolder) {
+				throw new BizError('文件夹不存在', 404);
+			}
+			const accountRow = await accountService.selectById(c, targetFolder.accountId);
+			if (!accountRow || accountRow.userId !== userId) {
+				throw new BizError('文件夹不存在', 404);
+			}
+		}
+		// 一键恢复时，原文件夹还在才回得去：批量查这批邮件涉及的原文件夹是否还存在（且同属一个账号）
+		let existingOrigins = new Set();
+		if (wantFolderId === null) {
+			const originIds = [...new Set(mails.map(m => m.folderId).filter(id => id))];
+			if (originIds.length) {
+				const rows = await orm(c).select({ folderId: folder.folderId, accountId: folder.accountId }).from(folder)
+					.where(inArray(folder.folderId, originIds)).all();
+				existingOrigins = new Set(rows.map(r => r.folderId + ':' + r.accountId));
+			}
+		}
+		// 按目标分组更新（D1 单语句绑定参数上限 100，批量恢复的 id 数有限，分组更新不超限）
+		const groups = new Map();
+		for (const mail of mails) {
+			let target = 0;
+			if (mail.type === 0) {
+				if (wantFolderId !== null) {
+					target = (wantFolderId === 0 || mail.accountId === targetFolder.accountId) ? wantFolderId : 0;
+				} else if (mail.folderId && existingOrigins.has(mail.folderId + ':' + mail.accountId)) {
+					target = mail.folderId;
+				}
+			}
+			if (!groups.has(target)) groups.set(target, []);
+			groups.get(target).push(mail.emailId);
+		}
+		for (const [target, ids] of groups) {
+			await orm(c).update(email).set({ isDel: isDel.NORMAL, folderId: target }).where(
+				inArray(email.emailId, ids)
+			).run();
+		}
 	},
 
 	// 标记为垃圾：只标记自己的邮件
