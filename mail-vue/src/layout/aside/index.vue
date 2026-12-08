@@ -11,7 +11,7 @@
       </button>
       <el-menu :collapse="false" style="margin-top: 6px">
         <!-- 个人区：顺序与显隐由 sidebarStore 控制（个人设置「界面与显示」里改）；
-             文件夹组固定插在「回收站」之后、「我的附件」之前，分两段渲染 -->
+             文件夹组放在「个人设置」下面（侧边栏最底部，用户 2026-12-08 要求），分两段渲染 -->
         <el-menu-item v-for="item in personalBeforeFolders" :key="item.key"
                       @click="router.push({name: item.key})" :index="item.key"
                       :class="route.meta.name === item.key ? 'choose-item' : ''">
@@ -20,22 +20,32 @@
           <span v-if="unreadBadge(item.key)" class="menu-badge">{{ unreadBadge(item.key) }}</span>
         </el-menu-item>
       </el-menu>
+      <el-menu :collapse="false">
+        <!-- 个人区后段（我的附件/通讯录/个人设置） -->
+        <el-menu-item v-for="item in personalAfterFolders" :key="item.key"
+                      @click="router.push({name: item.key})" :index="item.key"
+                      :class="route.meta.name === item.key ? 'choose-item' : ''">
+          <Icon :icon="item.icon" :width="item.size" :height="item.size" :class="item.cls" />
+          <span class="menu-name" :style="{ marginLeft: (item.labelMargin || 16) + 'px' }">{{$t(item.label)}}</span>
+          <span v-if="unreadBadge(item.key)" class="menu-badge">{{ unreadBadge(item.key) }}</span>
+        </el-menu-item>
+      </el-menu>
       <!-- 我的文件夹：当前账号的自定义文件夹（独立于 sidebarStore 的 9 条目自定义系统，
-           不进 hidden/order 那套）；组头行与菜单项同款（图标/文字 x 与收件箱行一致），▸/▾
-           与 + 号放行右（箭头放左边会把图标顶出去、对不齐，见任务要求①）；点组头行展开/收起，
-           点文件夹行进视图，… 菜单里改名/删除。
+           不进 hidden/order 那套）；放在「个人设置」下面（侧边栏最底部，用户 2026-12-08
+           要求）。组头行与菜单项同款（图标/文字 x 与收件箱行一致），▸/▾ 箭头放图标左边
+           （QQ 样式）、+ 号放行右；点组头行展开/收起，点文件夹行进视图，… 菜单里改名/删除。
            注意：这块不能放进上面的 el-menu 插槽里——插槽编译为 stable，菜单的 effect
            订阅不到 folderStore.accountId，改值后不重渲染（2026-12-08 实测）；v-if 包在
            外层 div 上，由 aside 自己的 render effect 跟踪。文件夹行仍用 el-menu-item，
            它必须有菜单祖先，所以单独包一个 el-menu。 -->
       <div class="folder-section" v-if="folderStore.accountId">
         <div class="el-menu-item folder-group-row" @click="foldersExpanded = !foldersExpanded">
+          <button class="folder-chevron" type="button" @click.stop="foldersExpanded = !foldersExpanded">
+            <Icon :icon="foldersExpanded ? 'fluent:chevron-down-20-regular' : 'fluent:chevron-right-20-regular'" width="14" height="14" />
+          </button>
           <Icon icon="fluent:folder-20-regular" width="20" height="20" />
           <span class="menu-name" style="margin-left: 16px">{{$t('myFolders')}}</span>
           <span class="folder-group-spacer"></span>
-          <button class="folder-chevron" type="button" @click.stop="foldersExpanded = !foldersExpanded">
-            <Icon :icon="foldersExpanded ? 'fluent:chevron-down-20-regular' : 'fluent:chevron-right-20-regular'" width="16" height="16" />
-          </button>
           <button class="folder-add" type="button" :title="$t('newFolder')" @click.stop="openInlineCreate">
             <Icon icon="fluent:add-20-regular" width="16" height="16" />
           </button>
@@ -83,16 +93,6 @@
           </button>
         </div>
       </div>
-      <el-menu :collapse="false">
-        <!-- 个人区后段（我的附件/通讯录/个人设置）：文件夹组之后 -->
-        <el-menu-item v-for="item in personalAfterFolders" :key="item.key"
-                      @click="router.push({name: item.key})" :index="item.key"
-                      :class="route.meta.name === item.key ? 'choose-item' : ''">
-          <Icon :icon="item.icon" :width="item.size" :height="item.size" :class="item.cls" />
-          <span class="menu-name" :style="{ marginLeft: (item.labelMargin || 16) + 'px' }">{{$t(item.label)}}</span>
-          <span v-if="unreadBadge(item.key)" class="menu-badge">{{ unreadBadge(item.key) }}</span>
-        </el-menu-item>
-      </el-menu>
       <div class="manage-title" v-perm="['all-email:query','user:query','role:query','setting:query','analysis:query','reg-key:query','audit:query']">
         <div>{{$t('manage')}}</div>
       </div>
@@ -200,9 +200,9 @@ const visiblePersonalItems = computed(() => {
     .filter(item => item && (!item.perm || hasPerm(item.perm)))
 })
 
-// 文件夹组固定在「回收站」之后、「我的附件」之前：前六项（收件箱/已发送/草稿/星标/垃圾/回收站）
-// 一组、其余（我的附件/通讯录/个人设置）一组，文件夹区插在中间；用户在个人设置里调的顺序
-// 在组内保持（按 sidebarStore.visibleKeys 的顺序过滤）
+// 个人菜单分两段渲染（前六项一组、其余一组）；文件夹组不插在中间，放在「个人设置」
+// 下面（侧边栏最底部，用户 2026-12-08 要求）。用户在个人设置里调的顺序在组内保持
+//（按 sidebarStore.visibleKeys 的顺序过滤）
 const FOLDER_GROUP_BEFORE = ['email', 'send', 'draft', 'star', 'spam', 'trash']
 const personalBeforeFolders = computed(() => visiblePersonalItems.value.filter(item => FOLDER_GROUP_BEFORE.includes(item.key)))
 const personalAfterFolders = computed(() => visiblePersonalItems.value.filter(item => !FOLDER_GROUP_BEFORE.includes(item.key)))
@@ -422,9 +422,24 @@ function confirmDeleteFolder(folder) {
   margin-top: 0;
 }
 
-/* 组头行：复用 el-menu-item 的盒模型（与收件箱行同款边距/行高/悬停），点行展开/收起 */
+/* 组头行：复用 el-menu-item 的盒模型（与收件箱行同款边距/行高/悬停），点行展开/收起；
+   注意：这行是裸 div（不在 el-menu 里），--el-menu-text-color 变量够不着它，
+   Element Plus 的 .el-menu-item 颜色声明会失效、回退成 body 字色（深色主题下发灰看不清，
+   2026-12-08 用户截图指出），所以字色与图标色直接写 --aside-text-color，跟菜单项一致；
+   箭头放图标左边（QQ 样式）：行左内边距清掉、左外边距收 4px，14px 箭头贴边放，
+   文件夹图标仍落在 x=22、文字 x=58，与收件箱行对齐 */
 .folder-group-row {
   cursor: pointer;
+  color: var(--aside-text-color);
+}
+
+.el-menu-item.folder-group-row {
+  margin: 3px 12px 3px 8px !important;
+  padding: 10px 10px 10px 0 !important;
+}
+
+.folder-group-row .folder-chevron {
+  width: 14px;
 }
 
 .folder-group-spacer {
