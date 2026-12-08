@@ -10,8 +10,9 @@
         <span>{{ $t('compose') }}</span>
       </button>
       <el-menu :collapse="false" style="margin-top: 6px">
-        <!-- 个人区：顺序与显隐由 sidebarStore 控制（个人设置「界面与显示」里改） -->
-        <el-menu-item v-for="item in visiblePersonalItems" :key="item.key"
+        <!-- 个人区：顺序与显隐由 sidebarStore 控制（个人设置「界面与显示」里改）；
+             文件夹组固定插在「回收站」之后、「我的附件」之前，分两段渲染 -->
+        <el-menu-item v-for="item in personalBeforeFolders" :key="item.key"
                       @click="router.push({name: item.key})" :index="item.key"
                       :class="route.meta.name === item.key ? 'choose-item' : ''">
           <Icon :icon="item.icon" :width="item.size" :height="item.size" :class="item.cls" />
@@ -20,22 +21,29 @@
         </el-menu-item>
       </el-menu>
       <!-- 我的文件夹：当前账号的自定义文件夹（独立于 sidebarStore 的 9 条目自定义系统，
-           不进 hidden/order 那套）；点行进文件夹视图，… 菜单里改名/删除。
+           不进 hidden/order 那套）；组头行与菜单项同款（图标/文字 x 与收件箱行一致），▸/▾
+           与 + 号放行右（箭头放左边会把图标顶出去、对不齐，见任务要求①）；点组头行展开/收起，
+           点文件夹行进视图，… 菜单里改名/删除。
            注意：这块不能放进上面的 el-menu 插槽里——插槽编译为 stable，菜单的 effect
            订阅不到 folderStore.accountId，改值后不重渲染（2026-12-08 实测）；v-if 包在
            外层 div 上，由 aside 自己的 render effect 跟踪。文件夹行仍用 el-menu-item，
            它必须有菜单祖先，所以单独包一个 el-menu。 -->
       <div class="folder-section" v-if="folderStore.accountId">
-        <div class="folder-title">
-          <span>{{$t('myFolders')}}</span>
-          <button class="folder-add" type="button" :title="$t('newFolder')" @click="openFolderDialog(null)">
+        <div class="el-menu-item folder-group-row" @click="foldersExpanded = !foldersExpanded">
+          <Icon icon="fluent:folder-20-regular" width="20" height="20" />
+          <span class="menu-name" style="margin-left: 16px">{{$t('myFolders')}}</span>
+          <span class="folder-group-spacer"></span>
+          <button class="folder-chevron" type="button" @click.stop="foldersExpanded = !foldersExpanded">
+            <Icon :icon="foldersExpanded ? 'fluent:chevron-down-20-regular' : 'fluent:chevron-right-20-regular'" width="16" height="16" />
+          </button>
+          <button class="folder-add" type="button" :title="$t('newFolder')" @click.stop="openInlineCreate">
             <Icon icon="fluent:add-20-regular" width="16" height="16" />
           </button>
         </div>
-        <el-menu :collapse="false">
+        <el-menu v-show="foldersExpanded" :collapse="false">
           <el-menu-item v-for="f in folderStore.folders" :key="f.folderId"
                         @click="router.push({name: 'folder', params: {id: f.folderId}})" :index="'folder-' + f.folderId"
-                        :class="route.name === 'folder' && Number(route.params.id) === f.folderId ? 'choose-item' : ''">
+                        :class="['folder-sub-item', route.name === 'folder' && Number(route.params.id) === f.folderId ? 'choose-item' : '']">
             <Icon icon="fluent:folder-20-regular" width="20" height="20" />
             <span class="menu-name" style="margin-left: 16px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ f.name }}</span>
             <span v-if="f.unread > 0" class="menu-badge">{{ f.unread > 99 ? '99+' : f.unread }}</span>
@@ -46,7 +54,7 @@
                 </button>
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item @click="openFolderDialog(f)">
+                    <el-dropdown-item @click="openRenameDialog(f)">
                       <div class="right-dropdown-item">
                         <Icon icon="fluent:edit-20-regular" width="20" height="20" />
                         <span>{{$t('rename')}}</span>
@@ -64,7 +72,27 @@
             </span>
           </el-menu-item>
         </el-menu>
+        <!-- 内联新建：学 QQ，点 + 后在列表下方出现输入框 + 保存，不再弹新建弹窗 -->
+        <div v-if="foldersExpanded && inlineCreate.visible" class="folder-inline-create">
+          <input ref="inlineCreateInput" v-model="inlineCreate.name" class="folder-inline-input"
+                 :placeholder="$t('folderName')" maxlength="20"
+                 @keyup.enter="saveInlineCreate" @keyup.esc="cancelInlineCreate" />
+          <button class="folder-inline-save" type="button" @click="saveInlineCreate">{{ $t('save') }}</button>
+          <button class="folder-inline-cancel" type="button" :title="$t('cancel')" @click="cancelInlineCreate">
+            <Icon icon="fluent:dismiss-20-regular" width="16" height="16" />
+          </button>
+        </div>
       </div>
+      <el-menu :collapse="false">
+        <!-- 个人区后段（我的附件/通讯录/个人设置）：文件夹组之后 -->
+        <el-menu-item v-for="item in personalAfterFolders" :key="item.key"
+                      @click="router.push({name: item.key})" :index="item.key"
+                      :class="route.meta.name === item.key ? 'choose-item' : ''">
+          <Icon :icon="item.icon" :width="item.size" :height="item.size" :class="item.cls" />
+          <span class="menu-name" :style="{ marginLeft: (item.labelMargin || 16) + 'px' }">{{$t(item.label)}}</span>
+          <span v-if="unreadBadge(item.key)" class="menu-badge">{{ unreadBadge(item.key) }}</span>
+        </el-menu-item>
+      </el-menu>
       <div class="manage-title" v-perm="['all-email:query','user:query','role:query','setting:query','analysis:query','reg-key:query','audit:query']">
         <div>{{$t('manage')}}</div>
       </div>
@@ -110,12 +138,17 @@
           <span class="menu-name" style="margin-left: 16px">{{$t('SystemSettings')}}</span>
         </el-menu-item>
       </el-menu>
-      <!-- 新建/重命名文件夹弹窗（空名与重名由后端拦，拦截器会弹后端文案） -->
-      <el-dialog v-model="folderDialog.visible" :title="folderDialog.editing ? $t('renameFolder') : $t('newFolder')" width="335">
-        <el-input v-model="folderDialog.name" :placeholder="$t('folderNamePlaceholder')" :maxlength="20" show-word-limit @keyup.enter="saveFolderDialog" />
+      <!-- 重命名文件夹弹窗（新建已改成内联输入，不再走弹窗；空名与重名由后端拦，拦截器会弹后端文案）。
+           append-to-body 必须加：Element Plus 2.13.1 的 el-dialog 默认不传送到 body
+           （appendToBody 是无默认值的 Boolean，缺省 false），对话框会原地渲染在侧边栏 aside
+           的滚动容器里；手机抽屉只有 260px 宽且裁切内容，335px 的弹窗右半边被裁掉、确定按钮
+           看不见（2026-12-08 用户截图 + 无头复现实测：抽屉打开态对话框被裁在 260px 处，只剩
+           取消可见；抽屉收起态整个对话框在 x=-260，两个按钮都在屏幕外）。 -->
+      <el-dialog v-model="folderDialog.visible" :title="$t('renameFolder')" width="335" append-to-body>
+        <el-input v-model="folderDialog.name" :placeholder="$t('folderNamePlaceholder')" :maxlength="20" show-word-limit @keyup.enter="saveRenameDialog" />
         <template #footer>
           <el-button @click="folderDialog.visible = false">{{ $t('cancel') }}</el-button>
-          <el-button type="primary" @click="saveFolderDialog">{{ $t('confirm') }}</el-button>
+          <el-button type="primary" @click="saveRenameDialog">{{ $t('confirm') }}</el-button>
         </template>
       </el-dialog>
     </div>
@@ -124,7 +157,7 @@
 
 <script setup>
 import router from "@/router/index.js";
-import {computed, onMounted, watch, reactive} from "vue";
+import {computed, onMounted, watch, reactive, ref, nextTick} from "vue";
 import { useRoute } from "vue-router";
 import {Icon} from "@iconify/vue";
 import {ElMessage, ElMessageBox} from "element-plus";
@@ -167,6 +200,13 @@ const visiblePersonalItems = computed(() => {
     .filter(item => item && (!item.perm || hasPerm(item.perm)))
 })
 
+// 文件夹组固定在「回收站」之后、「我的附件」之前：前六项（收件箱/已发送/草稿/星标/垃圾/回收站）
+// 一组、其余（我的附件/通讯录/个人设置）一组，文件夹区插在中间；用户在个人设置里调的顺序
+// 在组内保持（按 sidebarStore.visibleKeys 的顺序过滤）
+const FOLDER_GROUP_BEFORE = ['email', 'send', 'draft', 'star', 'spam', 'trash']
+const personalBeforeFolders = computed(() => visiblePersonalItems.value.filter(item => FOLDER_GROUP_BEFORE.includes(item.key)))
+const personalAfterFolders = computed(() => visiblePersonalItems.value.filter(item => !FOLDER_GROUP_BEFORE.includes(item.key)))
+
 // 未读数字角标：收件箱/星标/垃圾邮件在行尾显示未读数，超过 99 显示 99+，没有未读不显示
 const UNREAD_BADGE_KEYS = ['email', 'star', 'spam']
 function unreadBadge(key) {
@@ -208,31 +248,59 @@ function openCompose() {
   uiStore.writerRef.open()
 }
 
-// 新建/重命名文件夹弹窗
+// 文件夹组展开/收起（QQ 式 ▸/▾，默认展开）
+const foldersExpanded = ref(true)
+
+// 内联新建文件夹（学 QQ）：点 + 后在列表下方出输入框 + 保存；回车保存、Esc/× 取消
+const inlineCreate = reactive({ visible: false, name: '' })
+const inlineCreateInput = ref(null)
+function openInlineCreate() {
+  if (!foldersExpanded.value) foldersExpanded.value = true
+  inlineCreate.visible = true
+  inlineCreate.name = ''
+  nextTick(() => inlineCreateInput.value?.focus())
+}
+function cancelInlineCreate() {
+  inlineCreate.visible = false
+  inlineCreate.name = ''
+}
+function saveInlineCreate() {
+  const name = inlineCreate.name.trim()
+  if (!name) {
+    ElMessage({ message: t('folderNamePlaceholder'), type: 'warning', plain: true })
+    return
+  }
+  // 重名由后端拦，拦截器会弹后端文案；行留在原地可改名再试
+  folderAdd(accountStore.currentAccountId, name).then(async (data) => {
+    inlineCreate.visible = false
+    inlineCreate.name = ''
+    ElMessage({ message: t('folderCreatedMsg'), type: 'success', plain: true })
+    await folderStore.refresh()
+    // 新建后直接进该文件夹视图
+    if (data?.folderId) {
+      router.push({ name: 'folder', params: { id: data.folderId } })
+    }
+  })
+}
+
+// 重命名文件夹弹窗
 const folderDialog = reactive({
   visible: false,
   editing: null,
   name: '',
 })
-function openFolderDialog(folder) {
+function openRenameDialog(folder) {
   folderDialog.editing = folder
   folderDialog.name = folder ? folder.name : ''
   folderDialog.visible = true
 }
-function saveFolderDialog() {
+function saveRenameDialog() {
   const editing = folderDialog.editing
   const name = folderDialog.name.trim()
-  const req = editing
-    ? folderRename(editing.folderId, name)
-    : folderAdd(accountStore.currentAccountId, name)
-  req.then(async (data) => {
+  folderRename(editing.folderId, name).then(async () => {
     folderDialog.visible = false
-    ElMessage({ message: t(editing ? 'folderRenamedMsg' : 'folderCreatedMsg'), type: 'success', plain: true })
+    ElMessage({ message: t('folderRenamedMsg'), type: 'success', plain: true })
     await folderStore.refresh()
-    // 新建后直接进该文件夹视图
-    if (!editing && data?.folderId) {
-      router.push({ name: 'folder', params: { id: data.folderId } })
-    }
   })
 }
 
@@ -351,19 +419,94 @@ function confirmDeleteFolder(folder) {
 }
 
 .folder-section {
-  margin-top: 12px;
+  margin-top: 0;
 }
 
-.folder-title {
+/* 组头行：复用 el-menu-item 的盒模型（与收件箱行同款边距/行高/悬停），点行展开/收起 */
+.folder-group-row {
+  cursor: pointer;
+}
+
+.folder-group-spacer {
+  flex: 1;
+}
+
+/* 子文件夹行：比组头行多缩进一级（图标对齐组头行的文字） */
+.el-menu-item.folder-sub-item {
+  padding-left: 34px !important;
+}
+
+/* 内联新建行：输入框 + 保存 + ×，与菜单行同高同边距 */
+.folder-inline-create {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  height: 28px;
-  padding-left: 20px;
-  padding-right: 12px;
-  color: var(--aside-text-color);
+  gap: 6px;
+  height: 36px;
+  margin: 3px 12px;
+  padding: 0 10px;
+  border-radius: 6px;
 }
 
+.folder-inline-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 6px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-primary);
+  font-size: 14px;
+  outline: none;
+}
+
+.folder-inline-input:focus {
+  border-color: var(--el-color-primary);
+}
+
+.folder-inline-save {
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: var(--el-color-primary);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 4px 2px;
+}
+
+.folder-inline-cancel {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--aside-text-color);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .folder-inline-cancel:hover {
+    background: var(--aside-hover-bg);
+  }
+}
+
+/* + 号：桌面 hover 才显示（QQ 习惯），触屏常显 */
+@media (hover: hover) {
+  .folder-group-row .folder-add {
+    opacity: 0;
+  }
+
+  .folder-group-row:hover .folder-add,
+  .folder-group-row:focus-within .folder-add {
+    opacity: 1;
+  }
+}
+
+.folder-chevron,
 .folder-add,
 .folder-more {
   display: inline-flex;
@@ -379,6 +522,7 @@ function confirmDeleteFolder(folder) {
 }
 
 @media (hover: hover) {
+  .folder-chevron:hover,
   .folder-add:hover,
   .folder-more:hover {
     background: var(--aside-hover-bg);
