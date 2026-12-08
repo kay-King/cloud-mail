@@ -290,25 +290,30 @@ function saveInlineCreate() {
   inlineCreate.visible = false
   inlineCreate.name = ''
   if (!foldersExpanded.value) foldersExpanded.value = true
-  router.push({ name: 'folder', params: { id: temp.folderId } })
+  // 注意：folder 视图是懒加载（也不在启动预取清单里），push 的导航要等 chunk
+  // 到才落定；接口先回来时 route 还是旧路由，直接拿 route 判断会跳过结算，
+  // 之后 chunk 一到导航落定就停在临时 id 的空视图上。所以把导航 promise 存
+  // 下来，结算时等它落定后再判断是否还停在临时文件夹上；用户中途自己切走
+  // 了（导航被中断）就不再动他的路由。
+  const nav = router.push({ name: 'folder', params: { id: temp.folderId } })
+  const afterNav = (fn) => {
+    const run = () => {
+      if (route.name === 'folder' && Number(route.params.id) === temp.folderId) fn()
+    }
+    nav.then(run, run)
+  }
   folderAdd(accountStore.currentAccountId, name).then((data) => {
     if (data?.folderId) {
       folderStore.replaceTemp(temp.folderId, data)
-      if (route.name === 'folder' && Number(route.params.id) === temp.folderId) {
-        router.replace({ name: 'folder', params: { id: data.folderId } })
-      }
+      afterNav(() => router.replace({ name: 'folder', params: { id: data.folderId } }))
       ElMessage({ message: t('folderCreatedMsg'), type: 'success', plain: true })
     } else {
       folderStore.removeTemp(temp.folderId)
-      if (route.name === 'folder' && Number(route.params.id) === temp.folderId) {
-        router.replace({ name: 'email' })
-      }
+      afterNav(() => router.replace({ name: 'email' }))
     }
   }).catch(() => {
     folderStore.removeTemp(temp.folderId)
-    if (route.name === 'folder' && Number(route.params.id) === temp.folderId) {
-      router.replace({ name: 'email' })
-    }
+    afterNav(() => router.replace({ name: 'email' }))
   })
 }
 
