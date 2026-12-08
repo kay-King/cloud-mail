@@ -50,7 +50,12 @@
             <Icon icon="fluent:add-20-regular" width="16" height="16" />
           </button>
         </div>
-        <el-menu v-show="foldersExpanded" :collapse="false">
+        <!-- collapse-transition 必须关：el-menu 默认把它包进 ElMenuCollapseTransition，
+             收起时跑 0.3s 的 leave 动画才 display:none（实测收起 320ms、展开 5ms），
+             动画钩子还残留 width/overflow:hidden 内联样式，子项边距不再合并、子列表
+             高 75→81px、组头与首个子项间距 3→6px（2026-12-08 用户实测指出）。
+             关掉后 v-show 直接翻 display，两边都瞬时、间距不变 -->
+        <el-menu v-show="foldersExpanded" :collapse="false" :collapse-transition="false">
           <el-menu-item v-for="f in folderStore.folders" :key="f.folderId"
                         @click="router.push({name: 'folder', params: {id: f.folderId}})" :index="'folder-' + f.folderId"
                         :class="['folder-sub-item', route.name === 'folder' && Number(route.params.id) === f.folderId ? 'choose-item' : '']">
