@@ -486,8 +486,8 @@ function confirmDeleteFolder(folder) {
 }
 
 .el-menu-item.folder-group-row {
-  margin: 3px 12px 3px 8px !important;
-  padding: 10px 10px 10px 0 !important;
+  margin: 1px 12px 1px 8px !important;
+  padding: 0 10px 0 0 !important;
 }
 
 .folder-group-row .folder-chevron {
@@ -508,8 +508,8 @@ function confirmDeleteFolder(folder) {
 .folder-inline-create {
   display: flex;
   align-items: center;
-  height: 36px;
-  margin: 3px 12px;
+  height: 30px;
+  margin: 1px 12px;
   padding: 0 0 0 34px;
   border-radius: 6px;
 }
@@ -522,7 +522,7 @@ function confirmDeleteFolder(folder) {
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  height: 30px;
+  height: 26px;
   border: 1px solid var(--el-border-color);
   border-radius: 6px;
   background: var(--el-bg-color);
@@ -625,10 +625,10 @@ function confirmDeleteFolder(folder) {
 }
 
 .el-menu-item {
-  margin: 3px 12px !important;
+  margin: 1px 12px !important;
   border-radius: 6px;
-  height: 36px;
-  padding: 10px !important;
+  height: 30px;
+  padding: 0 10px !important;
 }
 
 .choose-item {
@@ -643,7 +643,7 @@ function confirmDeleteFolder(folder) {
 .menu-badge {
   margin-left: auto;
   min-width: 24px;
-  height: 22px;
+  height: 20px;
   padding: 0 6px;
   border-radius: 6px;
   background: var(--el-fill-color-light);
