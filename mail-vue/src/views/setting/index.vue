@@ -32,6 +32,13 @@
         </div>
       </div>
     </div>
+    <div class="preference-item">
+      <div class="title">{{$t('switchAccount')}}</div>
+      <div style="color: var(--regular-text-color);">
+        {{$t('switchAccountDesc')}}
+      </div>
+      <AccountSwitcher style="width: 100%;"/>
+    </div>
     <div class="language">
       <div class="title">{{$t('language')}}</div>
       <div class="language-row setting-row">
@@ -198,6 +205,7 @@ import {useI18n} from "vue-i18n";
 import {useSettingStore} from "@/store/setting.js";
 import {useUiStore} from "@/store/ui.js";
 import ThemeSelector from "@/components/theme-selector/index.vue";
+import AccountSwitcher from "@/components/account-switcher/index.vue";
 import {emailImport} from "@/request/email.js";
 import {useEmailStore} from "@/store/email.js";
 import {Icon} from "@iconify/vue";

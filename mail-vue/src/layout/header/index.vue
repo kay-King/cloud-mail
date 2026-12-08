@@ -93,6 +93,10 @@
                 </div>
               </div>
             </div>
+            <div class="account-switch">
+              <div class="switch-title">{{ $t('switchAccount') }}</div>
+              <AccountSwitcher/>
+            </div>
             <div class="logout">
               <el-button type="primary" :loading="logoutLoading" @click="clickLogout">{{ $t('logOut') }}</el-button>
             </div>
@@ -122,6 +126,8 @@ import auditSearch from '@/components/audit-search/index.vue'
 import {useEmailStore} from '@/store/email.js'
 import {useSendStore} from '@/store/send.js'
 import {useFolderStore} from '@/store/folder.js'
+import AccountSwitcher from '@/components/account-switcher/index.vue'
+import {removeSavedAccount} from '@/utils/saved-accounts.js'
 
 const {t} = useI18n();
 const route = useRoute();
@@ -281,6 +287,8 @@ function clickLogout() {
   logoutLoading.value = true
   logout().then(() => {
     localStorage.removeItem("token")
+    // 已退出：该账号不再出现在切换列表里（token 服务端已作废）
+    removeSavedAccount(userStore.user.email)
     router.replace('/login')
   }).finally(() => {
     logoutLoading.value = false
@@ -401,6 +409,19 @@ onBeforeUnmount(() => {
     text-align: center;
     color: var(--regular-text-color);
     cursor: pointer;
+  }
+
+  .account-switch {
+    width: 100%;
+    margin-top: 16px;
+    padding-left: 10px;
+    padding-right: 10px;
+
+    .switch-title {
+      font-weight: bold;
+      text-align: left;
+      margin-bottom: 6px;
+    }
   }
 
   .logout {
