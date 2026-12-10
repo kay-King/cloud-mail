@@ -841,8 +841,8 @@ const emailService = {
 			sendkit: !!sendkitToken,
 			brevo: !!brevoToken
 		};
-		// 现行顺序（临时：Mailjet 排在 CF 之后攒真实发信记录，2026-12-10 恢复原顺序时把 mailjet 挪回最后）
-		const providerOrder = ['cloudflare', 'mailjet', 'resend', 'sendkit', 'brevo'];
+		// 现行顺序（2026-12-10 恢复原顺序：Mailjet 挪回最后；2026-12-03~12-10 曾临时把 Mailjet 排第二攒量，见工单 4357168）
+		const providerOrder = ['cloudflare', 'resend', 'sendkit', 'brevo', 'mailjet'];
 		const domainProvider = settingService.sendProviderConfig(setting).domainSendProvider[domain];
 		let attempts;
 		if (allInternal) {
