@@ -59,12 +59,18 @@ const HELPER_ONLY_OK = new Set([
   'ruleMatch', // globalForward 里的名单匹配方式
 ]);
 
+// 已知例外（打包对象检查）：运行时字段，不在 D1 里、由 refresh() 自己赋值，
+// 不需要进 JSON_COLUMNS。
+const PACKED_OK = new Set([
+  'version', // setting.version：refresh() 写 KV 前打上的版本戳（SETTING_VERSION），只用于 query() 的版本比对
+]);
+
 let failed = false;
 function fail(msg) { failed = true; console.error(`FAIL: ${msg}`); }
 
 const helperOnly = [...helperFields].filter(f => !deleteFields.has(f) && !HELPER_ONLY_OK.has(f));
 const deleteOnly = [...deleteFields].filter(f => !helperFields.has(f));
-const unpacked = [...packedObjects].filter(o => !jsonColumns.has(o));
+const unpacked = [...packedObjects].filter(o => !jsonColumns.has(o) && !PACKED_OK.has(o));
 
 if (helperOnly.length) fail(`helper 读了但 set() 没删的字段（会残留平铺值）：${helperOnly.join(', ')}`);
 if (deleteOnly.length) fail(`set() 删了但 helper 没读的字段（可能删错或 helper 漏了）：${deleteOnly.join(', ')}`);
