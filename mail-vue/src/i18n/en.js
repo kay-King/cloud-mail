@@ -629,7 +629,6 @@ const en = {
     delForeverConfirm: 'Permanently delete the selected emails? This cannot be undone, and attachments will be deleted too.',
     delForeverOneConfirm: 'Permanently delete this email? This cannot be undone, and attachments will be deleted too.',
     sending: 'Sending email...',
-    saving: 'Saving email...',
     sendingErrorMsg: 'Sending in progress',
     networkErrorMsg: 'Network error. Check your internet',
     forbiddenMsg: 'Access denied. Please try again later',

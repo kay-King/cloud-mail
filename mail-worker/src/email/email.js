@@ -3,10 +3,7 @@ import PostalMime from 'postal-mime';
 import emailService from '../service/email-service';
 import accountService from '../service/account-service';
 import settingService from '../service/setting-service';
-import attService from '../service/att-service';
-import constant from '../const/constant';
-import fileUtils from '../utils/file-utils';
-import { emailConst, isDel, settingConst, attConst } from '../const/entity-const';
+import { emailConst, isDel, settingConst } from '../const/entity-const';
 import emailUtils from '../utils/email-utils';
 import roleService from '../service/role-service';
 import userService from '../service/user-service';
@@ -127,44 +124,13 @@ export async function email(message, env, ctx) {
 			messageId: email.messageId,
 			userId: account ? account.userId : 0,
 			accountId: account ? account.accountId : 0,
-			isDel: isDel.DELETE,
+			isDel: isDel.NORMAL,
 			isSpam: blockFlag ? 1 : 0,
-			status: emailConst.status.SAVING
+			status: account ? emailConst.status.RECEIVE : emailConst.status.NOONE
 		};
 
-		const attachments = [];
-		const cidAttachments = [];
-
-		for (let item of email.attachments) {
-			let attachment = { ...item };
-			// key 只用内容哈希，不带扩展名，避免从对象名泄露文件类型
-			attachment.key = constant.ATTACHMENT_PREFIX + await fileUtils.getBuffHash(attachment.content);
-			attachment.size = item.content.length ?? item.content.byteLength;
-			attachments.push(attachment);
-			if (attachment.contentId) {
-				// 带 Content-ID 的是正文内嵌图，标成 EMBED，列表显示图片标志而不是回形针
-				attachment.type = attConst.type.EMBED;
-				cidAttachments.push(attachment);
-			}
-		}
-
-		let emailRow = await emailService.receive({ env }, params, cidAttachments, r2Domain);
-
-		attachments.forEach(attachment => {
-			attachment.emailId = emailRow.emailId;
-			attachment.userId = emailRow.userId;
-			attachment.accountId = emailRow.accountId;
-		});
-
-		try {
-			if (attachments.length > 0) {
-				await attService.addAtt({ env }, attachments);
-			}
-		} catch (e) {
-			console.error({ operation: 'attachment.insert', ...errorDetails(e) });
-		}
-
-		emailRow = await emailService.completeReceive({ env }, account ? emailConst.status.RECEIVE : emailConst.status.NOONE, emailRow.emailId);
+		// 上游 c6e16db：邮件与附件行一笔事务写入，附件对象随后上传（带重试）
+		const emailRow = await emailService.receive({ env }, params, email.attachments, r2Domain);
 
 		// 垃圾邮件不推收件箱、不转发、不推 TG/Webhook，只静静进垃圾箱
 		if (!blockFlag) {

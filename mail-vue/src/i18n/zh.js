@@ -629,7 +629,6 @@ const zh = {
     delForeverConfirm: '确认彻底删除选中的邮件吗？删除后无法恢复，附件也会一起删除。',
     delForeverOneConfirm: '确认彻底删除这封邮件吗？删除后无法恢复，附件也会一起删除。',
     sending: '邮件正在发送中',
-    saving: '邮件正在保存中',
     sendingErrorMsg: '邮件正在发送中',
     networkErrorMsg: '网络错误，请检查网络连接',
     forbiddenMsg: '访问被拒绝，请稍后再试',

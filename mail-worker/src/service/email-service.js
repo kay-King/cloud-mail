@@ -291,7 +291,7 @@ const emailService = {
 		const db = orm(c);
 		const match = eq(email.emailId, emailId);
 		const item = admin
-			? await db.select().from(email).where(and(match, ne(email.status, emailConst.status.SAVING))).get()
+			? await db.select().from(email).where(match).get()
 			: await db.select(getTableColumns(email)).from(email)
 				.innerJoin(account, eq(account.accountId, email.accountId))
 				.where(and(match, eq(email.userId, userId), eq(account.userId, userId),
@@ -424,7 +424,6 @@ const emailService = {
 
 	allEmailListFilters({ emailId, name, subject, accountEmail, userEmail, accountId, type, timeSort, withCursor = true, text, searchType, startDate, endDate }) {
 		const conditions = [
-			ne(email.status, emailConst.status.SAVING),
 			// 全部邮件不含垃圾（跟 Gmail 的全部邮件一样，垃圾只在垃圾箱里看）
 			eq(email.isSpam, 0)
 		];
@@ -675,9 +674,31 @@ const emailService = {
 		}
 	},
 
-	receive(c, params, cidAttList, r2domain) {
-		params.content = this.imgReplace(params.content, cidAttList, r2domain)
-		return orm(c).insert(email).values({ ...params, summary: this.toListText(params) }).returning().get();
+	async receive(c, params, attachments, r2domain) {
+		if (attachments.length) await attService.prepareAttachments(attachments);
+
+		const db = orm(c);
+		const cidAttList = attachments.filter(item => item.contentId);
+		params.content = this.imgReplace(params.content, cidAttList, r2domain);
+		const insertEmail = db.insert(email).values({ ...params, summary: this.toListText(params) }).returning();
+		if (!attachments.length) return insertEmail.get();
+
+		// 本批次只插入一封自增主键的邮件，事务内不会穿插其他收信写入。
+		const insertedEmail = db.select({ emailId: email.emailId }).from(email)
+			.orderBy(desc(email.emailId)).limit(1);
+		const emailId = sql`${insertedEmail}`;
+		const statements = [insertEmail];
+		// D1 每条 SQL 最多绑定 100 个参数，分组插入但只提交一次。
+		const batchSize = 6;
+		for (let i = 0; i < attachments.length; i += batchSize) {
+			const rows = attachments.slice(i, i + batchSize).map(item => ({
+				...item, emailId, userId: params.userId, accountId: params.accountId
+			}));
+			statements.push(db.insert(att).values(rows));
+		}
+		const [[emailRow]] = await db.batch(statements);
+		await attService.uploadAttachments(c, attachments, emailRow.emailId);
+		return emailRow;
 	},
 
 	normalizeAddressList(value) {
@@ -2126,8 +2147,7 @@ const emailService = {
 				eq(email.isDel, del),
 				// 正常计数排除垃圾；回收站计数不过滤（已删的垃圾也算在回收站里）
 				del === isDel.NORMAL ? eq(email.isSpam, 0) : undefined,
-				ne(email.status, emailConst.status.SAVING),
-			))
+				))
 			.groupBy(email.userId);
 		return result;
 	},
@@ -2236,7 +2256,7 @@ const emailService = {
 			db.select({ userId: account.userId, total: count() }).from(account)
 				.where(eq(account.isDel, isDel.NORMAL)).groupBy(account.userId),
 			db.select({ userId: email.userId, total: count() }).from(email)
-				.where(and(eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING), this.sendPairDedupCondition()))
+				.where(and(eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), this.sendPairDedupCondition()))
 				.groupBy(email.userId),
 			db.select({ userId: att.userId, total: count() }).from(att)
 				.innerJoin(email, eq(att.emailId, email.emailId))
@@ -2244,16 +2264,16 @@ const emailService = {
 				.groupBy(att.userId),
 			// 收件/发件分开计数，口径与用户列表页一致（不去重）
 			db.select({ userId: email.userId, total: count() }).from(email)
-				.where(and(eq(email.type, emailConst.type.RECEIVE), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING)))
+				.where(and(eq(email.type, emailConst.type.RECEIVE), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0)))
 				.groupBy(email.userId),
 			db.select({ userId: email.userId, total: count() }).from(email)
-				.where(and(eq(email.type, emailConst.type.SEND), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING)))
+				.where(and(eq(email.type, emailConst.type.SEND), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0)))
 				.groupBy(email.userId),
 			db.select({ userId: email.userId, total: count() }).from(email)
 				.where(and(eq(email.type, emailConst.type.RECEIVE), eq(email.unread, emailConst.unread.UNREAD), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0)))
 				.groupBy(email.userId),
 			db.select({ userId: email.userId, lastTime: max(email.createTime) }).from(email)
-				.where(and(eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING)))
+				.where(and(eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0)))
 				.groupBy(email.userId),
 			db.select({ userId: att.userId, totalSize: sum(att.size), lastTime: max(att.createTime) }).from(att)
 				.innerJoin(email, eq(att.emailId, email.emailId))
@@ -2297,7 +2317,7 @@ const emailService = {
 			.orderBy(asc(account.sort), asc(account.accountId)).all();
 		const [emailCounts, unreadCounts, attCounts] = await db.batch([
 			db.select({ accountId: email.accountId, total: count() }).from(email)
-				.where(and(allUsers ? undefined : eq(email.userId, userId), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING), this.sendPairDedupCondition()))
+				.where(and(allUsers ? undefined : eq(email.userId, userId), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), this.sendPairDedupCondition()))
 				.groupBy(email.accountId),
 			db.select({ accountId: email.accountId, total: count() }).from(email)
 				.where(and(allUsers ? undefined : eq(email.userId, userId), eq(email.type, emailConst.type.RECEIVE), eq(email.unread, emailConst.unread.UNREAD), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0)))
@@ -2340,8 +2360,7 @@ const emailService = {
 			.where(
 				and(
 					gt(email.emailId, emailId),
-					eq(email.type, emailConst.type.RECEIVE),
-					ne(email.status, emailConst.status.SAVING)
+					eq(email.type, emailConst.type.RECEIVE)
 				))
 			.orderBy(desc(email.emailId))
 			.limit(50);
@@ -2356,28 +2375,6 @@ const emailService = {
 			.where(and(eq(email.userId, userId), eq(email.isDel, isDel.DELETE))).run();
 	},
 
-	async completeReceive(c, status, emailId) {
-		return await orm(c).update(email).set({
-			isDel: isDel.NORMAL,
-			trashTime: null,
-			status: status
-		}).where(eq(email.emailId, emailId)).returning().get();
-	},
-
-	async completeReceiveAll(c) {
-		// 用 EXISTS 走 status=6 部分索引 + account 主键；避免 IN (SELECT account_id FROM account) 触发全盘扫描
-		await c.env.db.prepare(
-			`UPDATE email
-			 SET status = ${emailConst.status.RECEIVE}
-			 WHERE status = ${emailConst.status.SAVING}
-			   AND EXISTS (SELECT 1 FROM account WHERE account.account_id = email.account_id)`
-		).run();
-		await c.env.db.prepare(
-			`UPDATE email
-			 SET status = ${emailConst.status.NOONE}
-			 WHERE status = ${emailConst.status.SAVING}`
-		).run();
-	},
 
 	// 回收站过期自动清理（上游 d2c2913，is_del=2 回收站语义）：在回收站里
 	// 超过保留天数（按 trash_time 算，不按创建时间）的邮件彻底删除，附件/星标由

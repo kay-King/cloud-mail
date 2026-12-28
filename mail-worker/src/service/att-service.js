@@ -15,37 +15,60 @@ import domainUtils from '../utils/domain-uitls';
 import settingService from "./setting-service";
 import proxyService from './proxy-service';
 import { isDangerousAttType, isSafeInlineAtt } from '../utils/att-headers';
+import { sleep } from '../utils/time-utils';
+import { errorDetails } from '../error/error-details';
 
 const attService = {
 
-	async addAtt(c, attachments) {
+	async prepareAttachments(attachments) {
+		for (const attachment of attachments) {
+			// key 只用内容哈希，不带扩展名，避免从对象名泄露文件类型（fork）
+			attachment.key = constant.ATTACHMENT_PREFIX + await fileUtils.getBuffHash(attachment.content);
+			attachment.size = attachment.content.length ?? attachment.content.byteLength;
+			// 带 Content-ID 的是正文内嵌图，标成 EMBED（fork）
+			if (attachment.contentId) attachment.type = attConst.type.EMBED;
+		}
+	},
 
-		for (let attachment of attachments) {
-
-			let metadate = {
+	async uploadAttachments(c, attachments, emailId) {
+		const maxAttempts = 3;
+		for (const [index, attachment] of attachments.entries()) {
+			const metadata = {
 				contentType: isDangerousAttType(attachment.mimeType)
 					? 'application/octet-stream'
 					: attachment.mimeType,
 			}
 
 			if (attachment.contentId && isSafeInlineAtt(attachment.mimeType)) {
-				// 内嵌图且是安全栅格图才 inline；不把原始文件名写进对象元数据（服务商看不到文件名），下载时从 D1 取文件名拼 Content-Disposition
-				metadate.contentDisposition = `inline`
-				metadate.cacheControl = `max-age=259200`
+				// 内嵌图且是安全栅格图才 inline；不把原始文件名写进对象元数据（fork）
+				metadata.contentDisposition = `inline`
+				metadata.cacheControl = `max-age=259200`
 			} else {
-				metadate.contentDisposition = `attachment`
+				metadata.contentDisposition = `attachment`
 			}
 
-			await r2Service.putObj(c, attachment.key, attachment.content, metadate);
-
+			for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+				try {
+					await r2Service.putObj(c, attachment.key, attachment.content, metadata);
+					break;
+				} catch (error) {
+					if (attempt === maxAttempts) {
+						console.error({ operation: 'attachment.upload', emailId, index, attempt, ...errorDetails(error) });
+						break;
+					}
+					await sleep(attempt * 1000);
+				}
+			}
 		}
+	},
 
-		// D1 每条 SQL 最多绑定 100 个参数。分批生成 INSERT，整封邮件的附件记录一起提交。
+	// 导入邮件等已有 emailId 的场景：上传对象 + 分批写附件行（fork 调用方保留）
+	async addAtt(c, attachments) {
+		await this.uploadAttachments(c, attachments, attachments[0]?.emailId);
 		const db = orm(c);
-		const batchSize = 6;
 		const inserts = [];
-		for (let i = 0; i < attachments.length; i += batchSize) {
-			inserts.push(db.insert(att).values(attachments.slice(i, i + batchSize)));
+		for (let i = 0; i < attachments.length; i += 6) {
+			inserts.push(db.insert(att).values(attachments.slice(i, i + 6)));
 		}
 		if (inserts.length) await db.batch(inserts);
 	},
