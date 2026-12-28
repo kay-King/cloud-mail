@@ -909,9 +909,9 @@ const itemHeight = computed(() => {
     // 三栏模式下行是堆叠式（同窄屏高度），虚拟列表的行高必须同步，否则行会重叠
     const stacked = isMobile.value || threePane.value
     if (props.type === 'all-email') {
-      return stacked ? 132 : 65;
+      return stacked ? 138 : 65;
     } else  {
-      return stacked ? 83 : 48;
+      return stacked ? 88 : 48;
     }
 })
 
@@ -2348,9 +2348,9 @@ function renderHighlight(value, field) {
    日期从行右侧（.email-right）移到发件人行（.phone-time），跟窄屏一致 */
 .email-container.three-pane {
 :deep(.email-row) {
-    height: 83px;
+    height: 88px;
     &.all-email {
-      height: 132px;
+      height: 138px;
     }
     .title-column {
       grid-template-columns: 1fr !important;
@@ -2544,7 +2544,7 @@ function renderHighlight(value, field) {
 }
 @keyframes row-restore-in {
   from { max-height: 0; }
-  to { max-height: var(--restore-h, 83px); }
+  to { max-height: var(--restore-h, 88px); }
 }
 
 /* 撤销提示条：深底白字，照用户发的参考图（勾 + 文案 + 右侧撤销）；
@@ -2607,7 +2607,7 @@ function renderHighlight(value, field) {
   transition: background 0.15s ease-in-out, box-shadow 0.15s ease-in-out, transform 0.2s ease-out;
   height: 48px;
   @media (max-width: 1366px) {
-    height: 83px;
+    height: 88px;
   }
 
   @media (pointer: coarse) {
@@ -2635,7 +2635,7 @@ function renderHighlight(value, field) {
   &.all-email {
     height: 65px;
     @media (max-width: 1366px) {
-      height: 132px;
+      height: 138px;
     }
   }
   .user-info {
@@ -2774,7 +2774,7 @@ function renderHighlight(value, field) {
         gap: 5px;
         grid-template-columns: auto auto 1fr;
         /* 发件人名字加大加粗（照手机邮箱 App 的列表样式，未读时外层再加粗到 700） */
-        font-size: 16px;
+        font-size: 17px;
         font-weight: 600;
         /* 电脑端（鼠标设备）名字恢复之前样式，不加大加粗；未读时继承外层 bold */
         @media (pointer: fine) {
@@ -2879,7 +2879,7 @@ function renderHighlight(value, field) {
         white-space: nowrap;
         text-overflow: ellipsis;
         min-width: 0;
-        font-size: 14px;
+        font-size: 15px;
         font-weight: 500;
         color: var(--el-text-color-primary);
       }
