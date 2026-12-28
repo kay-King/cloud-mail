@@ -413,7 +413,7 @@ const en = {
     websiteReg: 'Sign up',
     loginDomain: 'Hide sign-in domain',
     syncDelete: 'Sync delete',
-    syncDeleteDesc: 'When enabled, emails, email addresses, and accounts deleted by users are permanently removed.',
+    syncDeleteDesc: 'When enabled, email addresses and accounts deleted by users are permanently removed; deleted emails still go to trash first.',
     multipleEmail: 'Multiple email address',
     multipleEmailDesc: 'Enable this feature to allow users to add multiple addresses.',
     customization: 'Customization',
