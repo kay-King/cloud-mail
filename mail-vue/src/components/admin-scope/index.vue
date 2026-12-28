@@ -260,6 +260,8 @@ function backToUsers() {
 
 .scope-table :deep(th.el-table__cell .caret-wrapper) {
   position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
   margin-left: 3px;
 }
 
