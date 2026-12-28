@@ -22,6 +22,7 @@ import kvConst from '../const/kv-const';
 import { t } from '../i18n/i18n'
 import domainUtils from '../utils/domain-uitls';
 import account from "../entity/account";
+import { role } from '../entity/role';
 import { att } from '../entity/att';
 import telegramService from './telegram-service';
 import webhookService from './webhook-service';
@@ -2225,8 +2226,9 @@ const emailService = {
 			type: user.type,
 			status: user.status,
 			isDel: user.isDel,
-		}).from(user).orderBy(asc(user.userId)).all();
-		const [accountCounts, emailCounts, attCounts] = await db.batch([
+			roleName: role.name,
+		}).from(user).leftJoin(role, eq(user.type, role.roleId)).orderBy(asc(user.userId)).all();
+		const [accountCounts, emailCounts, attCounts, receiveCounts, sendCounts] = await db.batch([
 			db.select({ userId: account.userId, total: count() }).from(account)
 				.where(eq(account.isDel, isDel.NORMAL)).groupBy(account.userId),
 			db.select({ userId: email.userId, total: count() }).from(email)
@@ -2236,14 +2238,24 @@ const emailService = {
 				.innerJoin(email, eq(att.emailId, email.emailId))
 				.where(and(eq(att.type, attConst.type.ATT), eq(email.isDel, isDel.NORMAL)))
 				.groupBy(att.userId),
+			// 收件/发件分开计数，口径与用户列表页一致（不去重）
+			db.select({ userId: email.userId, total: count() }).from(email)
+				.where(and(eq(email.type, emailConst.type.RECEIVE), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING)))
+				.groupBy(email.userId),
+			db.select({ userId: email.userId, total: count() }).from(email)
+				.where(and(eq(email.type, emailConst.type.SEND), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING)))
+				.groupBy(email.userId),
 		]);
 		const toMap = rows => Object.fromEntries(rows.map(r => [r.userId, Number(r.total)]));
 		const accMap = toMap(accountCounts), mailMap = toMap(emailCounts), attMap = toMap(attCounts);
+		const receiveMap = toMap(receiveCounts), sendMap = toMap(sendCounts);
 		return users.map(u => ({
 			...u,
 			accountCount: accMap[u.userId] || 0,
 			emailCount: mailMap[u.userId] || 0,
 			attCount: attMap[u.userId] || 0,
+			receiveCount: receiveMap[u.userId] || 0,
+			sendCount: sendMap[u.userId] || 0,
 		}));
 	},
 

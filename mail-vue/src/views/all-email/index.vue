@@ -1,5 +1,5 @@
 <template>
-  <div class="email-list-box">
+  <div class="email-list-box" :class="{'with-accounts': scope?.user}">
     <div class="scope-wrap" :class="{fill: !scope}">
       <admin-scope count-type="email" :all-label="$t('allMail')" @change="onScopeChange">
         <template #actions>
@@ -87,7 +87,6 @@ import {trimMailSearch} from '@/utils/mail-search.js'
 import {starAdd, starCancel} from "@/request/star.js";
 import emailScroll from "@/components/email-scroll/index.vue"
 import adminScope from "@/components/admin-scope/index.vue"
-import {useAdminScopeStore} from "@/store/admin-scope.js";
 import {defineOptions, reactive, ref, watch, onMounted, onBeforeUnmount, nextTick} from "vue";
 import {useAllEmailStore} from "@/store/all-email.js";
 import {useEmailStore} from "@/store/email.js";
@@ -178,14 +177,6 @@ function onScopeChange(next) {
   }
 }
 
-// 在左侧边栏里切换该用户的邮箱
-const adminScopeStore = useAdminScopeStore()
-watch(() => adminScopeStore.accountId, (id) => {
-  if (scope.value?.user && id && id !== scope.value.accountId) {
-    scope.value = {...scope.value, accountId: id}
-    nextTick(() => sysEmailScroll.value.refreshList?.())
-  }
-})
 
 const clearParams = reactive({
   subject: '',
@@ -425,7 +416,33 @@ async function pullLatest() {
 .email-scroll-wrap {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   position: relative;
+}
+
+/* 选中用户：邮箱卡片列在左（260px，同个人区账号列），邮件列表在右 */
+.email-list-box.with-accounts {
+  flex-direction: row;
+}
+
+.email-list-box.with-accounts .scope-wrap {
+  width: 260px;
+  flex-shrink: 0;
+}
+
+.email-list-box.with-accounts .scope-wrap :deep(.admin-scope) {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (max-width: 767px) {
+  .email-list-box.with-accounts {
+    flex-direction: column;
+  }
+
+  .email-list-box.with-accounts .scope-wrap {
+    width: auto;
+  }
 }
 
 

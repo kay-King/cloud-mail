@@ -306,6 +306,7 @@ const zh = {
     tabReceived: '收件数量',
     tabSent: '发件数量',
     tabMailboxes: '邮箱数量',
+    tabAttachments: '附件数量',
     tabRegisteredAt: '注册时间',
     tabStatus: '状态',
     tabRole: '权限身份',

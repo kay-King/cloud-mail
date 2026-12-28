@@ -17,65 +17,90 @@
         </el-input>
         <slot name="actions"></slot>
       </div>
-      <div class="scope-list">
-        <div class="scope-row" @click="chooseAll">
-          <span class="scope-avatar scope-avatar-all">
-            <Icon icon="fluent:people-20-regular" width="20" height="20"/>
-          </span>
-          <div class="scope-row-body">
-            <div class="scope-row-name">{{ allLabel }}</div>
-            <div class="scope-row-meta">{{ $t('scopeAllUsers') }}</div>
-          </div>
-          <Icon icon="fluent:chevron-right-20-regular" width="18" height="18" class="scope-chevron"/>
-        </div>
-        <div class="scope-row" v-for="u in filteredUsers" :key="u.userId" @click="chooseUser(u)">
-          <span class="scope-avatar" :style="{background: avatarColor(u.email)}">{{ avatarLetter(u.email) }}</span>
-          <div class="scope-row-body">
-            <div class="scope-row-name">
-              {{ u.email }}
-              <span v-if="u.isDel" class="scope-tag">{{ $t('userDeletedTag') }}</span>
-            </div>
-            <div class="scope-row-meta">
-              {{ $t('mailboxUnit', {count: u.accountCount}) }} · {{ countText(u) }}
-            </div>
-          </div>
-          <Icon icon="fluent:chevron-right-20-regular" width="18" height="18" class="scope-chevron"/>
-        </div>
+      <div class="scope-table-wrap">
+        <el-table :data="tableRows" style="width: 100%" @row-click="onRowClick" class="scope-table">
+          <el-table-column :label="$t('tabEmailAddress')" min-width="220" show-overflow-tooltip>
+            <template #default="{row}">
+              <span v-if="row.all" class="scope-all-name">{{ allLabel }}</span>
+              <span v-else>{{ row.email }}</span>
+            </template>
+          </el-table-column>
+          <template v-if="countType === 'email'">
+            <el-table-column :label="$t('tabReceived')" prop="receiveCount" width="110" sortable/>
+            <el-table-column :label="$t('tabSent')" prop="sendCount" width="110" sortable/>
+          </template>
+          <el-table-column v-else :label="$t('tabAttachments')" prop="attCount" width="110" sortable/>
+          <el-table-column :label="$t('tabMailboxes')" prop="accountCount" width="110" sortable/>
+          <el-table-column :label="$t('tabStatus')" min-width="80">
+            <template #default="{row}">
+              <span v-if="row.all" class="scope-dim">{{ $t('scopeAllUsers') }}</span>
+              <el-tag disable-transitions v-else-if="row.isDel === 1" type="info">{{ $t('deleted') }}</el-tag>
+              <el-tag disable-transitions v-else-if="row.status === 0" type="primary">{{ $t('active') }}</el-tag>
+              <el-tag disable-transitions v-else-if="row.status === 1" type="danger">{{ $t('banned') }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column :label="$t('tabRole')" min-width="130">
+            <template #default="{row}">
+              <span v-if="!row.all">{{ row.type === 0 ? $t('admin') : (row.roleName || '-') }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column width="44">
+            <template #default>
+              <Icon icon="fluent:chevron-right-20-regular" width="18" height="18" class="scope-chevron"/>
+            </template>
+          </el-table-column>
+        </el-table>
         <div v-if="!loadingUsers && filteredUsers.length === 0" class="scope-empty">{{ $t('noData') }}</div>
       </div>
     </template>
 
-    <!-- 第二级：返回 + 用户 + 邮箱切换 -->
+    <!-- 第二级选了用户：邮箱卡片列（照个人区收件箱的账号卡片列，260px 宽，
+         父页面把内容排在它右边）；手机上卡片横排滑动 -->
+    <template v-else-if="selectedUser">
+      <div class="account-column">
+        <div class="account-head">
+          <button class="scope-back" type="button" @click="backToUsers">
+            <Icon icon="fluent:chevron-left-20-regular" width="18" height="18"/>
+            <span>{{ $t('back') }}</span>
+          </button>
+          <span class="account-head-user" :title="selectedUser.email">{{ selectedUser.email }}</span>
+        </div>
+        <div class="account-cards">
+          <el-card class="account-item" :class="{'account-item-choose': a.accountId === selectedAccountId}"
+                   v-for="a in accounts" :key="a.accountId" @click="chooseAccount(a)">
+            <div class="account-email">{{ a.email }}</div>
+            <div class="account-opt">
+              <span class="account-opt-left">
+                <Icon icon="eva:email-fill" width="22" height="22" color="#fccb1a"/>
+                <span class="account-count">{{ countType === 'attachment' ? $t('attachmentUnit', {count: a.attCount}) : $t('emailUnit', {count: a.emailCount}) }}</span>
+              </span>
+              <span v-if="countType === 'email' && a.unreadCount > 0" class="account-unread">{{ a.unreadCount > 99 ? '99+' : a.unreadCount }}</span>
+            </div>
+          </el-card>
+          <div v-if="!loadingAccounts && accounts.length === 0" class="scope-accounts-empty">{{ $t('noData') }}</div>
+        </div>
+      </div>
+    </template>
+
+    <!-- 第二级选了全部：只有返回头，内容全宽 -->
     <template v-else>
       <div class="scope-header scope-header-sub">
         <button class="scope-back" type="button" @click="backToUsers">
           <Icon icon="fluent:chevron-left-20-regular" width="18" height="18"/>
           <span>{{ $t('back') }}</span>
         </button>
-        <span class="scope-title scope-title-sub">{{ selectedUser ? selectedUser.email : allLabel }}</span>
+        <span class="scope-title scope-title-sub">{{ allLabel }}</span>
         <slot name="sub-actions"></slot>
-      </div>
-      <div class="scope-accounts" v-if="selectedUser" v-show="!uiStore.asideShow">
-        <button v-for="a in accounts" :key="a.accountId" type="button"
-                class="scope-chip" :class="{active: a.accountId === selectedAccountId}"
-                @click="chooseAccount(a)">
-          <span class="scope-chip-email">{{ a.email }}</span>
-          <span class="scope-chip-count">{{ countType === 'attachment' ? a.attCount : a.emailCount }}</span>
-          <span v-if="countType === 'email' && a.unreadCount > 0" class="scope-chip-unread">{{ a.unreadCount > 99 ? '99+' : a.unreadCount }}</span>
-        </button>
-        <span v-if="!loadingAccounts && accounts.length === 0" class="scope-accounts-empty">{{ $t('noData') }}</span>
       </div>
     </template>
   </div>
 </template>
 
 <script setup>
-import {computed, onMounted, onUnmounted, ref, watch} from "vue";
+import {computed, onMounted, ref} from "vue";
 import {useI18n} from "vue-i18n";
 import {Icon} from "@iconify/vue";
 import {adminUsers, adminAccounts} from "@/request/all-email.js";
-import {useAdminScopeStore} from "@/store/admin-scope.js";
-import {useUiStore} from "@/store/ui.js";
 
 const props = defineProps({
   // 计数口径：email 显示邮件数，attachment 显示附件数
@@ -85,8 +110,6 @@ const props = defineProps({
 })
 const emit = defineEmits(['change'])
 const {t} = useI18n()
-const scopeStore = useAdminScopeStore()
-const uiStore = useUiStore()
 
 const level = ref('users')
 const users = ref([])
@@ -103,6 +126,14 @@ const filteredUsers = computed(() => {
   return users.value.filter(u => u.email.toLowerCase().includes(kw))
 })
 
+// 表格第一行固定是「全部」入口，下面是用户
+const tableRows = computed(() => [{all: true}, ...filteredUsers.value])
+
+function onRowClick(row) {
+  if (row.all) chooseAll()
+  else chooseUser(row)
+}
+
 onMounted(async () => {
   try {
     users.value = await adminUsers()
@@ -111,28 +142,11 @@ onMounted(async () => {
   }
 })
 
-function countText(u) {
-  return props.countType === 'attachment'
-      ? t('attachmentUnit', {count: u.attCount})
-      : t('emailUnit', {count: u.emailCount})
-}
-
-function avatarLetter(email) {
-  return (email || '?').trim().charAt(0).toUpperCase()
-}
-
-function avatarColor(email) {
-  let hash = 0
-  for (const ch of (email || '')) hash = (hash * 31 + ch.charCodeAt(0)) % 360
-  return `hsl(${hash} 55% 55%)`
-}
-
 function chooseAll() {
   selectedUser.value = null
   accounts.value = []
   selectedAccountId.value = 0
   level.value = 'scope'
-  scopeStore.clear()
   emit('change', {user: null, accountId: 0})
 }
 
@@ -150,8 +164,6 @@ async function chooseUser(u) {
   // 默认进主邮箱（后端已把主邮箱排最前）；用户可能在加载期间返回列表，过期结果不发
   if (level.value === 'scope' && selectedUser.value?.userId === u.userId && accounts.value.length > 0) {
     selectedAccountId.value = accounts.value[0].accountId
-    // 同步到侧边栏：该用户的邮箱出现在左侧栏里，在那里也能切换
-    scopeStore.setScope({user: u, accounts: accounts.value, accountId: selectedAccountId.value, countType: props.countType})
     emit('change', {user: u, accountId: selectedAccountId.value})
   }
 }
@@ -159,25 +171,14 @@ async function chooseUser(u) {
 function chooseAccount(a) {
   if (a.accountId === selectedAccountId.value) return
   selectedAccountId.value = a.accountId
-  scopeStore.setAccountId(a.accountId)
   emit('change', {user: selectedUser.value, accountId: a.accountId})
 }
-
-// 侧边栏里切换邮箱时，胶囊选中态跟着走
-watch(() => scopeStore.accountId, (id) => {
-  if (selectedUser.value && id && id !== selectedAccountId.value) {
-    selectedAccountId.value = id
-  }
-})
-
-onUnmounted(() => scopeStore.clear())
 
 function backToUsers() {
   level.value = 'users'
   selectedUser.value = null
   accounts.value = []
   selectedAccountId.value = 0
-  scopeStore.clear()
   emit('change', null)
 }
 </script>
@@ -208,82 +209,22 @@ function backToUsers() {
   margin-left: auto;
 }
 
-.scope-list {
+.scope-table-wrap {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 0 12px 16px;
+  padding: 0 20px 16px;
 }
 
-.scope-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 8px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
+.scope-table :deep(.el-table__row) {
   cursor: pointer;
-  border-radius: 8px;
 }
 
-.scope-row:hover {
-  background: var(--el-fill-color-light);
-}
-
-.scope-avatar {
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-size: 16px;
+.scope-all-name {
   font-weight: 600;
 }
 
-.scope-avatar-all {
-  background: var(--el-color-primary);
-}
-
-/* 用户名与统计尽量一行：用户名占满剩余、统计靠右；放不下时统计自动折到第二行靠左 */
-.scope-row-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 12px;
-  row-gap: 2px;
-}
-
-.scope-row-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: 15px;
-  color: var(--el-text-color-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.scope-tag {
-  font-size: 11px;
-  color: var(--secondary-text-color);
-  border: 1px solid var(--el-border-color);
-  border-radius: 4px;
-  padding: 0 4px;
-  margin-left: 6px;
-  vertical-align: 1px;
-}
-
-.scope-row-meta {
-  flex: 0 0 auto;
-  font-size: 13px;
-  color: var(--secondary-text-color);
-  white-space: nowrap;
-}
-
-.scope-chevron {
-  flex-shrink: 0;
+.scope-dim {
   color: var(--secondary-text-color);
 }
 
@@ -317,55 +258,86 @@ function backToUsers() {
   white-space: nowrap;
 }
 
-.scope-accounts {
+/* 邮箱卡片列：照个人区账号列（layout/account）的尺寸与卡片样式 */
+.account-column {
   display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 2px 20px 10px;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  border-right: 1px solid var(--el-border-color);
+  background-color: var(--el-bg-color);
 }
 
-.scope-accounts::-webkit-scrollbar {
-  display: none;
-}
-
-.scope-chip {
-  display: inline-flex;
+.account-head {
+  display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+  height: 43px;
   flex-shrink: 0;
-  border: 1px solid var(--el-border-color);
-  background: var(--el-bg-color);
-  color: var(--el-text-color-regular);
-  border-radius: 999px;
-  padding: 6px 12px;
-  font-size: 13px;
-  cursor: pointer;
-  max-width: 78vw;
+  box-shadow: var(--header-actions-border);
+  padding: 0 10px;
 }
 
-.scope-chip:hover {
-  border-color: var(--el-color-primary);
-}
-
-.scope-chip.active {
-  background: var(--el-color-primary);
-  border-color: var(--el-color-primary);
-  color: #fff;
-}
-
-.scope-chip-email {
+.account-head-user {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.scope-chip-count {
-  font-size: 12px;
-  opacity: 0.75;
+.account-cards {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 10px;
 }
 
-.scope-chip-unread {
+.account-item {
+  background-color: var(--el-bg-color);
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 11px;
+  margin-left: 10px;
+  margin-right: 10px;
+  cursor: pointer;
+}
+
+.account-item :deep(.el-card__body) {
+  padding: 0;
+}
+
+.account-item-choose {
+  background: var(--choose-account-background);
+}
+
+.account-email {
+  font-weight: 400;
+  font-size: 15px;
+  margin-bottom: 20px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.account-opt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--secondary-text-color);
+}
+
+.account-opt-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-unread {
   font-size: 11px;
   line-height: 1;
   background: var(--el-color-danger);
@@ -377,7 +349,7 @@ function backToUsers() {
 .scope-accounts-empty {
   font-size: 13px;
   color: var(--secondary-text-color);
-  padding: 6px 0;
+  padding: 6px 10px;
 }
 
 @media (max-width: 767px) {
@@ -392,12 +364,37 @@ function backToUsers() {
     order: 3;
   }
 
-  .scope-list {
-    padding: 0 4px 16px;
+  .scope-table-wrap {
+    padding: 0 8px 16px;
   }
 
-  .scope-accounts {
-    padding: 2px 12px 10px;
+  /* 手机：卡片列变横排滑动，内容在下面 */
+  .account-column {
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--el-border-color);
+  }
+
+  .account-head {
+    height: 38px;
+  }
+
+  .account-cards {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    padding: 10px 2px 2px;
+  }
+
+  .account-cards::-webkit-scrollbar {
+    display: none;
+  }
+
+  .account-item {
+    flex: 0 0 210px;
+    margin-left: 8px;
+    margin-right: 0;
   }
 }
 </style>

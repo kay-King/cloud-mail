@@ -1,9 +1,9 @@
 <template>
-  <div class="attachments-page" @scroll="onPageScroll">
+  <div class="attachments-page" :class="{'with-accounts': admin && scope?.user}" @scroll="onPageScroll">
     <div class="scope-wrap" :class="{fill: admin && !scope}" v-if="admin">
       <admin-scope count-type="attachment" :all-label="$t('allAttachments')" @change="onScopeChange"/>
     </div>
-    <template v-if="!admin || scope">
+    <div class="att-content" v-if="!admin || scope">
     <div class="att-header">
       <div class="att-tabs" v-if="!admin">
         <span class="att-tab" :class="{active: tab === 'all'}" @click="switchTab('all')">{{ $t('allAttachments') }}</span>
@@ -108,7 +108,7 @@
       <div v-if="loadingMore" class="att-more">{{ $t('loadingMore') }}</div>
       <div v-else-if="noMore && list.length > 0" class="att-more">{{ $t('noMoreData') }}</div>
     </div>
-    </template>
+    </div>
     <delete-notify-dialog v-model="notifyDialog.visible" :message="notifyDialog.message"
                           @confirm="onNotifyDialogConfirm"/>
     <att-previewer ref="previewerRef" @star-toggled="onPreviewerStarToggled"/>
@@ -123,7 +123,6 @@ import {Icon} from "@iconify/vue";
 import deleteNotifyDialog from "@/components/delete-notify-dialog/index.vue";
 import attPreviewer from "@/components/att-previewer/index.vue";
 import adminScope from "@/components/admin-scope/index.vue";
-import {useAdminScopeStore} from "@/store/admin-scope.js";
 import Loading from "@/components/loading/index.vue";
 import {attList, attAllList, attStar, attDelete} from "@/request/att.js";
 import {emailInfo} from "@/request/email.js";
@@ -158,15 +157,6 @@ function onScopeChange(next) {
   if (next) reload()
 }
 
-// 在左侧边栏里切换该用户的邮箱
-const adminScopeStore = useAdminScopeStore()
-watch(() => adminScopeStore.accountId, (id) => {
-  if (scope.value?.user && id && id !== scope.value.accountId) {
-    scope.value = {...scope.value, accountId: id}
-    selected.value = []
-    reload()
-  }
-})
 
 const tab = ref('all')
 const keyword = ref('')
@@ -530,6 +520,48 @@ async function jumpToEmail(row) {
 .scope-wrap.fill :deep(.admin-scope) {
   flex: 1;
   min-height: 0;
+}
+
+.att-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* 选中用户：邮箱卡片列在左（260px，同个人区账号列），附件内容在右；卡片列粘住不随表滚动 */
+.attachments-page.with-accounts {
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+.attachments-page.with-accounts .scope-wrap {
+  width: 260px;
+  flex-shrink: 0;
+  margin: -16px 0 -16px -20px;
+  position: sticky;
+  top: -16px;
+  height: calc(100vh - 44px);
+}
+
+.attachments-page.with-accounts .scope-wrap :deep(.admin-scope) {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (max-width: 767px) {
+  .attachments-page.with-accounts {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .attachments-page.with-accounts .scope-wrap {
+    width: auto;
+    margin: -12px -12px 4px;
+    position: static;
+    height: auto;
+  }
 }
 
 .att-actions {

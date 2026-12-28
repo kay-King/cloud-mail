@@ -306,6 +306,7 @@ const en = {
     tabReceived: 'Received',
     tabSent: 'Sent',
     tabMailboxes: 'Addresses',
+    tabAttachments: 'Attachments',
     tabRegisteredAt: 'Registered at',
     tabStatus: 'Status',
     tabRole: 'Role',
