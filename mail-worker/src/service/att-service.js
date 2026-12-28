@@ -458,6 +458,7 @@ const attService = {
 		const totalRow = await orm(c).select({ total: sql`COUNT(DISTINCT ${att.key})` })
 			.from(att)
 			.innerJoin(email, eq(att.emailId, email.emailId))
+			.leftJoin(account, eq(att.accountId, account.accountId))
 			.where(where).get();
 
 		return { list, total: totalRow ? Number(totalRow.total) : 0 };
