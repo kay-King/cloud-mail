@@ -2,10 +2,10 @@ const constant = {
 	TOKEN_HEADER: 'Authorization',
 	JWT_UID: 'user_id:',
 	JWT_TOKEN: 'token:',
-	TOKEN_EXPIRE: 60 * 60 * 24 * 30,
+	TOKEN_EXPIRE: 60 * 60 * 24 * 15,
 	// Bump this number to invalidate every existing login token.
 	AUTH_GEN: 1,
-	SETTING_VERSION: 309,
+	SETTING_VERSION: 310,
 	ATTACHMENT_PREFIX: 'attachments/',
 	BACKUP_PREFIX: 'backups/',
 	BACKGROUND_PREFIX: 'static/background/',

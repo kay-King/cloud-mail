@@ -1,3 +1,5 @@
+import orm from '../entity/orm';
+import { sql } from 'drizzle-orm';
 import emailUtils from '../utils/email-utils';
 import {emailConst} from "../const/entity-const";
 import userService from '../service/user-service';
@@ -64,7 +66,19 @@ const dbInit = {
 		await this.v3_37DB(c);
 		await this.v3_38DB(c);
 		await this.v3_39DB(c);
+		await this.initCache(c);
 		await userService.initAdmin(c);
+	},
+
+	async initCache(c) {
+		// 上游 8ca9880：鉴权信息从 KV 迁到 D1 cache 表（与权限查询同批、省 KV 读）
+		const db = orm(c);
+		await db.run(sql`CREATE TABLE IF NOT EXISTS cache (
+				key TEXT PRIMARY KEY NOT NULL,
+				value TEXT NOT NULL,
+				expire_time INTEGER
+			)`);
+		await db.run(sql`CREATE INDEX IF NOT EXISTS idx_cache_expire_time ON cache(expire_time)`);
 	},
 
 	async v3_15DB(c) {
