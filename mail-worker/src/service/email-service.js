@@ -2,7 +2,7 @@ import orm from '../entity/orm';
 import email from '../entity/email';
 import { emailListColumns } from '../lib/email-list-columns';
 import { attConst, emailConst, isDel, settingConst } from '../const/entity-const';
-import { getTableColumns, isNull, and, desc, eq, gt, inArray, notInArray, lt, count, asc, sql, ne, or, like, lte, gte } from 'drizzle-orm';
+import { getTableColumns, isNull, and, desc, eq, gt, inArray, notInArray, lt, count, asc, sql, ne, or, like, lte, gte, sum, max } from 'drizzle-orm';
 import { star } from '../entity/star';
 import { folder } from '../entity/folder';
 import settingService from './setting-service';
@@ -2228,7 +2228,7 @@ const emailService = {
 			isDel: user.isDel,
 			roleName: role.name,
 		}).from(user).leftJoin(role, eq(user.type, role.roleId)).orderBy(asc(user.userId)).all();
-		const [accountCounts, emailCounts, attCounts, receiveCounts, sendCounts] = await db.batch([
+		const [accountCounts, emailCounts, attCounts, receiveCounts, sendCounts, unreadCounts, lastEmails, attSizes] = await db.batch([
 			db.select({ userId: account.userId, total: count() }).from(account)
 				.where(eq(account.isDel, isDel.NORMAL)).groupBy(account.userId),
 			db.select({ userId: email.userId, total: count() }).from(email)
@@ -2245,10 +2245,22 @@ const emailService = {
 			db.select({ userId: email.userId, total: count() }).from(email)
 				.where(and(eq(email.type, emailConst.type.SEND), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING)))
 				.groupBy(email.userId),
+			db.select({ userId: email.userId, total: count() }).from(email)
+				.where(and(eq(email.type, emailConst.type.RECEIVE), eq(email.unread, emailConst.unread.UNREAD), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0)))
+				.groupBy(email.userId),
+			db.select({ userId: email.userId, lastTime: max(email.createTime) }).from(email)
+				.where(and(eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING)))
+				.groupBy(email.userId),
+			db.select({ userId: att.userId, totalSize: sum(att.size), lastTime: max(att.createTime) }).from(att)
+				.innerJoin(email, eq(att.emailId, email.emailId))
+				.where(and(eq(att.type, attConst.type.ATT), eq(email.isDel, isDel.NORMAL)))
+				.groupBy(att.userId),
 		]);
 		const toMap = rows => Object.fromEntries(rows.map(r => [r.userId, Number(r.total)]));
 		const accMap = toMap(accountCounts), mailMap = toMap(emailCounts), attMap = toMap(attCounts);
-		const receiveMap = toMap(receiveCounts), sendMap = toMap(sendCounts);
+		const receiveMap = toMap(receiveCounts), sendMap = toMap(sendCounts), unreadMap = toMap(unreadCounts);
+		const lastMailMap = Object.fromEntries(lastEmails.map(r => [r.userId, r.lastTime]));
+		const attSizeMap = Object.fromEntries(attSizes.map(r => [r.userId, {size: Number(r.totalSize) || 0, lastTime: r.lastTime}]));
 		return users.map(u => ({
 			...u,
 			accountCount: accMap[u.userId] || 0,
@@ -2256,6 +2268,10 @@ const emailService = {
 			attCount: attMap[u.userId] || 0,
 			receiveCount: receiveMap[u.userId] || 0,
 			sendCount: sendMap[u.userId] || 0,
+			unreadCount: unreadMap[u.userId] || 0,
+			lastEmailTime: lastMailMap[u.userId] || null,
+			attTotalSize: attSizeMap[u.userId]?.size || 0,
+			lastAttTime: attSizeMap[u.userId]?.lastTime || null,
 		}));
 	},
 

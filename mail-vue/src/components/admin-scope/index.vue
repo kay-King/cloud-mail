@@ -31,19 +31,24 @@
           </template>
           <el-table-column v-else :label="$t('tabAttachments')" prop="attCount" width="110" sortable/>
           <el-table-column :label="$t('tabMailboxes')" prop="accountCount" width="110" sortable/>
-          <el-table-column :label="$t('tabStatus')" min-width="80">
-            <template #default="{row}">
-              <span v-if="row.all" class="scope-dim">{{ $t('scopeAllUsers') }}</span>
-              <el-tag disable-transitions v-else-if="row.isDel === 1" type="info">{{ $t('deleted') }}</el-tag>
-              <el-tag disable-transitions v-else-if="row.status === 0" type="primary">{{ $t('active') }}</el-tag>
-              <el-tag disable-transitions v-else-if="row.status === 1" type="danger">{{ $t('banned') }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column :label="$t('tabRole')" min-width="130">
-            <template #default="{row}">
-              <span v-if="!row.all">{{ row.type === 0 ? $t('admin') : (row.roleName || '-') }}</span>
-            </template>
-          </el-table-column>
+          <template v-if="countType === 'email'">
+            <el-table-column :label="$t('tabUnread')" prop="unreadCount" width="110" sortable>
+              <template #default="{row}">
+                <span v-if="!row.all" :class="{'scope-unread': row.unreadCount > 0}">{{ row.unreadCount }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column :label="$t('tabLastEmail')" prop="lastEmailTime" min-width="150" sortable>
+              <template #default="{row}">{{ row.all ? '' : formatTime(row.lastEmailTime) }}</template>
+            </el-table-column>
+          </template>
+          <template v-else>
+            <el-table-column :label="$t('tabAttSize')" prop="attTotalSize" width="130" sortable>
+              <template #default="{row}">{{ row.all ? '' : formatBytes(row.attTotalSize) }}</template>
+            </el-table-column>
+            <el-table-column :label="$t('tabLastAtt')" prop="lastAttTime" min-width="150" sortable>
+              <template #default="{row}">{{ row.all ? '' : formatTime(row.lastAttTime) }}</template>
+            </el-table-column>
+          </template>
           <el-table-column width="44">
             <template #default>
               <Icon icon="fluent:chevron-right-20-regular" width="18" height="18" class="scope-chevron"/>
@@ -101,6 +106,8 @@ import {computed, onMounted, ref} from "vue";
 import {useI18n} from "vue-i18n";
 import {Icon} from "@iconify/vue";
 import {adminUsers, adminAccounts} from "@/request/all-email.js";
+import {formatBytes} from "@/utils/file-utils.js";
+import {tzDayjs} from "@/utils/day.js";
 
 const props = defineProps({
   // 计数口径：email 显示邮件数，attachment 显示附件数
@@ -128,6 +135,10 @@ const filteredUsers = computed(() => {
 
 // 表格第一行固定是「全部」入口，下面是用户
 const tableRows = computed(() => [{all: true}, ...filteredUsers.value])
+
+function formatTime(time) {
+  return time ? tzDayjs(time).format('YYYY-MM-DD HH:mm') : '-'
+}
 
 function onRowClick(row) {
   if (row.all) chooseAll()
@@ -224,8 +235,9 @@ function backToUsers() {
   font-weight: 600;
 }
 
-.scope-dim {
-  color: var(--secondary-text-color);
+.scope-unread {
+  color: var(--el-color-danger);
+  font-weight: 600;
 }
 
 .scope-empty {
