@@ -507,6 +507,15 @@
               </div>
             </template>
           </el-dropdown-item>
+          <el-dropdown-item v-if="props.type === 'all-email'" :disabled="!rightClickEmail.subject?.trim()"
+                            @click="handleSearch('subject', rightClickEmail.subject)">
+            <template #default>
+              <div class="right-dropdown-item">
+                <Icon icon="fluent:search-20-regular" width="20" height="20" />
+                <span>{{t('searchSubject')}}</span>
+              </div>
+            </template>
+          </el-dropdown-item>
           <el-dropdown-item v-if="props.type === 'all-email' " @click="handleSearch('name', rightClickEmail.name)">
             <template #default>
               <div class="right-dropdown-item">
@@ -647,9 +656,10 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
-  highlightText: {
-    type: String,
-    default: ''
+  // 当前列表的搜索条件 {text, type}：只高亮被搜的那个字段（上游 dfe9d91）
+  searchParams: {
+    type: Object,
+    default: () => ({})
   }
 })
 
@@ -2188,12 +2198,14 @@ function handleList(list) {
   })
 }
 
+const highlightField = computed(() => props.searchParams.text?.trim() ? props.searchParams.type : '')
+
 function applyHighlight(email) {
-  email.nameHtml = renderHighlight(email.name);
-  email.subjectHtml = renderHighlight(email.subject);
-  email.listHtml = renderHighlight(email.listText || email.text);
-  email.senderEmailHtml = renderHighlight(email.sendEmail);
-  email.recipientEmailHtml = renderHighlight(firstRecipient(email));
+  email.nameHtml = renderHighlight(email.name, 'sender');
+  email.subjectHtml = renderHighlight(email.subject, 'subject');
+  email.listHtml = renderHighlight(email.listText || email.text, 'content');
+  email.senderEmailHtml = renderHighlight(email.sendEmail, 'senderAddress');
+  email.recipientEmailHtml = renderHighlight(email.receiveEmail?.join(',') || firstRecipient(email), 'recipientAddress');
 }
 
 // 收件地址：收件人存在 recipient JSON 里（已发邮件的 to_email 为空），取第一个收件地址
@@ -2205,7 +2217,7 @@ function firstRecipient(email) {
   return email.toEmail || ''
 }
 
-watch(() => props.highlightText, () => {
+watch([() => props.searchParams.text, () => props.searchParams.type], () => {
   emailList.forEach(applyHighlight);
 })
 
@@ -2246,10 +2258,13 @@ function escapeHtml(value) {
       .replace(/"/g, '&quot;')
 }
 
-function renderHighlight(value) {
+function renderHighlight(value, field) {
   const text = value == null ? '' : String(value)
   if (!text) return '\u200B'
-  const keyword = props.highlightText?.trim()
+  // 往来邮件按对方地址搜：发件/收件地址都高亮
+  const hit = field === highlightField.value
+    || (highlightField.value === 'correspondent' && ['senderAddress', 'recipientAddress'].includes(field))
+  const keyword = hit && props.searchParams.text.trim()
   if (!keyword) return escapeHtml(text)
   const pattern = new RegExp(keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
   let html = ''

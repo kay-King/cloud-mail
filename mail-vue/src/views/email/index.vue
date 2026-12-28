@@ -11,7 +11,7 @@
                :email-read="handleListRead"
                :email-unread="handleListUnread"
                :show-unread="true"
-               :highlight-text="emailStore.searchParams.text"
+               :search-params="emailStore.searchParams"
                actionLeft="4px"
                @jump="jumpContent"
                @refresh-success="onRefreshSuccess"

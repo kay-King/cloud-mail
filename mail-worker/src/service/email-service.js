@@ -312,6 +312,12 @@ const emailService = {
 			conditions.push(timeSort ? gt(email.emailId, emailId) : lt(email.emailId, emailId));
 		}
 
+		return conditions.concat(this.mailSearchFilters({ text, searchType, startDate, endDate }, userId));
+	},
+
+	// 列表搜索过滤（文本 + 日期），星标列表复用（上游 dfe9d91）
+	mailSearchFilters({ text, searchType, startDate, endDate }, userId) {
+		const conditions = [];
 		if (text?.trim() && searchType) {
 			const searchText = `%${escapeLike(text.trim())}%`;
 
@@ -1060,6 +1066,9 @@ const emailService = {
 		}));
 		const emailData = {
 			sendEmail, name, subject, text, accountId, userId,
+			// 发件份也存发件/收件地址，收件地址搜索才搜得到（上游 dfe9d91）
+			senderEmail: sendEmail,
+			toEmail: receiveEmail.join(', '),
 			content: this.imgReplace(html, imageDataList, r2Domain),
 			status: useCloudflareEmail ? emailConst.status.DELIVERED : emailConst.status.SENT,
 			type: emailConst.type.SEND,

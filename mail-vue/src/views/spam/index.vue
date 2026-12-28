@@ -7,7 +7,7 @@
                :email-read="handleListRead"
                :email-unread="handleListUnread"
                :show-unread="true"
-               :highlight-text="emailStore.searchParams.text"
+               :search-params="search.searchParams"
                actionLeft="4px"
                @jump="jumpContent"
   >
@@ -67,6 +67,7 @@ const uiStore = useUiStore();
 const accountStore = useAccountStore();
 const sidebarStore = useSidebarStore();
 const scroll = ref({})
+const search = emailStore.mailboxSearch('spam')
 
 // 列表里的标已读：成功后刷新侧边栏未读数
 // 列表里的标已读 / 标为未读：成功后刷新侧边栏未读数（与收件箱/星标视图共用）
@@ -87,7 +88,7 @@ watch(() => accountStore.currentAccountId, () => {
 })
 
 watch(
-  () => emailStore.searchParams,
+  () => search.searchParams,
   () => {
     scroll.value.refreshList()
   },
@@ -111,7 +112,7 @@ function getEmailList(emailId, size) {
   const allReceive = accountStore.currentAccount.allReceive;
   // type=0 只查收到的，spam=1 只查垃圾
   return emailStore.fetchList(full =>
-    emailList(accountId, allReceive, emailId, 0, size, 0, full, emailStore.searchParams, 0, 1)
+    emailList(accountId, allReceive, emailId, 0, size, 0, full, search.searchParams, 0, 1)
   ).then(data => {
     data.latestEmail.reqAccountId = accountId;
     data.latestEmail.allReceive = allReceive;

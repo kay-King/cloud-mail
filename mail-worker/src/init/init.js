@@ -62,6 +62,7 @@ const dbInit = {
 		await this.v3_35DB(c);
 		await this.v3_36DB(c);
 		await this.v3_37DB(c);
+		await this.v3_38DB(c);
 		await userService.initAdmin(c);
 	},
 
@@ -826,6 +827,25 @@ const dbInit = {
 		// 上游 ee25962：发件份 unread 统一置已读（历史发件份是 0，会被当未读统计）
 		try {
 			await c.env.db.prepare(`UPDATE email SET unread = 1 WHERE type = 1 AND unread = 0;`).run();
+		} catch (e) {
+			console.warn(`跳过数据：${e.message}`);
+		}
+	},
+
+	async v3_38DB(c) {
+		// 上游 dfe9d91：历史发件份回填 sender_email/to_email（收件地址搜索要用），
+		// to_email 从 recipient JSON 数组拼，保留已有值；幂等，可重复跑
+		try {
+			await c.env.db.prepare(`UPDATE email SET
+				sender_email = COALESCE(NULLIF(sender_email, ''), send_email, ''),
+				to_email = COALESCE(NULLIF(to_email, ''), (
+					SELECT group_concat(NULLIF(trim(CASE r.type
+						WHEN 'object' THEN json_extract(r.value, '$.address')
+						WHEN 'text' THEN r.value END), ''), ', ')
+					FROM json_each(CASE WHEN json_valid(email.recipient) THEN email.recipient ELSE '[]' END) AS r
+					WHERE typeof(r.key) = 'integer'
+				), '')
+				WHERE type = 1 AND (sender_email = '' OR to_email = '');`).run();
 		} catch (e) {
 			console.warn(`跳过数据：${e.message}`);
 		}

@@ -6,7 +6,7 @@
                :emailRestore="restoreEmails"
                :email-move="restoreEmails"
                :show-unread="false"
-               :highlight-text="emailStore.searchParams.text"
+               :search-params="search.searchParams"
                actionLeft="4px"
                @jump="jumpContent"
   >
@@ -55,6 +55,7 @@ const accountStore = useAccountStore();
 const sidebarStore = useSidebarStore();
 const folderStore = useFolderStore();
 const scroll = ref({})
+const search = emailStore.mailboxSearch('trash')
 
 const selectedIds = useSelectedIds(scroll)
 
@@ -67,7 +68,7 @@ watch(() => accountStore.currentAccountId, () => {
 })
 
 watch(
-  () => emailStore.searchParams,
+  () => search.searchParams,
   () => {
     scroll.value.refreshList()
   },
@@ -90,7 +91,7 @@ function getEmailList(emailId, size) {
   const allReceive = accountStore.currentAccount.allReceive;
   // type=-1 收发都查，del=1 只查已删除
   return emailStore.fetchList(full =>
-    emailList(accountId, allReceive, emailId, 0, size, -1, full, emailStore.searchParams, 1)
+    emailList(accountId, allReceive, emailId, 0, size, -1, full, search.searchParams, 1)
   ).then(data => {
     data.latestEmail.reqAccountId = accountId;
     data.latestEmail.allReceive = allReceive;

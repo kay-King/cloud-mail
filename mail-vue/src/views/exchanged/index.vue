@@ -18,7 +18,7 @@
                    :email-unread="handleListUnread"
                    :show-unread="true"
                    :show-status="true"
-                   :highlight-text="address"
+                   :search-params="{text: address, type: 'correspondent'}"
                    actionLeft="4px"
                    @jump="jumpContent"
       />

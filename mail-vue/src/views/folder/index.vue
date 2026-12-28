@@ -13,7 +13,7 @@
                :email-read="handleListRead"
                :email-unread="handleListUnread"
                :show-unread="true"
-               :highlight-text="emailStore.searchParams.text"
+               :search-params="search.searchParams"
                actionLeft="4px"
                @jump="jumpContent"
                @refresh-success="onRefreshSuccess"
@@ -52,6 +52,7 @@ const scroll = ref({})
 
 // 当前文件夹 id（路由参数）：同一组件在不同文件夹之间复用，靠 watch 刷新
 const folderId = computed(() => Number(route.params.id) || 0)
+const search = computed(() => emailStore.mailboxSearch('folder:' + folderId.value))
 
 onMounted(() => {
   emailStore.folderScroll = scroll;
@@ -68,7 +69,7 @@ watch(folderId, () => {
 })
 
 watch(
-  () => emailStore.searchParams,
+  () => search.value.searchParams,
   () => {
     scroll.value.refreshList()
   },
@@ -120,7 +121,7 @@ function getEmailList(emailId, size) {
   const accountId =  accountStore.currentAccountId;
   const allReceive = accountStore.currentAccount.allReceive;
   return emailStore.fetchList(full =>
-    emailList(accountId, allReceive, emailId, 0, size, 0, full, emailStore.searchParams, 0, 0, folderId.value)
+    emailList(accountId, allReceive, emailId, 0, size, 0, full, search.value.searchParams, 0, 0, folderId.value)
   ).then(data => {
     data.latestEmail.reqAccountId = accountId;
     data.latestEmail.allReceive = allReceive;

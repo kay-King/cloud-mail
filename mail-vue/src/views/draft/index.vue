@@ -10,12 +10,15 @@
                :showStar="false"
                @delete-draft="deleteDraft"
                :type="'draft'"
+               :search-params="search.searchParams"
   >
     <template #name="props">
-      <span class="send-email">{{ props.email.receiveEmail?.join(',') || '(' + $t('noRecipient') + ')' }}</span>
+      <span v-if="props.email.receiveEmail?.length" class="send-email" v-html="props.email.recipientEmailHtml"></span>
+      <span v-else class="send-email">({{ $t('noRecipient') }})</span>
     </template>
     <template #subject="props">
-      {{ props.email.subject || '(' + $t('noSubject') + ')' }}
+      <span v-if="props.email.subject" v-html="props.email.subjectHtml"></span>
+      <span v-else>({{ $t('noSubject') }})</span>
     </template>
   </emailScroll>
 </template>
@@ -26,6 +29,7 @@ import {emailDelete} from "@/request/email.js";
 import {defineOptions, ref, watch, toRaw} from "vue";
 import {useUiStore} from "@/store/ui.js";
 import {userDraftStore} from "@/store/draft.js";
+import {useEmailStore} from "@/store/email.js";
 import db from "@/db/db.js"
 
 defineOptions({
@@ -34,6 +38,7 @@ defineOptions({
 
 const draftStore = userDraftStore();
 const uiStore = useUiStore();
+const search = useEmailStore().mailboxSearch('draft')
 const scroll = ref({})
 
 watch(() => draftStore.setDraft, async () => {
@@ -59,19 +64,42 @@ watch(() => draftStore.setDraft, async () => {
   deep: true
 })
 
-watch(() => draftStore.refreshList, async () => {
+watch([() => draftStore.refreshList, () => search.searchParams], async () => {
   const {list} = await getEmailList();
     scroll.value.emailList.length = 0
     scroll.value.handleList(list);
     scroll.value.emailList.push(...list)
-})
+}, {deep: true})
 
-function getEmailList() {
-  return new Promise((resolve, reject) => {
-    db.value.draft.orderBy('createTime').reverse().toArray().then(list => {
-      resolve({list})
+// 草稿在本地 IndexedDB，搜索也在本地过滤（上游 dfe9d91）
+async function getEmailList() {
+  const {type, text, startDate, endDate} = search.searchParams
+  const keyword = text.trim().toLowerCase()
+  const drafts = db.value.draft
+  let query
+  if (startDate && endDate) query = drafts.where('createTime').between(startDate, endDate, true, true)
+  else if (startDate) query = drafts.where('createTime').aboveOrEqual(startDate)
+  else if (endDate) query = drafts.where('createTime').belowOrEqual(endDate)
+  else query = drafts.orderBy('createTime')
+  if (keyword) {
+    const matches = value => String(value ?? '').toLowerCase().includes(keyword)
+    query = query.filter(draft => {
+      switch (type) {
+        case 'sender': return matches(draft.name)
+        case 'senderAddress': return matches(draft.sendEmail)
+        case 'recipientAddress': return draft.receiveEmail?.some(matches) ?? false
+        case 'content': {
+          if (draft.text || !draft.content) return matches(draft.text)
+          const template = document.createElement('template')
+          template.innerHTML = draft.content
+          return matches(template.content.textContent)
+        }
+        default: return matches(draft.subject)
+      }
     })
-  })
+  }
+  const list = await query.reverse().toArray()
+  return {list, total: list.length}
 }
 
 async function deleteDraft(draftIds) {

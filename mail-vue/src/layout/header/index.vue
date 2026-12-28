@@ -34,6 +34,15 @@
       @search="returnToList('send')"
       @reset="returnToList('send')"
     />
+    <email-search
+      v-else-if="mailboxSearch"
+      :key="mailboxSearch.key"
+      :store="mailboxSearch.store"
+      :search-options="mixedSearchOptions"
+      :class="{ 'account-show': accountPanelShow }"
+      @search="returnToList(mailboxSearch.target)"
+      @reset="returnToList(mailboxSearch.target)"
+    />
     <all-email-search
       v-else-if="showAllMailSearch"
       :class="{ 'account-show': accountPanelShow }"
@@ -152,6 +161,27 @@ const sentSearchOptions = computed(() => [
   {label: t('searchSummaryContent'), type: 'content'},
   {label: t('searchRecipientAddress'), type: 'recipientAddress'},
 ])
+// 草稿/星标/回收站/垃圾/文件夹的搜索选项：收发混合列表，发件人与收件地址都可搜（上游 dfe9d91）
+const mixedSearchOptions = computed(() => [
+  ...inboxSearchOptions.value,
+  {label: t('searchRecipientAddress'), type: 'recipientAddress'},
+])
+const mailboxSearch = computed(() => {
+  let key, target
+  if (route.meta.name === 'draft') key = 'draft'
+  else if (route.meta.name === 'star' || isMailboxDetail('starred')) key = 'star'
+  else if (route.meta.name === 'trash' || isMailboxDetail('trash')) key = 'trash'
+  else if (route.meta.name === 'spam' || isMailboxDetail('spam')) key = 'spam'
+  else if (route.meta.name === 'folder' || isMailboxDetail('folder')) {
+    const folderId = route.meta.name === 'folder'
+      ? Number(route.params.id)
+      : Number(emailStore.contentData.email?.folderId)
+    if (!folderId) return null
+    key = 'folder:' + folderId
+    target = {name: 'folder', params: {id: folderId}}
+  } else return null
+  return {key, target: target ?? {name: key}, store: emailStore.mailboxSearch(key)}
+})
 const accountPanelShow = computed(() => uiStore.accountShow && hasPerm('account:query'))
 const showInboxSearch = computed(() =>
   route.meta.name === 'email' || isMailboxDetail('inbox')
@@ -170,9 +200,9 @@ function isMailboxDetail(mailbox) {
   return route.meta.name === 'content' && route.params.mailbox === mailbox
 }
 
-function returnToList(listName) {
+function returnToList(target) {
   if (route.meta.name !== 'content') return
-  router.push({name: listName})
+  router.push(typeof target === 'string' ? {name: target} : target)
 }
 
 // 文件夹视图的面包屑显示文件夹名（不是固定的「我的文件夹」），

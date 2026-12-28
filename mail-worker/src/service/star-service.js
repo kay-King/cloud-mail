@@ -64,6 +64,7 @@ const starService = {
 					eq(star.userId, userId),
 					eq(email.isDel, isDel.NORMAL),
 					eq(email.isSpam, 0),
+					...emailService.mailSearchFilters(params, userId),
 					emailId ? lt(star.emailId, emailId) : undefined))
 			.orderBy(desc(star.emailId))
 			.limit(size)

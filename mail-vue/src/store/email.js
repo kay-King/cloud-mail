@@ -31,6 +31,9 @@ export const useEmailStore = defineStore('email', {
         sendScroll: null,
         allEmailScroll: null,
         detailMap: {},
+        // 各邮箱视图独立的搜索条件（草稿/星标/回收站/垃圾/文件夹，上游 dfe9d91）：
+        // key 为视图名或 folder:<id>，互不串扰（以前回收站/文件夹共用收件箱的搜索条件）
+        mailboxSearches: {},
         searchParams: {
             text: '',
             type: 'subject',
@@ -48,6 +51,14 @@ export const useEmailStore = defineStore('email', {
             list.forEach(id => pendingDeleteIds.add(id));
             this.deleteIds = [...pendingDeleteIds];
             nextTick(() => pendingDeleteIds.clear());
+        },
+        mailboxSearch(key) {
+            const searches = this.mailboxSearches
+            const empty = {text: '', type: 'subject', startDate: '', endDate: ''}
+            return {
+                get searchParams() { return searches[key] ?? empty },
+                setSearchParams(params) { searches[key] = {...(searches[key] ?? empty), ...params} }
+            }
         },
         setSearchParams(params) {
             this.searchParams = {

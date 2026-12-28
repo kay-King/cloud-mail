@@ -12,6 +12,7 @@
                @jump="jumpContent"
                actionLeft="6px"
                :show-account-icon="false"
+               :search-params="search.searchParams"
   />
 </template>
 
@@ -22,7 +23,7 @@ import {starList} from "@/request/star.js";
 import {useListHandlers} from "@/composables/useListHandlers.js";
 import {useEmailStore} from "@/store/email.js";
 import {useUiStore} from "@/store/ui.js";
-import {defineOptions, onMounted, ref} from "vue";
+import {defineOptions, onMounted, ref, watch} from "vue";
 import router from "@/router/index.js";
 
 defineOptions({
@@ -32,6 +33,8 @@ defineOptions({
 const scroll = ref({})
 const emailStore = useEmailStore();
 const uiStore = useUiStore();
+const search = emailStore.mailboxSearch('star')
+watch(() => search.searchParams, () => scroll.value.refreshList(), {deep: true})
 
 // 列表里的标已读 / 星标切换：成功后刷新侧边栏未读数
 // 列表里的标已读 / 标为未读 / 星标切换：成功后刷新侧边栏未读数（与收件箱/垃圾箱视图共用）
@@ -50,7 +53,7 @@ function jumpContent(email) {
 }
 
 function getEmailList(emailId, size) {
-  return emailStore.fetchList(full => starList(emailId, size, full))
+  return emailStore.fetchList(full => starList(emailId, size, full, search.searchParams))
 }
 
 function cancelStar(email) {
