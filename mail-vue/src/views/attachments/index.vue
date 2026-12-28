@@ -1,10 +1,19 @@
 <template>
   <div class="attachments-page" :class="{'with-accounts': admin && scope?.user}" @scroll="onPageScroll">
     <div class="scope-wrap" :class="{fill: admin && !scope}" v-if="admin">
-      <admin-scope count-type="attachment" :all-label="$t('allAttachments')" @change="onScopeChange"/>
+      <admin-scope count-type="attachment" :all-label="$t('allAttachments')" @change="onScopeChange">
+        <template #sub-actions>
+          <el-input v-model="keyword" :placeholder="$t('searchAttachments')" clearable class="att-search att-search-admin"
+                    @keyup.enter="onSearch" @clear="onSearch">
+            <template #prefix>
+              <Icon icon="fluent:search-20-regular" width="16" height="16"/>
+            </template>
+          </el-input>
+        </template>
+      </admin-scope>
     </div>
     <div class="att-content" v-if="!admin || scope">
-    <div class="att-header">
+    <div class="att-header" v-if="!admin || scope?.user">
       <div class="att-tabs" v-if="!admin">
         <span class="att-tab" :class="{active: tab === 'all'}" @click="switchTab('all')">{{ $t('allAttachments') }}</span>
         <span class="tab-divider">|</span>
