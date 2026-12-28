@@ -34,7 +34,7 @@ import proxyService from './proxy-service';
 // LIKE 转义：用户输入里的 \ % _ 在 LIKE 里是通配符/转义符，不转义会扩大匹配
 // （搜 100% 会匹配所有含 100 的主题）；配合各 LIKE 子句的 ESCAPE '\' 使用
 const escapeLike = (value) => String(value).replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
-const EMAIL_LIST_TEXT_LEN = 300;
+const EMAIL_LIST_TEXT_LEN = 200;
 
 const emailService = {
 
@@ -51,6 +51,7 @@ const emailService = {
 		const db = orm(c);
 		const ids = [...new Set(missing.map(item => item.emailId))];
 		const summaries = new Map();
+		const updates = [];
 		// 限制单次正文读取量。并发请求已回填的行直接复用摘要。
 		const batchSize = 10;
 		for (let i = 0; i < ids.length; i += batchSize) {
@@ -61,7 +62,6 @@ const emailService = {
 				content: sql`CASE WHEN ${email.summary} IS NULL THEN ${email.content} END`
 			}).from(email).where(inArray(email.emailId, ids.slice(i, i + batchSize)));
 
-			const updates = [];
 			for (const row of rows) {
 				const summary = row.summary ?? this.toListText(row);
 				summaries.set(row.emailId, summary);
@@ -70,9 +70,24 @@ const emailService = {
 						.where(and(eq(email.emailId, row.emailId), isNull(email.summary))));
 				}
 			}
-			if (updates.length) await db.batch(updates);
 		}
 		for (const item of missing) item.summary = summaries.get(item.emailId) ?? '';
+		if (!updates.length) return;
+
+		// 当前列表直接使用生成的摘要，后台一次性回写。失败的记录在下次读取时重试。
+		let ctx;
+		try {
+			ctx = c.executionCtx;
+		} catch {
+			// 非 Worker 环境下 Hono 可能没有执行上下文。
+		}
+		if (!ctx?.waitUntil) {
+			await db.batch(updates);
+			return;
+		}
+		ctx.waitUntil(db.batch(updates).catch(error => {
+			console.error('Failed to save email summaries', error.message);
+		}));
 	},
 
 	async list(c, params, userId) {
@@ -191,17 +206,21 @@ const emailService = {
 			query.orderBy(desc(email.emailId));
 		}
 
-		const listQuery = query.limit(size).all();
+		// 翻页（带游标）只查列表，不再每页都数总数和查最新邮件（上游 1173099）；
+		// 第一页把列表/总数/最新邮件同批查询。计数口径不变（countFilters 与列表同过滤）。
+		const db = orm(c);
+		const listQuery = query.limit(size);
+		if (emailId) {
+			const rows = await listQuery.all();
+			await this.fillMissingSummaries(c, rows);
+			return { list: rows.map(item => ({ ...item, isStar: item.starId != null ? 1 : 0 })) };
+		}
 
-		const totalQuery = orm(c).select({ total: count() }).from(email)
-			.innerJoin(
-				account,
-				eq(account.accountId, email.accountId)
-			)
-			.where(and(...countFilters))
-			.get();
+		const totalQuery = db.select({ total: count() }).from(email)
+			.innerJoin(account, eq(account.accountId, email.accountId))
+			.where(and(...countFilters));
 
-		const latestEmailQuery = orm(c).select({
+		const latestEmailQuery = db.select({
 			emailId: email.emailId,
 			accountId: email.accountId,
 			userId: email.userId,
@@ -213,26 +232,21 @@ const emailService = {
 				Number.isFinite(folderId) ? eq(email.folderId, folderId) : undefined,
 				allReceive ? undefined : eq(email.accountId, accountId)
 			))
-			.orderBy(desc(email.emailId)).limit(1).get();
+			.orderBy(desc(email.emailId)).limit(1);
 
-		let [list, totalRow, latestEmail] = await Promise.all([listQuery, totalQuery, latestEmailQuery]);
-		await this.fillMissingSummaries(c, list);
+		const [rows, [totalRow], [latestEmail]] = await db.batch([listQuery, totalQuery, latestEmailQuery]);
+		await this.fillMissingSummaries(c, rows);
 
-		list = list.map(item => ({
+		const list = rows.map(item => ({
 			...item,
 			isStar: item.starId != null ? 1 : 0
 		}));
 
-
-		if (!latestEmail) {
-			latestEmail = {
-				emailId: 0,
-				accountId: accountId,
-				userId: userId,
-			}
-		}
-
-		return { list, total: totalRow.total, latestEmail };
+		return {
+			list,
+			total: totalRow.total,
+			latestEmail: latestEmail ?? { emailId: 0, accountId, userId }
+		};
 	},
 
 	// 取单封邮件的完整内容（含附件列表），供全部附件页点主题跳详情用
@@ -2172,28 +2186,32 @@ const emailService = {
 			query.orderBy(desc(email.emailId));
 		}
 
-		const listQuery = query.limit(size).all();
-		const totalQuery = queryCount.get();
-		const latestEmailQuery = orm(c).select({
+		// 翻页只查列表，第一页同批查总数与最新邮件（上游 1173099）。
+		// 不用上游「总数减保存中」的捷径：fork 全部邮件计数还排除垃圾并去重，口径不同。
+		const db = orm(c);
+		const listQuery = query.limit(size);
+		if (emailId) {
+			const list = await listQuery.all();
+			await this.fillMissingSummaries(c, list);
+			return { list };
+		}
+
+		const latestEmailQuery = db.select({
 			emailId: email.emailId,
 			accountId: email.accountId,
 			userId: email.userId,
 		}).from(email)
 			.where(eq(email.type, emailConst.type.RECEIVE))
-			.orderBy(desc(email.emailId)).limit(1).get();
+			.orderBy(desc(email.emailId)).limit(1);
 
-		let [list, totalRow, latestEmail] = await Promise.all([listQuery, totalQuery, latestEmailQuery]);
+		const [list, [totalRow], [latestEmail]] = await db.batch([listQuery, queryCount, latestEmailQuery]);
 		await this.fillMissingSummaries(c, list);
 
-		if (!latestEmail) {
-			latestEmail = {
-				emailId: 0,
-				accountId: 0,
-				userId: 0,
-			}
-		}
-
-		return { list: list, total: totalRow.total, latestEmail };
+		return {
+			list,
+			total: totalRow.total,
+			latestEmail: latestEmail ?? { emailId: 0, accountId: 0, userId: 0 }
+		};
 	},
 
 	async allEmailLatest(c, params) {

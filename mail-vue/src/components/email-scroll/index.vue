@@ -195,6 +195,9 @@
       </div>
 
       <div class="header-right">
+        <span v-if="props.type === 'trash' && !loading && trashCleanDays > 0" class="trash-cleanup-hint" :class="{ 'has-selection': checkedEmailCount }">
+          {{ t('trashCleanupHint', { days: trashCleanDays }, trashCleanDays) }}
+        </span>
         <span class="email-count" v-if="displayTotal">{{ checkedEmailCount > 0 ? $t('emailSelectedCount', {count: checkedEmailCount}) : $t('emailCount', {total: displayTotal}) }}</span>
         <!-- 三栏下两个切换按钮移到阅读栏右上角（见 .reading-pane-toggles），这里只留计数 -->
         <el-tooltip v-if="uiStore.canThreePane && props.type !== 'draft' && !threePane" effect="dark" :hide-after="0" :content="$t('switchToReadingPane')">
@@ -671,6 +674,8 @@ const emit = defineEmits(['jump', 'refresh-before', 'refresh-success', 'delete-d
 
 const {t} = useI18n()
 const settingStore = useSettingStore()
+// 回收站保留天数打包在 autoCleanConfig 里（setting 表满列），没设过默认 30、0 关闭
+const trashCleanDays = computed(() => settingStore.settings.autoCleanConfig?.trashCleanDays ?? 30)
 const uiStore = useUiStore();
 const emailStore = useEmailStore();
 const readDetail = useMailDetail()
@@ -1757,7 +1762,11 @@ function getEmailList(refresh = false, silent = false) {
       emailList.length = 0
     }
 
-    latestEmail.value = data.latestEmail
+    // 翻页接口不再返回 total/latestEmail，只在第一页更新
+    if (!emailId) {
+      latestEmail.value = data.latestEmail
+      total.value = data.total
+    }
 
     handleList(list);
     emailList.push(...list);
@@ -1766,7 +1775,6 @@ function getEmailList(refresh = false, silent = false) {
     noLoading.value = data.list.length < queryParam.size;
     followLoading.value = data.list.length >= queryParam.size;
 
-    total.value = data.total;
     // 全部数据已加载完（没更多页）时，计数就该等于当前行数；
     // 兜底：本地增减计数可能与服务端总数漂移（比如恢复邮件后计数少 1），
     // 以实际行数为准，计数永远跟列表一致
@@ -3007,7 +3015,7 @@ function renderHighlight(value, field) {
   .header-right {
     display: grid;
     /* 三项：计数 + 三栏切换 + 账号栏切换，之前只有两列，第三个会被挤到下一行 */
-    grid-template-columns: auto auto auto;
+    grid-template-columns: auto auto auto auto;
     align-items: start;
     /* 窄窗口（<1367px，如 1366 笔记本）时复选框隐藏，header-right 落进 1fr 列被拉满宽，
        auto 列默认会被拉伸均分，图标会被推到行中间去；贴紧右端，跟宽屏一致 */
@@ -3018,6 +3026,17 @@ function renderHighlight(value, field) {
     .email-count {
       white-space: nowrap;
       margin-top: 6px;
+    }
+
+    .trash-cleanup-hint {
+      white-space: nowrap;
+      margin-top: 6px;
+
+      @media (width < 390px) {
+        &.has-selection {
+          display: none;
+        }
+      }
     }
   }
 

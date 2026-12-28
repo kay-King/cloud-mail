@@ -112,8 +112,10 @@ function getEmailList(emailId, size) {
   const allReceive = accountStore.currentAccount.allReceive;
   // type=0 只查收到的，spam=1 只查垃圾
   return emailList(accountId, allReceive, emailId, 0, size, 0, search.searchParams, 0, 1).then(data => {
-    data.latestEmail.reqAccountId = accountId;
-    data.latestEmail.allReceive = allReceive;
+    if (data.latestEmail) {
+      data.latestEmail.reqAccountId = accountId;
+      data.latestEmail.allReceive = allReceive;
+    }
     return data;
   })
 }

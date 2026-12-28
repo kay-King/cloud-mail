@@ -91,8 +91,10 @@ function getEmailList(emailId, size) {
   const allReceive = accountStore.currentAccount.allReceive;
   // type=-1 收发都查，del=1 只查已删除
   return emailList(accountId, allReceive, emailId, 0, size, -1, search.searchParams, 1).then(data => {
-    data.latestEmail.reqAccountId = accountId;
-    data.latestEmail.allReceive = allReceive;
+    if (data.latestEmail) {
+      data.latestEmail.reqAccountId = accountId;
+      data.latestEmail.allReceive = allReceive;
+    }
     return data;
   })
 }
