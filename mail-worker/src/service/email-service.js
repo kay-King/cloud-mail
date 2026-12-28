@@ -2245,8 +2245,56 @@ const emailService = {
 		).run();
 	},
 
+	// 回收站过期自动清理（上游 d2c2913，合到 fork 的 is_del=1 语义）：在回收站里
+	// 超过保留天数（按 trash_time 算，不按创建时间）的邮件彻底删除，附件/星标由
+	// physicsDelete 连带清。trash_time 为空的历史回收站邮件不清理（不知道何时移入，
+	// 不能按创建时间猜）。保留天数默认 30，设 0 关闭。
+	async cleanTrash(c, days) {
+		if (!Number.isSafeInteger(days) || days <= 0) {
+			return;
+		}
+		const cutoff = dayjs().subtract(days, 'day').format('YYYY-MM-DD HH:mm:ss');
+		const batchSize = 95;
+		while (true) {
+			const rows = await orm(c)
+				.select({ emailId: email.emailId })
+				.from(email)
+				.where(and(
+					eq(email.isDel, isDel.DELETE),
+					lt(email.trashTime, cutoff),
+				))
+				.limit(batchSize)
+				.all();
+			if (!rows.length) {
+				break;
+			}
+			// 删前原子认领：把 trash_time 清空且仍满足过期条件才算认领成功，
+			// 刚被恢复的邮件（is_del 已变 0）不会被这一批误删
+			const claimed = await orm(c).update(email)
+				.set({ trashTime: null })
+				.where(and(
+					eq(email.isDel, isDel.DELETE),
+					lt(email.trashTime, cutoff),
+					inArray(email.emailId, rows.map(row => row.emailId)),
+				))
+				.returning({ emailId: email.emailId }).all();
+			if (claimed.length) {
+				await this.physicsDelete(c, { emailIds: claimed.map(row => row.emailId).join(',') });
+			}
+			if (rows.length < batchSize) {
+				break;
+			}
+		}
+	},
+
 	async autoClean(c) {
-		const { autoCleanDays, autoCleanExclude } = settingService.autoCleanConfig(await settingService.query(c));
+		const { autoCleanDays, autoCleanExclude, trashCleanDays } = settingService.autoCleanConfig(await settingService.query(c));
+		// 回收站清理失败不能拦住后面的全局清理，只记日志，下小时再清
+		try {
+			await this.cleanTrash(c, trashCleanDays);
+		} catch (e) {
+			console.error('Scheduled cleanTrash failed', e);
+		}
 		const days = Number(autoCleanDays);
 
 		if (!days || days <= 0) {

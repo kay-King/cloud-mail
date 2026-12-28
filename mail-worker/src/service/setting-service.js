@@ -258,7 +258,10 @@ const settingService = {
 		return {
 			autoCleanDays: pick('autoCleanDays', 0),
 			autoCleanExclude: pick('autoCleanExclude', ''),
-			auditCleanDays: pick('auditCleanDays', 0)
+			auditCleanDays: pick('auditCleanDays', 0),
+			// 回收站保留天数（上游 d2c2913）：setting 表已满 100 列，不加平铺列，
+			// 打包进 autoCleanConfig；没设过时默认 30 天，设 0 关闭
+			trashCleanDays: pick('trashCleanDays', 30)
 		};
 	},
 
@@ -474,6 +477,10 @@ const settingService = {
 	},
 
 	async set(c, params) {
+		const trashCleanDays = params.autoCleanConfig?.trashCleanDays;
+		if (trashCleanDays !== undefined && (!Number.isSafeInteger(trashCleanDays) || trashCleanDays < 0 || trashCleanDays > 3650)) {
+			throw new BizError(t('invalidTrashCleanDays'));
+		}
 		const settingData = await this.query(c);
 		let resendTokens = { ...settingData.resendTokens, ...params.resendTokens };
 		Object.keys(resendTokens).forEach(domain => {
@@ -746,6 +753,7 @@ const settingService = {
 		delete params.autoCleanDays;
 		delete params.autoCleanExclude;
 		delete params.auditCleanDays;
+		delete params.trashCleanDays;
 		delete params.aiCode;
 		delete params.aiCodeFilter;
 		delete params.minEmailPrefix;

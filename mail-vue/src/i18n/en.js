@@ -446,6 +446,8 @@ const en = {
     contactNamePlaceholder: 'e.g. John',
     contactEmailPlaceholder: 'Enter email address',
     contactRemarkPlaceholder: 'e.g. Colleague',
+    trashClean: 'Trash cleanup',
+    trashCleanDesc: 'Permanently delete messages that have been in Trash for more than the specified number of days, including attachments. Age is measured from when they were moved to Trash. Set to 0 to disable. Older Trash messages without a recorded move time are kept.',
     autoClean: 'Auto cleanup',
     autoCleanDesc: 'Automatically delete messages older than the specified number of days, except those in Trash. Set to 0 to disable.',
     autoCleanDays: 'Retention Days',

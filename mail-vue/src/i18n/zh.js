@@ -446,6 +446,8 @@ const zh = {
     contactNamePlaceholder: '如：张三',
     contactEmailPlaceholder: '请输入邮箱地址',
     contactRemarkPlaceholder: '如：同事',
+    trashClean: '回收站清理',
+    trashCleanDesc: '在回收站里超过指定天数的邮件会被彻底删除（附件一起删），按移入回收站的时间算；设为 0 关闭。移入时间未知的历史回收站邮件不清理',
     autoClean: '自动清理',
     autoCleanDesc: '自动删除超过指定天数的邮件，回收站邮件除外。设为 0 可关闭',
     autoCleanDays: '保留天数',

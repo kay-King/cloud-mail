@@ -1,4 +1,5 @@
 const en = {
+	invalidTrashCleanDays: 'Trash retention must be a whole number from 0 to 3650 days.',
 	IncorrectPwd: 'Incorrect password',
 	addAccountDisabled: 'Add Email Address feature is disabled',
 	regDisabled: 'Sign up is disabled',

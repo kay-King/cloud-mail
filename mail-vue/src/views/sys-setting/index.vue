@@ -245,6 +245,21 @@
               </div>
               <div class="setting-item">
                 <div>
+                  <span>{{ $t('trashClean') }}</span>
+                  <el-tooltip :hide-after="0" effect="dark" :content="$t('trashCleanDesc')">
+                    <Icon class="help-icon" icon="fluent:question-circle-20-regular" width="18" height="18"/>
+                  </el-tooltip>
+                </div>
+                <div class="forward">
+                  <span>{{ (setting.autoCleanConfig?.trashCleanDays ?? 30) > 0 ? $t('autoCleanRetain', { days: setting.autoCleanConfig?.trashCleanDays ?? 30 }) : $t('disabled') }}</span>
+                  <el-button class="opt-button" style="margin-top: 0" @click="openTrashClean" size="small"
+                             type="primary">
+                    <Icon icon="fluent:settings-20-regular" width="16" height="16"/>
+                  </el-button>
+                </div>
+              </div>
+              <div class="setting-item">
+                <div>
                   <span>{{ $t('autoClean') }}</span>
                   <el-tooltip :hide-after="0" effect="dark" :content="$t('autoCleanDesc')">
                     <Icon class="help-icon" icon="fluent:question-circle-20-regular" width="18" height="18"/>
@@ -1446,6 +1461,14 @@ Authorization: &lt;secret&gt;</pre>
         </el-form>
         <el-button type="primary" style="width: 100%;" :loading="settingLoading" @click="saveAutoClean">{{ $t('save') }}</el-button>
       </el-dialog>
+      <el-dialog v-model="trashCleanShow" :title="t('trashClean')" class="forward-dialog" @closed="resetTrashClean">
+        <el-form>
+          <el-form-item :label="t('autoCleanDays')" label-position="top">
+            <el-input-number v-model="trashCleanDays" :min="0" :max="3650" :precision="0" style="width: 100%"/>
+          </el-form-item>
+        </el-form>
+        <el-button type="primary" style="width: 100%;" :disabled="trashCleanDays == null" :loading="settingLoading" @click="saveTrashClean">{{ $t('save') }}</el-button>
+      </el-dialog>
       <el-dialog v-model="auditCleanShow" :title="t('auditClean')" class="forward-dialog" @closed="resetAuditClean">
         <el-form>
           <el-form-item :label="t('autoCleanDays')" label-position="top">
@@ -1499,7 +1522,7 @@ defineOptions({
   name: 'sys-setting'
 })
 
-const currentVersion = 'v3.6.1'
+const currentVersion = 'v3.7.0'
 const hasUpdate = ref(false)
 let getUpdateErrorCount = 1;
 const {t, locale} = useI18n();
@@ -1520,6 +1543,7 @@ const domainProviderDomain = ref('')
 const blackFormShow = ref(false)
 const autoCleanShow = ref(false)
 const auditCleanShow = ref(false)
+const trashCleanShow = ref(false)
 const aiCodeFilterShow = ref(false)
 const turnstileShow = ref(false)
 const tgSettingShow = ref(false)
@@ -1551,6 +1575,7 @@ const minEmailPrefix = ref(0)
 const emailPrefixFilter = ref([])
 const autoCleanDays = ref(0)
 const auditCleanDays = ref(0)
+const trashCleanDays = ref(30)
 const autoCleanExclude = ref([])
 const backgroundUrl = ref('')
 let backgroundFile = {}
@@ -1886,7 +1911,8 @@ function getSettings() {
     settingData.autoCleanConfig = {
       autoCleanDays: ac.autoCleanDays ?? settingData.autoCleanDays ?? 0,
       autoCleanExclude: ac.autoCleanExclude ?? settingData.autoCleanExclude ?? '',
-      auditCleanDays: ac.auditCleanDays ?? settingData.auditCleanDays ?? 0
+      auditCleanDays: ac.auditCleanDays ?? settingData.auditCleanDays ?? 0,
+      trashCleanDays: ac.trashCleanDays ?? 30
     }
     const ai = settingData.aiCodeConfig || {}
     settingData.aiCodeConfig = {
@@ -2235,6 +2261,12 @@ function openAutoClean() {
   autoCleanShow.value = true
 }
 
+function openTrashClean() {
+  const a = setting.value.autoCleanConfig || {}
+  trashCleanDays.value = a.trashCleanDays ?? 30
+  trashCleanShow.value = true
+}
+
 function openAuditClean() {
   const a = setting.value.autoCleanConfig || {}
   auditCleanDays.value = a.auditCleanDays ?? setting.value.auditCleanDays ?? 0
@@ -2431,6 +2463,10 @@ function resetAutoClean() {
       : []
 }
 
+function resetTrashClean() {
+  trashCleanDays.value = setting.value.autoCleanConfig?.trashCleanDays ?? 30
+}
+
 function resetAuditClean() {
   auditCleanDays.value = setting.value.auditCleanDays ?? 0
 }
@@ -2455,6 +2491,14 @@ function saveAutoClean() {
     autoCleanConfig: {
       autoCleanDays: autoCleanDays.value,
       autoCleanExclude: autoCleanExclude.value.join(',')
+    }
+  }, true)
+}
+
+function saveTrashClean() {
+  editSetting({
+    autoCleanConfig: {
+      trashCleanDays: trashCleanDays.value
     }
   }, true)
 }
