@@ -40,7 +40,10 @@
            它必须有菜单祖先，所以单独包一个 el-menu。 -->
       <div class="folder-section" v-if="folderStore.accountId">
         <div class="el-menu-item folder-group-row" @click="foldersExpanded = !foldersExpanded">
-          <button class="folder-chevron" type="button" @click.stop="foldersExpanded = !foldersExpanded">
+          <!-- 没有子文件夹（也没在新建）时不显示展开箭头：visibility 隐藏但留住 14px 占位，
+               文件夹图标仍落在 x=22 与其他菜单项对齐（2026-12-28 用户截图指出） -->
+          <button class="folder-chevron" type="button" @click.stop="foldersExpanded = !foldersExpanded"
+                  :style="{ visibility: (folderStore.folders.length || inlineCreate.visible) ? 'visible' : 'hidden' }">
             <Icon :icon="foldersExpanded ? 'fluent:chevron-down-20-regular' : 'fluent:chevron-right-20-regular'" width="14" height="14" />
           </button>
           <Icon icon="fluent:folder-20-regular" width="20" height="20" />
