@@ -209,6 +209,7 @@ const en = {
     archiveType: 'Archives',
     otherType: 'Other',
     noAttachments: 'No attachments',
+    unnamedAttachment: 'Unnamed attachment',
     favoriteSuccess: 'Added to favorites',
     unFavoriteSuccess: 'Removed from favorites',
     sendTooMany: 'Up to 10 attachments at a time',

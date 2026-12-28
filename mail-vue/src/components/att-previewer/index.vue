@@ -12,7 +12,7 @@
   <div v-if="panel.visible" class="att-panel" @click.self="closePanel">
     <div class="panel-box">
       <div class="panel-topbar">
-        <span class="panel-title">{{ panelRow ? panelRow.filename : '' }}</span>
+        <span class="panel-title">{{ panelRow ? (panelRow.filename || $t('unnamedAttachment')) : '' }}</span>
         <Icon v-if="showStar && panelRow && panelRow.isStar !== undefined"
               :icon="panelRow.isStar ? 'fluent-color:star-16' : 'fluent:star-20-regular'"
               width="20" height="20" class="panel-star" @click="toggleStar(panelRow)"/>
@@ -50,7 +50,7 @@
           <div class="panel-list-item" v-for="(row, idx) in rows" :key="row.attId"
                :class="{active: idx === panel.index}" :data-att-id="row.attId" @click="jumpPanel(idx)">
             <Icon v-bind="getIconByName(row.filename)"/>
-            <span class="panel-list-name">{{ row.filename }}</span>
+            <span class="panel-list-name">{{ row.filename || $t('unnamedAttachment') }}</span>
           </div>
         </div>
         <div class="panel-view">
@@ -75,7 +75,7 @@
             </div>
             <div v-else class="panel-state">
               <Icon v-bind="getIconByName(panelRow.filename)" width="40" height="40"/>
-              <div class="panel-state-name">{{ panelRow.filename }}</div>
+              <div class="panel-state-name">{{ panelRow.filename || $t('unnamedAttachment') }}</div>
               <div>{{ formatBytes(panelRow.size) }} · {{ $t('previewUnsupported') }}</div>
               <el-button type="primary" @click="downloadRow(panelRow)">{{ $t('download') }}</el-button>
             </div>

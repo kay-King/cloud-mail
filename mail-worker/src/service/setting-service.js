@@ -528,6 +528,9 @@ const settingService = {
 			for (const [k, v] of Object.entries(params.backupConfig)) {
 				// 带 ****** 的是前端回显的脱敏值，不是真实密钥，跳过不覆盖
 				if (typeof v === 'string' && v.includes('******')) continue;
+				// 空串不覆盖已有配置：表单没回填就保存会把已配好的存储清空
+				// （2026-12-11 前后 attStorage 就这样被清掉，旧附件全部打不开）
+				if (v === '' && backupConfig[k]) continue;
 				backupConfig[k] = v;
 			}
 		}
@@ -536,6 +539,10 @@ const settingService = {
 			for (const [k, v] of Object.entries(params.attStorage)) {
 				// 带 ****** 的是前端回显的脱敏值，不是真实密钥，跳过不覆盖
 				if (typeof v === 'string' && v.includes('******')) continue;
+				// 空串不覆盖已有配置：表单没回填就保存会把已配好的存储清空
+				// （2026-12-11 前后 attStorage 就这样被清掉，旧附件全部打不开；
+				// 真要换存储改 attStorageType 即可，不需要清空字段）
+				if (v === '' && attStorage[k]) continue;
 				attStorage[k] = v;
 			}
 		}

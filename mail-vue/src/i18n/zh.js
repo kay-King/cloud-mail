@@ -209,6 +209,7 @@ const zh = {
     archiveType: '压缩包',
     otherType: '其他',
     noAttachments: '没有任何附件',
+    unnamedAttachment: '未命名附件',
     favoriteSuccess: '收藏成功',
     unFavoriteSuccess: '已取消收藏',
     sendTooMany: '一次最多发送 10 个附件',

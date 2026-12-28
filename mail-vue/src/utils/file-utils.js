@@ -1,6 +1,9 @@
 import Compressor from "compressorjs";
 
 export function getExtName(fileName) {
+    // 无文件名的附件（退信的 delivery-status / rfc822 部分 filename 为 null）：
+    // 直接 lastIndexOf 会抛错，表格行渲染中断、后面几列整体左移重叠（2026-12-28 用户截图）
+    if (!fileName) return ''
     const index = fileName.lastIndexOf('.')
     return index !== -1 ? fileName.slice(index + 1).toLowerCase() : ''
 }

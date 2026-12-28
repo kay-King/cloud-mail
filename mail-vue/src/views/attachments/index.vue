@@ -55,7 +55,7 @@
           <template #default="{row}">
             <div class="file-cell" @click="previewAttachment(row)">
               <Icon v-bind="getIconByName(row.filename)"/>
-              <span class="file-name">{{ row.filename }}</span>
+              <span class="file-name">{{ row.filename || $t('unnamedAttachment') }}</span>
             </div>
           </template>
         </el-table-column>
@@ -93,7 +93,7 @@
             <Icon v-else icon="fluent:checkmark-20-regular" width="22" height="22" color="#fff"/>
           </div>
           <div class="card-body">
-            <div class="card-name">{{ row.filename }}</div>
+            <div class="card-name">{{ row.filename || $t('unnamedAttachment') }}</div>
             <div class="card-meta">{{ formatBytes(row.size) }} · {{ formatCardDate(row.createTime) }}</div>
             <div class="card-sub" v-if="cardSub(row)" @click.stop="!admin && jumpToEmail(row)">{{ cardSub(row) }}</div>
           </div>
