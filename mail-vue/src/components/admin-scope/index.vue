@@ -246,7 +246,6 @@ function backToUsers() {
 }
 
 .scope-all-name {
-  font-weight: 600;
   color: var(--el-text-color-regular);
 }
 
