@@ -8,6 +8,9 @@ export const useUiStore = defineStore('ui', {
         // 文件夹组展开状态：null=还没手动点过（默认折叠），true/false=用户点组头定下的，持久化记住
         foldersExpanded: null,
         accountShow: false,
+        // 新建文件夹弹窗（右键/移动菜单入口，上游 ee25962）：emailIds 是建好后要移进去的邮件，
+        // accountId 是文件夹所属账号（fork 按账号分），onDone 是移完后的回调（如详情页返回列表）
+        folderEditor: { open: false, name: '', emailIds: [], accountId: 0, onDone: null },
         backgroundLoading: true,
         changeNotice: 0,
         writerRef: null,
@@ -44,6 +47,9 @@ export const useUiStore = defineStore('ui', {
         // 宽屏用手动状态，没手动过按宽度默认展开
         initAside() {
             this.asideShow = window.innerWidth > 1024 ? (this.asideManual ?? true) : false
+        },
+        openFolderEditor(emailIds = [], accountId = 0, onDone = null) {
+            this.folderEditor = { open: true, name: '', emailIds, accountId, onDone }
         },
         showNotice() {
             this.changeNotice ++

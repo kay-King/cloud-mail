@@ -92,6 +92,12 @@
                   <span>{{ $t('inbox') }}</span>
                 </div>
               </el-dropdown-item>
+              <el-dropdown-item v-if="props.type !== 'trash' && hasPerm('folder:add')" divided @click="createFolderForSelected">
+                <div class="right-dropdown-item">
+                  <Icon icon="ion:add-outline" width="20" height="20"/>
+                  <span>{{ $t('newFolder') }}</span>
+                </div>
+              </el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -162,6 +168,12 @@
                   <div class="right-dropdown-item more-menu-item">
                     <Icon icon="fluent:mail-inbox-20-regular" width="16" height="16"/>
                     <span>{{ props.type === 'trash' ? $t('restoreToInbox') : $t('moveToInbox') }}</span>
+                  </div>
+                </el-dropdown-item>
+                <el-dropdown-item v-if="props.type !== 'trash' && hasPerm('folder:add')" @click="createFolderForSelected">
+                  <div class="right-dropdown-item more-menu-item">
+                    <Icon icon="ion:add-outline" width="16" height="16"/>
+                    <span>{{ $t('newFolder') }}</span>
                   </div>
                 </el-dropdown-item>
               </template>
@@ -457,8 +469,16 @@
             <el-dropdown-item v-if="showMoveToInbox" @click="rightMove(0)">
               <template #default>
                 <div class="right-dropdown-item">
-                  <Icon icon="fluent:mail-inbox-20-regular" width="20" height="20" />
+                  <Icon icon="fluent:mail-inbox-20-regular" width="20" height="20"/>
                   <span>{{ props.type === 'trash' ? t('restoreToInbox') : t('moveToInbox') }}</span>
+                </div>
+              </template>
+            </el-dropdown-item>
+            <el-dropdown-item v-if="props.type !== 'trash' && hasPerm('folder:add')" @click="createFolderForRight">
+              <template #default>
+                <div class="right-dropdown-item">
+                  <Icon icon="ion:add-outline" width="20" height="20"/>
+                  <span>{{ t('newFolder') }}</span>
                 </div>
               </template>
             </el-dropdown-item>
@@ -1114,14 +1134,15 @@ function requireSelection() {
 
 const handleRead = () => {
   if (!requireSelection()) return
-  const emailIds = getSelectedMailsIds();
+  // 只标收到的邮件：发件份的 unread 没意义（上游 ee25962）
+  const emailIds = emailList.filter(item => item.checked && item.type === 0).map(item => item.emailId);
   props.emailRead(emailIds);
   localRead(emailIds);
 }
 
 const handleUnread = () => {
   if (!requireSelection()) return
-  const emailIds = getSelectedMailsIds();
+  const emailIds = emailList.filter(item => item.checked && item.type === 0).map(item => item.emailId);
   props.emailUnread(emailIds);
   localUnread(emailIds);
 }
@@ -1172,6 +1193,22 @@ function handleMoveSelected(folderId) {
 function rightMove(folderId) {
   if (!props.emailMove) return
   props.emailMove([rightClickEmail.value.emailId], folderId)
+}
+
+// 「新建文件夹」入口（上游 ee25962）：打开全局新建弹窗，建好后把邮件直接移进去。
+// 回收站不给这个入口（移进文件夹不等于恢复，回收站走恢复到已有文件夹）
+function createFolderForSelected() {
+  if (!requireSelection()) return
+  const emailIds = getMovableIds()
+  if (!emailIds.length) {
+    ElMessage({message: t('noMovableEmail'), type: 'warning', plain: true})
+    return
+  }
+  uiStore.openFolderEditor(emailIds, accountStore.currentAccountId)
+}
+function createFolderForRight() {
+  const ids = rightClickEmail.value.checked ? getMovableIds() : [rightClickEmail.value.emailId]
+  uiStore.openFolderEditor(ids, accountStore.currentAccountId)
 }
 
 // 「标记为」下拉有没有可点的项：标已读/未读、星标/取消星标、标为垃圾，

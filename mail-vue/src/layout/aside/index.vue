@@ -164,6 +164,15 @@
            的滚动容器里；手机抽屉只有 220px 宽且裁切内容，335px 的弹窗右半边被裁掉、确定按钮
            看不见（2026-12-08 用户截图 + 无头复现实测：抽屉打开态对话框被裁在抽屉宽处，只剩
            取消可见；抽屉收起态整个对话框在屏幕外，两个按钮都看不见）。 -->
+      <!-- 新建文件夹弹窗：右键/移动菜单里的「新建文件夹」打开（上游 ee25962），
+           建好后把带来的邮件直接移进去；侧边栏 + 号仍走内联新建 -->
+      <el-dialog v-model="uiStore.folderEditor.open" :title="$t('newFolder')" width="335" append-to-body>
+        <el-input v-model="uiStore.folderEditor.name" :placeholder="$t('folderNamePlaceholder')" :maxlength="20" show-word-limit @keyup.enter="saveFolderEditor" />
+        <template #footer>
+          <el-button @click="uiStore.folderEditor.open = false">{{ $t('cancel') }}</el-button>
+          <el-button type="primary" :loading="folderEditorBusy" @click="saveFolderEditor">{{ $t('confirm') }}</el-button>
+        </template>
+      </el-dialog>
       <el-dialog v-model="folderDialog.visible" :title="$t('renameFolder')" width="335" append-to-body>
         <el-input v-model="folderDialog.name" :placeholder="$t('folderNamePlaceholder')" :maxlength="20" show-word-limit @keyup.enter="saveRenameDialog" />
         <template #footer>
@@ -188,7 +197,7 @@ import {useSidebarStore} from "@/store/sidebar.js";
 import {useAccountStore} from "@/store/account.js";
 import {useFolderStore} from "@/store/folder.js";
 import {useEmailStore} from "@/store/email.js";
-import {folderAdd, folderRename, folderDelete, folderSort} from "@/request/folder.js";
+import {folderAdd, folderRename, folderDelete, folderSort, folderMove} from "@/request/folder.js";
 import {hasPerm} from "@/perm/perm.js";
 
 const settingStore = useSettingStore();
@@ -345,6 +354,38 @@ function openRenameDialog(folder) {
   folderDialog.name = folder ? folder.name : ''
   folderDialog.visible = true
 }
+// 右键/移动菜单新建文件夹：建好后把带来的邮件移进去，再发归属信号让各列表拼行
+const folderEditorBusy = ref(false)
+async function saveFolderEditor() {
+  const editor = uiStore.folderEditor
+  const name = editor.name.trim()
+  if (!name) {
+    ElMessage({ message: t('folderNamePlaceholder'), type: 'warning', plain: true })
+    return
+  }
+  if (folderEditorBusy.value) return
+  folderEditorBusy.value = true
+  try {
+    const data = await folderAdd(editor.accountId, name)
+    if (data?.folderId && editor.emailIds.length) {
+      await folderMove(editor.emailIds, data.folderId, editor.accountId)
+      emailStore.pushDeleteIds(editor.emailIds)
+      ElMessage({ message: t('moveSuccessMsg'), type: 'success', plain: true })
+    } else {
+      ElMessage({ message: t('folderCreatedMsg'), type: 'success', plain: true })
+    }
+    editor.open = false
+    if (!foldersExpanded.value) foldersExpanded.value = true
+    folderStore.refresh()
+    sidebarStore.refreshUnread()
+    editor.onDone?.()
+  } catch {
+    // 重名等错误拦截器已弹后端文案，弹窗留着让用户改名
+  } finally {
+    folderEditorBusy.value = false
+  }
+}
+
 function saveRenameDialog() {
   const editing = folderDialog.editing
   const name = folderDialog.name.trim()

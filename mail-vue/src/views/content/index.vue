@@ -36,6 +36,12 @@
                 <span>{{ $t('inbox') }}</span>
               </div>
             </el-dropdown-item>
+            <el-dropdown-item v-if="hasPerm('folder:add')" divided @click="createFolderForEmail">
+              <div class="right-dropdown-item">
+                <Icon icon="ion:add-outline" width="20" height="20"/>
+                <span>{{ $t('newFolder') }}</span>
+              </div>
+            </el-dropdown-item>
           </el-dropdown-menu>
         </template>
       </el-dropdown>
@@ -138,6 +144,12 @@
                 <div class="more-menu-item">
                   <Icon icon="fluent:mail-inbox-20-regular" width="20" height="20" />
                   <span>{{ $t('moveToInbox') }}</span>
+                </div>
+              </el-dropdown-item>
+              <el-dropdown-item v-if="hasPerm('folder:add')" @click="createFolderForEmail">
+                <div class="more-menu-item">
+                  <Icon icon="ion:add-outline" width="20" height="20" />
+                  <span>{{ $t('newFolder') }}</span>
                 </div>
               </el-dropdown-item>
             </template>
@@ -276,6 +288,7 @@
   </div>
 </template>
 <script setup>
+import {hasPerm} from "@/perm/perm.js";
 import ShadowHtml from '@/components/shadow-html/index.vue'
 import deleteNotifyDialog from "@/components/delete-notify-dialog/index.vue"
 import {computed, reactive, ref, watch, onMounted, onUnmounted, nextTick} from "vue";
@@ -621,6 +634,12 @@ const handleMove = (folderId) => {
     sidebarStore.refreshUnread()
     handleBack()
   })
+}
+
+// 「新建文件夹」入口（上游 ee25962）：建好后把这封移进去并返回列表（跟移动到已有文件夹一致）
+const createFolderForEmail = () => {
+  if (!email.value?.emailId) return
+  uiStore.openFolderEditor([email.value.emailId], email.value.accountId, handleBack)
 }
 
 const handleBack = () => {

@@ -1063,6 +1063,8 @@ const emailService = {
 			content: this.imgReplace(html, imageDataList, r2Domain),
 			status: useCloudflareEmail ? emailConst.status.DELIVERED : emailConst.status.SENT,
 			type: emailConst.type.SEND,
+			// 发件份直接已读：unread 只对收到的邮件有意义（上游 ee25962）
+			unread: emailConst.unread.READ,
 			resendEmailId: providerId,
 			recipient: JSON.stringify(receiveEmail.map(address => ({ address, name: '' }))),
 			cc: JSON.stringify(ccEmail.map(address => ({ address, name: '' }))),
@@ -1552,6 +1554,8 @@ const emailService = {
 
 			//把发件人邮件改成收件
 			const emailValues = {...sendEmailData}
+			// 站内投递的收件份是未读（发件份已置已读，展开时会带过来，上游 ee25962）
+			emailValues.unread = emailConst.unread.UNREAD;
 			emailValues.bcc = '[]';
 			emailValues.status = emailConst.status.RECEIVE;
 			emailValues.type = emailConst.type.RECEIVE;
@@ -2454,7 +2458,7 @@ const emailService = {
 		const ids = (Array.isArray(emailIds) ? emailIds : [emailIds]).map(Number).filter(Number.isFinite);
 		for (let i = 0; i < ids.length; i += 95) {
 			await orm(c).update(email).set({ unread })
-				.where(and(eq(email.userId, userId), inArray(email.emailId, ids.slice(i, i + 95)))).run();
+				.where(and(eq(email.userId, userId), eq(email.type, emailConst.type.RECEIVE), inArray(email.emailId, ids.slice(i, i + 95)))).run();
 		}
 	}
 };

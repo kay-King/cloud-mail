@@ -61,6 +61,7 @@ const dbInit = {
 		await this.v3_34DB(c);
 		await this.v3_35DB(c);
 		await this.v3_36DB(c);
+		await this.v3_37DB(c);
 		await userService.initAdmin(c);
 	},
 
@@ -816,6 +817,15 @@ const dbInit = {
 			await c.env.db.prepare(`INSERT INTO role_perm (role_id, perm_id)
 				SELECT role_id, 40 FROM role
 				WHERE NOT EXISTS (SELECT 1 FROM role_perm WHERE role_perm.role_id = role.role_id AND perm_id = 40)`).run();
+		} catch (e) {
+			console.warn(`跳过数据：${e.message}`);
+		}
+	},
+
+	async v3_37DB(c) {
+		// 上游 ee25962：发件份 unread 统一置已读（历史发件份是 0，会被当未读统计）
+		try {
+			await c.env.db.prepare(`UPDATE email SET unread = 1 WHERE type = 1 AND unread = 0;`).run();
 		} catch (e) {
 			console.warn(`跳过数据：${e.message}`);
 		}
