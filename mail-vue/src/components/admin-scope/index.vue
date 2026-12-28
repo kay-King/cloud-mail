@@ -34,19 +34,19 @@
           <template v-if="countType === 'email'">
             <el-table-column :label="$t('tabUnread')" prop="unreadCount" width="110" sortable>
               <template #default="{row}">
-                <span v-if="!row.all" :class="{'scope-unread': row.unreadCount > 0}">{{ row.unreadCount }}</span>
+                <span :class="{'scope-unread': row.unreadCount > 0}">{{ row.unreadCount }}</span>
               </template>
             </el-table-column>
             <el-table-column :label="$t('tabLastEmail')" prop="lastEmailTime" min-width="150" sortable>
-              <template #default="{row}">{{ row.all ? '' : formatTime(row.lastEmailTime) }}</template>
+              <template #default="{row}">{{ formatTime(row.lastEmailTime) }}</template>
             </el-table-column>
           </template>
           <template v-else>
             <el-table-column :label="$t('tabAttSize')" prop="attTotalSize" width="130" sortable>
-              <template #default="{row}">{{ row.all ? '' : formatBytes(row.attTotalSize) }}</template>
+              <template #default="{row}">{{ formatBytes(row.attTotalSize) }}</template>
             </el-table-column>
             <el-table-column :label="$t('tabLastAtt')" prop="lastAttTime" min-width="150" sortable>
-              <template #default="{row}">{{ row.all ? '' : formatTime(row.lastAttTime) }}</template>
+              <template #default="{row}">{{ formatTime(row.lastAttTime) }}</template>
             </el-table-column>
           </template>
           <el-table-column width="44">
@@ -133,8 +133,22 @@ const filteredUsers = computed(() => {
   return users.value.filter(u => u.email.toLowerCase().includes(kw))
 })
 
-// 表格第一行固定是「全部」入口，下面是用户
-const tableRows = computed(() => [{all: true}, ...filteredUsers.value])
+// 表格第一行固定是「全部」入口（带全站汇总），下面是用户
+const tableRows = computed(() => {
+  const sum = key => users.value.reduce((n, u) => n + (u[key] || 0), 0)
+  const maxTime = key => users.value.reduce((m, u) => (u[key] && (!m || u[key] > m) ? u[key] : m), null)
+  return [{
+    all: true,
+    receiveCount: sum('receiveCount'),
+    sendCount: sum('sendCount'),
+    attCount: sum('attCount'),
+    accountCount: sum('accountCount'),
+    unreadCount: sum('unreadCount'),
+    attTotalSize: sum('attTotalSize'),
+    lastEmailTime: maxTime('lastEmailTime'),
+    lastAttTime: maxTime('lastAttTime'),
+  }, ...filteredUsers.value]
+})
 
 function formatTime(time) {
   return time ? tzDayjs(time).format('YYYY-MM-DD HH:mm') : '-'
