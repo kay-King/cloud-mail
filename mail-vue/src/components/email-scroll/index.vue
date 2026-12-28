@@ -436,8 +436,8 @@
           <el-dropdown-item v-if="['email','send', 'star', 'folder'].includes(props.type)" @click="starChange(rightClickEmail)">
             <template #default>
               <div class="right-dropdown-item">
-                <Icon icon="fluent:star-20-regular" width="20" height="20"/>
-                <span>{{t('star')}}</span>
+                <Icon :icon="rightClickEmail.isStar ? 'fluent:star-20-filled' : 'fluent:star-20-regular'" width="20" height="20"/>
+                <span>{{t(rightClickEmail.isStar ? 'unstar' : 'star')}}</span>
               </div>
             </template>
           </el-dropdown-item>

@@ -2389,15 +2389,25 @@ const emailService = {
 		await orm(c).delete(email).where(eq(email.accountId, accountId)).run();
 	},
 
+	// 标已读/未读：unread 参数传 UNREAD 时标未读，其余标已读（上游 d9749ce 的统一接口；
+	// fork 原有 /email/unread 端点保留，两条路都通）。只改自己的邮件，批量按 95 分批
 	async read(c, params, userId) {
 		const { emailIds } = params;
-		await orm(c).update(email).set({ unread: emailConst.unread.READ }).where(and(eq(email.userId, userId), inArray(email.emailId, emailIds)));
+		const unread = params.unread === emailConst.unread.UNREAD ? emailConst.unread.UNREAD : emailConst.unread.READ;
+		await this.setUnread(c, emailIds, unread, userId);
 	},
 
 	// 标为未读：read() 的镜像操作，只改自己的邮件
 	async unread(c, params, userId) {
-		const { emailIds } = params;
-		await orm(c).update(email).set({ unread: emailConst.unread.UNREAD }).where(and(eq(email.userId, userId), inArray(email.emailId, emailIds)));
+		await this.setUnread(c, params.emailIds, emailConst.unread.UNREAD, userId);
+	},
+
+	async setUnread(c, emailIds, unread, userId) {
+		const ids = (Array.isArray(emailIds) ? emailIds : [emailIds]).map(Number).filter(Number.isFinite);
+		for (let i = 0; i < ids.length; i += 95) {
+			await orm(c).update(email).set({ unread })
+				.where(and(eq(email.userId, userId), inArray(email.emailId, ids.slice(i, i + 95)))).run();
+		}
 	}
 };
 

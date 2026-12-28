@@ -83,9 +83,11 @@ export const useEmailStore = defineStore('email', {
                 if (keepRead) {
                     item.unread = EmailUnreadEnum.READ
                 }
-                // 详情加载期间可能已切换星标，以打开的邮件为准（上游 ee8bc4b）
-                if (currentId === item.emailId && this.contentData.email.isStar != null) {
-                    item.isStar = this.contentData.email.isStar
+                // 正文返回前可能已切换已读/未读或星标，保留当前邮件的本地操作
+                // （上游 d9749ce；只保已读的话，刚标的未读会被完整列表盖回去）
+                if (currentId === item.emailId) {
+                    item.unread = this.contentData.email.unread ?? item.unread
+                    item.isStar = this.contentData.email.isStar ?? item.isStar
                 }
                 this.detailMap[item.emailId] = item
                 if (currentId && item.emailId === currentId) {
@@ -96,6 +98,7 @@ export const useEmailStore = defineStore('email', {
         toContentEmail(email) {
             const id = email?.emailId
             if (id && this.detailMap[id]) {
+                if (email.unread != null) this.detailMap[id].unread = email.unread
                 if (email.isStar != null) this.detailMap[id].isStar = email.isStar
                 return this.detailMap[id]
             }
