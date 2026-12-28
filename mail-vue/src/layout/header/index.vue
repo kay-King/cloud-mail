@@ -384,9 +384,20 @@ onBeforeUnmount(() => {
   color: var(--el-text-color-primary) !important;
 }
 
+/* 与邮件搜索同款定位：绝对定位不占顶栏网格，左缘 259px 对齐列表 */
 .att-header-search {
-  width: min(560px, 42vw);
-  margin: 0 auto;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+  width: min(450px, calc(100% - 20px));
+  height: 36px;
+}
+
+@media (min-width: 768px) {
+  .att-header-search {
+    left: 259px;
+  }
 }
 
 .att-header-search :deep(.el-input__wrapper) {
