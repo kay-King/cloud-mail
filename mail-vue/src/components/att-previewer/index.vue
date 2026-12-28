@@ -10,7 +10,7 @@
                    show-progress @close="showImagePreview = false"/>
   <!-- 桌面端双栏预览面板：悬浮居中，左侧附件列表，右侧展示区；点面板外空白处关闭 -->
   <div v-if="panel.visible" class="att-panel" @click.self="closePanel">
-    <div class="panel-box">
+    <div class="panel-box" ref="panelBoxRef" :style="panelBoxStyle">
       <div class="panel-topbar">
         <span class="panel-title">{{ panelRow ? (panelRow.filename || $t('unnamedAttachment')) : '' }}</span>
         <Icon v-if="showStar && panelRow && panelRow.isStar !== undefined"
@@ -151,6 +151,37 @@ const showStar = ref(true)
 
 const isMobile = ref(window.innerWidth <= 767)
 
+// 预览面板尺寸：右下角可拖拽缩放，记住上次的大小
+const panelBoxRef = ref(null)
+const panelSize = ref(loadPanelSize())
+const panelBoxStyle = computed(() => ({
+  width: panelSize.value.width + 'px',
+  height: panelSize.value.height + 'px',
+}))
+let panelResizeObserver = null
+
+function loadPanelSize() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('attPanelSize') || 'null')
+    if (saved && saved.width >= 560 && saved.height >= 400) return saved
+  } catch (e) {}
+  return {width: 1080, height: 760}
+}
+
+watch(panelBoxRef, (el) => {
+  panelResizeObserver?.disconnect()
+  panelResizeObserver = null
+  if (!el) return
+  panelResizeObserver = new ResizeObserver(() => {
+    const {width, height} = el.getBoundingClientRect()
+    if (width > 0 && height > 0) {
+      panelSize.value = {width: Math.round(width), height: Math.round(height)}
+      try { localStorage.setItem('attPanelSize', JSON.stringify(panelSize.value)) } catch (e) {}
+    }
+  })
+  panelResizeObserver.observe(el)
+})
+
 function handleResize() {
   isMobile.value = window.innerWidth <= 767
 }
@@ -160,6 +191,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  panelResizeObserver?.disconnect()
   window.removeEventListener('resize', handleResize)
   window.removeEventListener('keydown', onPanelKeydown)
   panelRenderSeq++
@@ -610,13 +642,17 @@ async function toggleStar(row) {
   z-index: 1000;
   background: rgba(0, 0, 0, 0.5);
   display: flex;
-  padding: 32px 48px;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
 }
 
 .panel-box {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
+  max-width: 96vw;
+  max-height: 94vh;
+  min-width: 560px;
+  min-height: 400px;
+  resize: both;
   background: var(--el-bg-color);
   border-radius: 10px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
