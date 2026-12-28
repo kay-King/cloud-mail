@@ -1,5 +1,5 @@
-import { DrizzleQueryError } from 'drizzle-orm/errors';
-
+// 不 import DrizzleQueryError：本地 node_modules 的 drizzle-orm 还是 0.42（无此导出），
+// 部署打包会挂；按 name/constructor 名判断效果一样，新旧版本都兼容。
 // 只取第一行，避免把 Drizzle 的 params 和多行邮件正文写入 Workers Logs。
 function safeMessage(error) {
 	const message = typeof error === 'string' ? error : error?.message;
@@ -17,7 +17,7 @@ export function errorDetails(error) {
 		.filter(line => /^\s*at (?:async )?(?:[\w.$<>]+ \()?(?:[\w./-]+\.m?js:\d+:\d+\)?|Promise\.all \(index \d+\))\s*$/.test(line))
 		.slice(0, 20).join('\n') : undefined;
 	return {
-		name: error instanceof DrizzleQueryError ? 'DrizzleQueryError' : error?.name || 'Error',
+		name: (error?.name === 'DrizzleQueryError' || error?.constructor?.name === 'DrizzleQueryError') ? 'DrizzleQueryError' : error?.name || 'Error',
 		message: safeMessage(error) || 'Unknown error',
 		cause: safeMessage(error?.cause),
 		rootCause: safeMessage(error?.cause?.cause),
