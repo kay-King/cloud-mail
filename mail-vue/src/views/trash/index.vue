@@ -11,7 +11,7 @@
                @jump="jumpContent"
   >
     <template #first>
-      <button v-perm="'email:delete'" class="toolbar-btn"
+      <button class="toolbar-btn"
               @click="handleRestoreSelected">
         <Icon icon="fluent:arrow-undo-20-regular" width="16" height="16"/>
         <span>{{ $t('restore') }}</span>
@@ -19,7 +19,7 @@
     </template>
     <!-- 顶栏窄了恢复按钮被收进 ⋮ 时的菜单项（跟顶栏按钮同一个操作） -->
     <template #overflow>
-      <el-dropdown-item v-perm="'email:delete'" @click="handleRestoreSelected">
+      <el-dropdown-item @click="handleRestoreSelected">
         <div class="right-dropdown-item more-menu-item">
           <Icon icon="fluent:arrow-undo-20-regular" width="16" height="16"/>
           <span>{{ $t('restore') }}</span>

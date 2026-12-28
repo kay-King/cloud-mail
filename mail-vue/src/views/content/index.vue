@@ -39,7 +39,7 @@
           </el-dropdown-menu>
         </template>
       </el-dropdown>
-      <button v-if="emailStore.contentData.delType === 'trash'" v-perm="'email:delete'" class="toolbar-btn" @click="handleRestore">
+      <button v-if="emailStore.contentData.delType === 'trash'" class="toolbar-btn" @click="handleRestore">
         <Icon icon="fluent:arrow-undo-20-regular" width="16" height="16"/>
         <span>{{ $t('restore') }}</span>
       </button>
@@ -83,11 +83,11 @@
         <Icon icon="fluent:mail-unread-20-regular" width="16" height="16"/>
         <span>{{ $t('markAsUnread') }}</span>
       </button>
-      <button v-if="emailStore.contentData.showReply" v-perm="'email:send'" class="toolbar-btn" @click="openReply">
+      <button v-if="emailStore.contentData.showReply" class="toolbar-btn" @click="openReply">
         <Icon icon="fluent:arrow-reply-20-regular" width="16" height="16"/>
         <span>{{ $t('reply') }}</span>
       </button>
-      <button v-if="emailStore.contentData.showReply" v-perm="'email:send'" class="toolbar-btn" @click="openForward">
+      <button v-if="emailStore.contentData.showReply" class="toolbar-btn" @click="openForward">
         <Icon icon="fluent:arrow-forward-20-regular" width="16" height="16"/>
         <span>{{ $t('forward') }}</span>
       </button>

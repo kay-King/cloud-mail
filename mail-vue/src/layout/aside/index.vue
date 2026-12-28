@@ -5,7 +5,7 @@
         <img class="logo" :src="logoUrl" alt="" />
         <div>{{settingStore.settings.title}}</div>
       </div>
-      <button v-perm="'email:send'" class="compose-bar" type="button" @click="openCompose">
+      <button class="compose-bar" type="button" @click="openCompose">
         <Icon icon="hugeicons:quill-write-01" width="22" height="22" />
         <span>{{ $t('compose') }}</span>
       </button>
@@ -203,8 +203,8 @@ const route = useRoute();
 // 个人区条目（图标尺寸与边距照抄原来的写法，外观不变；顺序与显隐由 sidebarStore 控制）
 const personalItems = [
   { key: 'email', icon: 'fluent:mail-inbox-20-regular', size: 20, label: 'inbox', perm: null },
-  { key: 'send', icon: 'fluent:send-20-regular', size: 20, label: 'sent', perm: 'email:send' },
-  { key: 'draft', icon: 'fluent:document-20-regular', size: 20, label: 'drafts', perm: 'email:send' },
+  { key: 'send', icon: 'fluent:send-20-regular', size: 20, label: 'sent', perm: null },
+  { key: 'draft', icon: 'fluent:document-20-regular', size: 20, label: 'drafts', perm: null },
   { key: 'star', icon: 'fluent:star-20-regular', size: 20, label: 'starred', perm: null },
   { key: 'spam', icon: 'fluent:folder-prohibited-20-regular', size: 20, label: 'spam', perm: null },
   { key: 'trash', icon: 'hugeicons:delete-02', size: 20, label: 'trash', perm: null, cls: 'icon-huge' },

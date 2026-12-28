@@ -60,6 +60,7 @@ const dbInit = {
 		await this.v3_33DB(c);
 		await this.v3_34DB(c);
 		await this.v3_35DB(c);
+		await this.v3_36DB(c);
 		await userService.initAdmin(c);
 	},
 
@@ -790,6 +791,33 @@ const dbInit = {
 			await c.env.db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_folder_account_name ON folder(account_id, name COLLATE NOCASE);`).run();
 		} catch (e) {
 			console.warn(`跳过索引：${e.message}`);
+		}
+	},
+
+	async v3_36DB(c) {
+		// 上游 ed46da1 权限改进：role.folder_count（文件夹数量上限，0=不限）+ 文件夹权限定义。
+		// fork 的 37/38 已被操作记录占用，文件夹权限用 39/40。fork 的文件夹本来人人可建，
+		// 为不破坏现有角色，迁移时把 folder:add 授给所有已有角色，管理员可在身份页收回。
+		try {
+			await c.env.db.prepare(`ALTER TABLE role ADD COLUMN folder_count INTEGER NOT NULL DEFAULT 0;`).run();
+		} catch (e) {
+			console.warn(`跳过字段：${e.message}`);
+		}
+		try {
+			await c.env.db.prepare(`INSERT INTO perm (perm_id, name, perm_key, pid, type, sort)
+				SELECT 39, '文件夹', NULL, 0, 0, 1.1
+				WHERE NOT EXISTS (SELECT 1 FROM perm WHERE perm_id = 39)`).run();
+			await c.env.db.prepare(`INSERT INTO perm (perm_id, name, perm_key, pid, type, sort)
+				SELECT 40, '文件夹添加', 'folder:add', 39, 2, 0
+				WHERE NOT EXISTS (SELECT 1 FROM perm WHERE perm_key = 'folder:add')`).run();
+			await c.env.db.prepare(`INSERT INTO role_perm (role_id, perm_id)
+				SELECT role_id, 39 FROM role
+				WHERE NOT EXISTS (SELECT 1 FROM role_perm WHERE role_perm.role_id = role.role_id AND perm_id = 39)`).run();
+			await c.env.db.prepare(`INSERT INTO role_perm (role_id, perm_id)
+				SELECT role_id, 40 FROM role
+				WHERE NOT EXISTS (SELECT 1 FROM role_perm WHERE role_perm.role_id = role.role_id AND perm_id = 40)`).run();
+		} catch (e) {
+			console.warn(`跳过数据：${e.message}`);
 		}
 	},
 
@@ -1796,7 +1824,9 @@ const dbInit = {
 			(35, '密钥添加', 'reg-key:add', 33, 2, 1),
 			(36, '密钥删除', 'reg-key:delete', 33, 2, 2),
 			(37, '操作记录', NULL, 0, 1, 7),
-			(38, '记录查看', 'audit:query', 37, 2, 0)
+			(38, '记录查看', 'audit:query', 37, 2, 0),
+			(39, '文件夹', NULL, 0, 0, 1.1),
+			(40, '文件夹添加', 'folder:add', 39, 2, 0)
 			`).run();
 		}
 
@@ -1825,7 +1855,9 @@ const dbInit = {
 			(105, 1, 4),
 			(106, 1, 5),
 			(107, 1, 1),
-			(108, 1, 3)
+			(108, 1, 3),
+			(109, 1, 39),
+			(110, 1, 40)
 			`).run();
 		}
 	},

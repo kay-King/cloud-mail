@@ -36,13 +36,13 @@
           </button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item v-if="showUnread && props.emailRead" v-perm="'email:delete'" @click="handleRead">
+              <el-dropdown-item v-if="showUnread && props.emailRead" @click="handleRead">
                 <div class="right-dropdown-item">
                   <Icon icon="fluent:mail-read-20-regular" width="20" height="20"/>
                   <span>{{ $t('markAsRead') }}</span>
                 </div>
               </el-dropdown-item>
-              <el-dropdown-item v-if="showUnread && props.emailUnread" v-perm="'email:delete'" @click="handleUnread">
+              <el-dropdown-item v-if="showUnread && props.emailUnread" @click="handleUnread">
                 <div class="right-dropdown-item">
                   <Icon icon="fluent:mail-unread-20-regular" width="20" height="20"/>
                   <span>{{ $t('markAsUnread') }}</span>
@@ -97,7 +97,7 @@
         </el-dropdown>
         <!-- 删除按钮电脑手机都有（2026-11-21 用户指出手机端缺了它）：原来只在电脑端显示，
              触屏 ⋮ 菜单里的删除又已拿掉，手机上批量删除只能左滑单封删 -->
-        <button v-if="!tucked.delete" v-perm="'email:delete'" class="toolbar-btn"
+        <button v-if="!tucked.delete && hasPerm(props.type === 'all-email' ? 'all-email:delete' : 'email:delete')" class="toolbar-btn"
                 @click="handleDelete">
           <Icon icon="hugeicons:delete-02" width="16" height="16"/>
           <span>{{ props.type === 'trash' ? $t('deleteForever') : $t('delete') }}</span>
@@ -120,13 +120,13 @@
               <!-- 各视图专属按钮收进来时的菜单项（父视图的 #overflow 插槽，顶栏按钮被收时显示） -->
               <template v-if="tucked.slot"><slot name="overflow"></slot></template>
               <!-- 「标记为」被收进来时，它的 5 个操作直接平铺成菜单项（下拉套下拉点起来别扭） -->
-              <el-dropdown-item v-if="tucked.mark && showUnread && props.emailRead" v-perm="'email:delete'" @click="handleRead">
+              <el-dropdown-item v-if="tucked.mark && showUnread && props.emailRead" @click="handleRead">
                 <div class="right-dropdown-item more-menu-item">
                   <Icon icon="fluent:mail-read-20-regular" width="16" height="16"/>
                   <span>{{ $t('markAsRead') }}</span>
                 </div>
               </el-dropdown-item>
-              <el-dropdown-item v-if="tucked.mark && showUnread && props.emailUnread" v-perm="'email:delete'" @click="handleUnread">
+              <el-dropdown-item v-if="tucked.mark && showUnread && props.emailUnread" @click="handleUnread">
                 <div class="right-dropdown-item more-menu-item">
                   <Icon icon="fluent:mail-unread-20-regular" width="16" height="16"/>
                   <span>{{ $t('markAsUnread') }}</span>
@@ -165,7 +165,7 @@
                   </div>
                 </el-dropdown-item>
               </template>
-              <el-dropdown-item v-if="tucked.delete" v-perm="'email:delete'" @click="handleDelete">
+              <el-dropdown-item v-if="tucked.delete && hasPerm(props.type === 'all-email' ? 'all-email:delete' : 'email:delete')" @click="handleDelete">
                 <div class="right-dropdown-item more-menu-item">
                   <Icon icon="hugeicons:delete-02" width="16" height="16"/>
                   <span>{{ props.type === 'trash' ? $t('deleteForever') : $t('delete') }}</span>
@@ -260,11 +260,6 @@
                     <el-tooltip v-if="item.statusIcon" effect="dark" :hide-after="0" :content="item.statusIcon.content">
                       <Icon :icon="item.statusIcon.icon" :style="`color: ${item.statusIcon.color}`" width="20" height="20"/>
                     </el-tooltip>
-                    <div class="del-status" v-if="item.isDel && item.status !== 6">
-                      <el-tooltip effect="dark" :hide-after="0" :content="item.isDelContent">
-                        <Icon class="icon" icon="fluent:mail-dismiss-20-regular" width="20" height="20"/>
-                      </el-tooltip>
-                    </div>
                   </div>
                   <div v-else></div>
                   <span class="name">
@@ -524,7 +519,7 @@
               </div>
             </template>
           </el-dropdown-item>
-          <el-dropdown-item @click="rightDelete(rightClickEmail.emailId)">
+          <el-dropdown-item v-if="hasPerm(props.type === 'all-email' ? 'all-email:delete' : 'email:delete')" @click="rightDelete(rightClickEmail.emailId)">
             <template #default>
               <div class="right-dropdown-item">
                 <Icon class="icon-huge" icon="hugeicons:delete-02" width="20" height="20" />
@@ -572,6 +567,7 @@ import {fromNow} from "@/utils/day.js";
 import {isAdminDelNotifyEnabled} from "@/utils/admin-notify.js";
 import {useI18n} from "vue-i18n";
 import {EmailUnreadEnum} from "@/enums/email-enum.js";
+import {hasPerm} from '@/perm/perm.js'
 import { UseVirtualList } from '@vueuse/components'
 import { useEventListener, useScroll } from '@vueuse/core'
 
@@ -2146,10 +2142,11 @@ function handleList(list) {
       7: { icon: 'ic:round-mark-email-read', color: '#FBBD08', content: t('noRecipient') },
     };
 
-    if (email.isDel) {
-      email.isDelContent = t('movedToTrash');
-    }
     email.statusIcon = statusIconMap[email.status];
+    if (props.type === 'all-email' && email.isDel === 1 && email.statusIcon) {
+      email.statusIcon.color = 'var(--el-color-info)'
+      email.statusIcon.content = t('deletedMailStatus', {status: email.statusIcon.content})
+    }
     applyHighlight(email);
   })
 }
@@ -2681,12 +2678,7 @@ function renderHighlight(value) {
 
       .email-status {
         display: flex;
-        flex-direction: column;
-        align-content: center;
-        @media (max-width: 1366px) {
-          flex-direction: row;
-          gap: 5px;
-        }
+        align-items: center;
       }
 
       .name {
@@ -2963,14 +2955,6 @@ function renderHighlight(value) {
 
 /* 顶栏间距全站统一写在 .header-actions 基准值里，三栏/触屏不再另写一套（2026-11-21） */
 
-.del-status {
-  color: var(--el-color-info);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  bottom: 1px;
-}
 
 
 

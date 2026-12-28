@@ -532,6 +532,10 @@ async function onFilesSelected(e) {
 }
 
 async function sendEmail() {
+  if (!userStore.canSendEmail) {
+    ElMessage({message: t('unauthorized'), type: 'warning', plain: true})
+    return
+  }
   hideEmptyCcBcc()
 
   if (form.receiveEmail.length === 0) {

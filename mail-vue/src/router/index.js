@@ -31,6 +31,19 @@ const routes = [
                 }
             },
             {
+                // 已发送/草稿不再按 email:send 权限挂载（上游 ed46da1）：无发信权限也能看自己的已发送与草稿
+                path: '/sent',
+                name: 'send',
+                component: lazyImport(() => import('@/views/send/index.vue')),
+                meta: { title: 'sent', name: 'send', menu: true }
+            },
+            {
+                path: '/drafts',
+                name: 'draft',
+                component: lazyImport(() => import('@/views/draft/index.vue')),
+                meta: { title: 'drafts', name: 'draft', menu: true }
+            },
+            {
                 path: '/:mailbox(inbox|starred|sent|all-mail|trash|spam|exchanged|folder)/messages',
                 name: 'content',
                 component: lazyImport(() => import('@/views/content/index.vue')),
