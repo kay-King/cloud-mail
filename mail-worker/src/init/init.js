@@ -1771,8 +1771,6 @@ const dbInit = {
 		  CREATE INDEX IF NOT EXISTS idx_email_list_user ON email(user_id, type, is_del, email_id)
 		`).run();
 		await c.env.db.prepare(`
-		`).run();
-		await c.env.db.prepare(`
 		  CREATE INDEX IF NOT EXISTS idx_email_noone_id ON email(email_id) WHERE status = 7
 		`).run();
 		await c.env.db.prepare(`
@@ -1780,8 +1778,6 @@ const dbInit = {
 		`).run();
 		await c.env.db.prepare(`
 		  CREATE INDEX IF NOT EXISTS idx_email_send_email_nocase ON email(send_email COLLATE NOCASE)
-		`).run();
-		await c.env.db.prepare(`
 		`).run();
 		await c.env.db.prepare(`
 		  CREATE INDEX IF NOT EXISTS idx_email_to_email_nocase ON email(to_email COLLATE NOCASE)
