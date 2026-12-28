@@ -445,7 +445,7 @@ const en = {
     contactEmailPlaceholder: 'Enter email address',
     contactRemarkPlaceholder: 'e.g. Colleague',
     autoClean: 'Auto cleanup',
-    autoCleanDesc: 'Automatically delete emails older than the configured days. 0 means disabled.',
+    autoCleanDesc: 'Automatically delete messages older than the specified number of days, except those in Trash. Set to 0 to disable.',
     autoCleanDays: 'Retention Days',
     autoCleanRetain: 'Retain {days} days',
     autoCleanExclude: 'Excluded Users',

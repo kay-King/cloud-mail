@@ -58,6 +58,7 @@ const dbInit = {
 		await this.v3_31DB(c);
 		await this.v3_32DB(c);
 		await this.v3_33DB(c);
+		await this.v3_34DB(c);
 		await userService.initAdmin(c);
 	},
 
@@ -760,6 +761,23 @@ const dbInit = {
 			await c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_folder ON email(account_id, folder_id, email_id);`).run();
 		} catch (e) {
 			console.warn(`跳过字段：${e.message}`);
+		}
+	},
+
+	async v3_34DB(c) {
+		// 上游 ee8bc4b 回收站：email.trash_time 记录移入回收站的时间（历史邮件为 NULL，
+		// 恢复时清空）。fork 的回收站语义不变（is_del=1），不采用上游的 is_del=2。
+		try {
+			await c.env.db.prepare(`ALTER TABLE email ADD COLUMN trash_time TEXT;`).run();
+		} catch (e) {
+			// duplicate column（已加过）容错跳过，其余错误也只告警不中断初始化（与本文件既有迁移一致）
+			console.warn(`跳过字段：${e.message}`);
+		}
+		try {
+			// 回收站过期清理按 (is_del, trash_time) 扫描
+			await c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_trash_time ON email(is_del, trash_time) WHERE is_del = 1;`).run();
+		} catch (e) {
+			console.warn(`跳过索引：${e.message}`);
 		}
 	},
 
@@ -1470,7 +1488,7 @@ const dbInit = {
 			text TEXT,
 			create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
 			is_del INTEGER DEFAULT 0 NOT NULL
-		  , status INTEGER NOT NULL DEFAULT 0, type INTEGER NOT NULL DEFAULT 0, resend_email_id TEXT, message TEXT, message_id TEXT NOT NULL DEFAULT '', relation TEXT NOT NULL DEFAULT '', in_reply_to TEXT NOT NULL DEFAULT '', bcc TEXT NOT NULL DEFAULT '[]', cc TEXT NOT NULL DEFAULT '[]', recipient TEXT NOT NULL DEFAULT '[]', to_email TEXT NOT NULL DEFAULT '', to_name TEXT NOT NULL DEFAULT '', unread INTEGER NOT NULL DEFAULT 0, code TEXT NOT NULL DEFAULT '', sender_email TEXT NOT NULL DEFAULT '', is_spam INTEGER NOT NULL DEFAULT 0, folder_id INTEGER NOT NULL DEFAULT 0)
+		  , status INTEGER NOT NULL DEFAULT 0, type INTEGER NOT NULL DEFAULT 0, resend_email_id TEXT, message TEXT, message_id TEXT NOT NULL DEFAULT '', relation TEXT NOT NULL DEFAULT '', in_reply_to TEXT NOT NULL DEFAULT '', bcc TEXT NOT NULL DEFAULT '[]', cc TEXT NOT NULL DEFAULT '[]', recipient TEXT NOT NULL DEFAULT '[]', to_email TEXT NOT NULL DEFAULT '', to_name TEXT NOT NULL DEFAULT '', unread INTEGER NOT NULL DEFAULT 0, code TEXT NOT NULL DEFAULT '', sender_email TEXT NOT NULL DEFAULT '', is_spam INTEGER NOT NULL DEFAULT 0, folder_id INTEGER NOT NULL DEFAULT 0, trash_time TEXT)
 		`).run();
 		await c.env.db.prepare(`
 		  CREATE TABLE IF NOT EXISTS star (

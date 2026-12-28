@@ -471,10 +471,13 @@ const emailService = {
 			return;
 		}
 
-		// 删进回收站时保留 folder_id：恢复时回原文件夹（QQ 式）；删文件夹时才清
-		await orm(c).update(email).set({ isDel: isDel.DELETE }).where(
+		// 删进回收站时保留 folder_id：恢复时回原文件夹（QQ 式）；删文件夹时才清。
+		// trash_time 记录移入回收站的时间（上游 ee8bc4b），只从正常状态移入时写，
+		// 重复删除已在回收站的邮件不会重置移入时间
+		await orm(c).update(email).set({ isDel: isDel.DELETE, trashTime: sql`CURRENT_TIMESTAMP` }).where(
 			and(
 				eq(email.userId, userId),
+				eq(email.isDel, isDel.NORMAL),
 				inArray(email.emailId, emailIdList)))
 			.run();
 	},
@@ -492,6 +495,9 @@ const emailService = {
 			emailId: email.emailId, accountId: email.accountId, type: email.type, folderId: email.folderId,
 		}).from(email).where(and(
 			eq(email.userId, userId),
+			// 只恢复真在回收站里的邮件（上游 ee8bc4b 的状态过滤）：正常邮件被误调恢复
+			// 不该被改 folder_id 挪出原文件夹
+			eq(email.isDel, isDel.DELETE),
 			inArray(email.emailId, emailIdList),
 		)).all();
 		if (!mails.length) {
@@ -538,7 +544,7 @@ const emailService = {
 			groups.get(target).push(mail.emailId);
 		}
 		for (const [target, ids] of groups) {
-			await orm(c).update(email).set({ isDel: isDel.NORMAL, folderId: target }).where(
+			await orm(c).update(email).set({ isDel: isDel.NORMAL, folderId: target, trashTime: null }).where(
 				inArray(email.emailId, ids)
 			).run();
 		}
@@ -599,12 +605,13 @@ const emailService = {
 		}
 	},
 
-	// 回收站彻底删除：只删自己的邮件，附件按去重规则连带删除
+	// 回收站彻底删除：只删自己的、且真在回收站里的邮件（上游 ee8bc4b 的状态过滤，
+	// 正常邮件误调此接口不会被物理删除），附件按去重规则连带删除
 	async physicsDeleteByUser(c, params, userId) {
 		const { emailIds } = params;
 		const emailIdList = emailIds.split(',').map(Number).filter(Number.isFinite);
 		const owned = await orm(c).select({ emailId: email.emailId }).from(email)
-			.where(and(eq(email.userId, userId), inArray(email.emailId, emailIdList)))
+			.where(and(eq(email.userId, userId), eq(email.isDel, isDel.DELETE), inArray(email.emailId, emailIdList)))
 			.all();
 		const ownedIds = owned.map(row => row.emailId);
 		if (ownedIds.length) {
@@ -2216,6 +2223,7 @@ const emailService = {
 	async completeReceive(c, status, emailId) {
 		return await orm(c).update(email).set({
 			isDel: isDel.NORMAL,
+			trashTime: null,
 			status: status
 		}).where(eq(email.emailId, emailId)).returning().get();
 	},
@@ -2262,7 +2270,9 @@ const emailService = {
 		const batchSize = 95;
 
 		while (true) {
-			const conditions = [lt(email.createTime, cutoff)];
+			// 按创建时间清理会误删刚移入回收站的旧邮件，回收站邮件跳过（上游 ee8bc4b；
+			// 回收站过期清理由 trash_time 单独管，见 cleanTrash）
+			const conditions = [lt(email.createTime, cutoff), ne(email.isDel, isDel.DELETE)];
 			if (excludeUserIds.length) {
 				conditions.push(notInArray(email.userId, excludeUserIds));
 			}

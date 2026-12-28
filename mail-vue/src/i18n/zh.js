@@ -445,7 +445,7 @@ const zh = {
     contactEmailPlaceholder: '请输入邮箱地址',
     contactRemarkPlaceholder: '如：同事',
     autoClean: '自动清理',
-    autoCleanDesc: '自动删除超过指定天数的邮件，0 表示关闭',
+    autoCleanDesc: '自动删除超过指定天数的邮件，回收站邮件除外。设为 0 可关闭',
     autoCleanDays: '保留天数',
     autoCleanRetain: '保留{days}天',
     autoCleanExclude: '排除用户',
