@@ -462,7 +462,7 @@ const attService = {
 	// 管理员附件清除（照全部邮件的邮件清除）：按文件名/所属邮箱/日期范围匹配删附件行，
 	// 邮件本身不动；无任何条件不删。存储对象由 deleteByIds 在无其他引用时清理。
 	async clearAdmin(c, params, userId) {
-		const { filename, accountEmail, startTime, endTime, type } = params || {};
+		const { filename, accountEmail, senderName, subject, sendEmail, startTime, endTime, type } = params || {};
 		const right = type === 'left' || type === 'include';
 		const left = type === 'include';
 		const conditions = [eq(att.type, attConst.type.ATT)];
@@ -475,6 +475,18 @@ const attService = {
 			conditions.push(like(account.email, `${left ? '%' : ''}${accountEmail}${right ? '%' : ''}`));
 			hasCondition = true;
 		}
+		if (senderName) {
+			conditions.push(like(email.name, `${left ? '%' : ''}${senderName}${right ? '%' : ''}`));
+			hasCondition = true;
+		}
+		if (subject) {
+			conditions.push(like(email.subject, `${left ? '%' : ''}${subject}${right ? '%' : ''}`));
+			hasCondition = true;
+		}
+		if (sendEmail) {
+			conditions.push(like(email.sendEmail, `${left ? '%' : ''}${sendEmail}${right ? '%' : ''}`));
+			hasCondition = true;
+		}
 		if (startTime && endTime) {
 			conditions.push(gte(att.createTime, `${startTime}`));
 			conditions.push(lte(att.createTime, `${endTime}`));
@@ -483,6 +495,7 @@ const attService = {
 		if (!hasCondition) return { deleted: 0, rows: [] };
 		const rows = await orm(c).select({ attId: att.attId }).from(att)
 			.innerJoin(account, eq(att.accountId, account.accountId))
+			.innerJoin(email, eq(att.emailId, email.emailId))
 			.where(and(...conditions)).all();
 		let deleted = 0;
 		const allRows = [];

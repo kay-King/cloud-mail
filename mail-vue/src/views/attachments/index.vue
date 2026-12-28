@@ -136,6 +136,9 @@
       <div class="clear-att">
         <el-input v-model="clearParams.filename" :placeholder="$t('fileName')" @keyup.enter="doClear"/>
         <el-input v-model="clearParams.accountEmail" :placeholder="$t('ownerEmail')" @keyup.enter="doClear"/>
+        <el-input v-model="clearParams.senderName" :placeholder="$t('sender')" @keyup.enter="doClear"/>
+        <el-input v-model="clearParams.subject" :placeholder="$t('subject')" @keyup.enter="doClear"/>
+        <el-input v-model="clearParams.sendEmail" :placeholder="$t('sendEmailAddress')" @keyup.enter="doClear"/>
         <el-date-picker popper-class="my-date-picker"
                         v-model="clearTime"
                         type="daterange"
@@ -144,6 +147,11 @@
                         :range-separator="t('to')"
                         size="default"
         />
+        <template v-if="isAdminDelNotifyEnabled()">
+          <el-checkbox v-model="clearParams.notify">{{ $t('notifyUser') }}</el-checkbox>
+          <el-input v-if="clearParams.notify" v-model="clearParams.reason" type="textarea" :rows="2" :maxlength="200"
+                    :placeholder="$t('deleteReason')"/>
+        </template>
         <div class="clear-button">
           <el-select v-model="clearParams.type" style="width: 200px">
             <el-option key="eq" :label="t('equal')" value="eq"/>
@@ -169,6 +177,7 @@ import Loading from "@/components/loading/index.vue";
 import {attList, attAllList, attStar, attDelete, attClearAdmin} from "@/request/att.js";
 import {useAttSearchStore} from "@/store/att-search.js";
 import {toUtc} from "@/utils/day.js";
+import {isAdminDelNotifyEnabled} from "@/utils/admin-notify.js";
 import {emailInfo} from "@/request/email.js";
 import {formatBytes, fileToBase64} from "@/utils/file-utils.js";
 import {getIconByName} from "@/utils/icon-utils.js";
@@ -369,14 +378,22 @@ function onSearch() {
 const showClear = ref(false)
 const clearLoading = ref(false)
 const clearTime = ref(null)
-const clearParams = reactive({filename: '', accountEmail: '', type: 'eq', startTime: '', endTime: ''})
+const clearParams = reactive({
+  filename: '', accountEmail: '', senderName: '', subject: '', sendEmail: '',
+  type: 'eq', startTime: '', endTime: '', notify: true, reason: '',
+})
 
 function closedClear() {
   clearParams.filename = ''
   clearParams.accountEmail = ''
+  clearParams.senderName = ''
+  clearParams.subject = ''
+  clearParams.sendEmail = ''
   clearParams.type = 'eq'
   clearParams.startTime = ''
   clearParams.endTime = ''
+  clearParams.notify = true
+  clearParams.reason = ''
   clearTime.value = null
 }
 
@@ -386,7 +403,8 @@ function doClear() {
     clearParams.startTime = toUtc(clearTime.value[0]).format("YYYY-MM-DD HH:mm:ss")
     clearParams.endTime = toUtc(clearTime.value[1]).add(1, 'day').format("YYYY-MM-DD HH:mm:ss")
   }
-  if (!clearParams.filename && !clearParams.accountEmail && !clearTime.value) {
+  if (!clearParams.filename && !clearParams.accountEmail && !clearParams.senderName
+      && !clearParams.subject && !clearParams.sendEmail && !clearTime.value) {
     showClear.value = false
     return
   }
@@ -396,7 +414,7 @@ function doClear() {
     type: 'warning',
   }).then(() => {
     clearLoading.value = true
-    attClearAdmin({...clearParams}).then(() => {
+    attClearAdmin({...clearParams, notify: clearParams.notify ? 1 : 0}).then(() => {
       ElMessage({message: t('clearSuccess'), type: "success", plain: true})
       showClear.value = false
       if (scope.value) reload()
@@ -910,7 +928,15 @@ async function jumpToEmail(row) {
 
 .clear-att .clear-button {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  gap: 15px;
+}
+
+.clear-att .clear-button .el-button {
+  width: 100%;
+}
+
+.clear-att :deep(.el-date-editor.el-input__wrapper) {
+  width: 303px;
 }
 </style>
