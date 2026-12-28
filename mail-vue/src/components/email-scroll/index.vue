@@ -195,7 +195,7 @@
       </div>
 
       <div class="header-right">
-        <span v-if="props.type === 'trash' && !loading && trashCleanDays > 0" class="trash-cleanup-hint" :class="{ 'has-selection': checkedEmailCount }">
+        <span v-if="props.type === 'trash' && !firstLoad && trashCleanDays > 0" class="trash-cleanup-hint" :class="{ 'has-selection': checkedEmailCount }">
           {{ t('trashCleanupHint', { days: trashCleanDays }, trashCleanDays) }}
         </span>
         <span class="email-count" v-if="displayTotal">{{ checkedEmailCount > 0 ? $t('emailSelectedCount', {count: checkedEmailCount}) : $t('emailCount', {total: displayTotal}) }}</span>
