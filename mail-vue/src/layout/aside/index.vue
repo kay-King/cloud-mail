@@ -428,8 +428,9 @@ function confirmDeleteFolder(folder) {
       // 归属信号：回来的邮件不在收件箱列表里（needsRefresh），在文件夹/全部邮件
       // 列表里则当场拼掉行；没这句 keep-alive 的收件箱切回来还是旧数据
       if (res?.emailIds?.length) emailStore.pushDeleteIds(res.emailIds)
-      if (route.name === 'email') {
-        // 正看着收件箱：删文件夹回来的邮件要立刻出现，不能等手动刷新
+      if (res?.emailIds?.length && route.name === 'email') {
+        // 正看着收件箱且确有邮件回流：回来的邮件要立刻出现，不能等手动刷新；
+        // 空文件夹删除没有邮件回来，不整列重拉
         emailStore.emailScroll?.refreshList()
       }
       // 后台同步一份列表，再把 hiddenIds 里的 id 清掉（refresh 进行中时复用同一请求，
