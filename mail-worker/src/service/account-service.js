@@ -202,7 +202,7 @@ const accountService = {
 		if (rows.length) {
 			await orm(c).delete(folder).where(inArray(folder.accountId, rows.map(r => r.accountId))).run();
 		}
-		await orm(c).delete(account).where(inArray(account.userId,userIds)).run();
+		// account 行不在这里删：与 user 行在 userService.physicsDelete 最后同批删除，避免用户删失败时邮箱地址已被释放（上游 11d3dee）
 	},
 
 	async selectUserAccountCountList(c, userIds, del = isDel.NORMAL) {

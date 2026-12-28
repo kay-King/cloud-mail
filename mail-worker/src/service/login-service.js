@@ -22,7 +22,7 @@ import verifyRecordService from './verify-record-service';
 
 const loginService = {
 
-	async register(c, params, oauth = false) {
+	async register(c, params, oauthRow = null) {
 
 		const { email, password, token, code } = params;
 
@@ -31,7 +31,7 @@ const loginService = {
 		const { minEmailPrefix } = settingService.emailPrefixConfig(setting)
 		let { regKey, register, emailPrefixFilter } = setting
 
-		if (oauth) {
+		if (oauthRow) {
 			registerVerify = settingConst.registerVerify.CLOSE;
 			register = settingConst.register.OPEN;
 		}
@@ -150,8 +150,7 @@ const loginService = {
 		let userId
 
 		try {
-			userId = await userService.insert(c, { email, regKeyId, password: hash, salt, type: type || defType });
-			await accountService.insert(c, { userId: userId, email, name: emailUtils.getName(email) });
+			userId = await userService.createUserAccount(c, { email, regKeyId, password: hash, salt, type: type || defType }, oauthRow);
 		} catch (error) {
 			if (consumedCode) {
 				await regKeyService.restoreCount(c, consumedCode)
@@ -159,7 +158,7 @@ const loginService = {
 			throw error
 		}
 
-		await userService.updateUserInfo(c, userId, true);
+		if (oauthRow) return { userId };
 
 		if (registerVerify === settingConst.registerVerify.COUNT && !regVerifyOpen) {
 			const row = await verifyRecordService.increaseRegCount(c);
