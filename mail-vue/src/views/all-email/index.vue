@@ -61,7 +61,7 @@ import {starAdd, starCancel} from "@/request/star.js";
 import emailScroll from "@/components/email-scroll/index.vue"
 import adminScope from "@/components/admin-scope/index.vue"
 import clearDialog from "@/components/clear-dialog/index.vue"
-import {defineOptions, reactive, ref, watch, onMounted, onBeforeUnmount, nextTick} from "vue";
+import {computed, defineOptions, reactive, ref, watch, onMounted, onBeforeUnmount, nextTick} from "vue";
 import {useAllEmailStore} from "@/store/all-email.js";
 import {useEmailStore} from "@/store/email.js";
 import {useMoveEmails} from "@/composables/useListHandlers.js";
