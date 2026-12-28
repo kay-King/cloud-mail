@@ -215,21 +215,11 @@ router.beforeEach((to, from, next) => {
 
 })
 
-router.beforeResolve(async (to, from) => {
+router.beforeResolve((to) => {
     if (to.name === 'login') useEmailStore().clearDetails()
     if (to.name !== 'content') return
-
-    const store = useEmailStore()
-    const selected = store.contentData.email
-    if (!selected?.emailId) return {name: 'email'}
-    try {
-        const detail = await store.loadDetail(selected.emailId, to.params.mailbox === 'all-mail')
-        if (!detail || selected !== store.contentData.email) return false
-        to.meta.detail = detail
-    } catch (error) {
-        console.error(error)
-        return from.matched.length ? false : {name: 'email'}
-    }
+    // 上游 20916dd：点开立即进详情页，正文在页内加载（摘要先占位），不再守卫预载等网络
+    if (!useEmailStore().contentData.email?.emailId) return {name: 'email'}
 })
 
 function loadBackground(next) {

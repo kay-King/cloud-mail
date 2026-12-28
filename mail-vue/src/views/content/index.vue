@@ -246,7 +246,7 @@
             <el-alert v-if="email.status === 4" :closable="false" :title="$t('complained')" class="email-msg" type="warning" show-icon />
             <el-alert v-if="email.status === 5" :closable="false" :title="$t('delayed')" class="email-msg" type="warning" show-icon />
           </div>
-          <el-scrollbar class="htm-scrollbar" :class="!email.attList?.length ? 'bottom-distance' : ''">
+          <el-scrollbar v-if="detail" class="htm-scrollbar" :class="!email.attList?.length ? 'bottom-distance' : ''">
             <ShadowHtml class="shadow-html" :html="formatImage(email.content)" v-if="email.content" />
             <pre v-else class="email-text" >{{email.text}}</pre>
           </el-scrollbar>
@@ -364,8 +364,9 @@ const previewerRef = ref(null)
 
 
 const summary = computed(() => emailStore.contentData.email)
-// 详情正文只在内存缓存（loadDetail）：独立详情页由路由守卫预载 route.meta.detail，
-// 三栏阅读栏（pane）在这里按选中邮件加载；先用摘要占位渲染头部，正文到了再换上。
+// 详情正文只在内存缓存（loadDetail，上游 20916dd 立即跳转）：独立详情页与三栏
+// 阅读栏（pane）都在这里按选中邮件加载；先用摘要占位渲染头部，正文到了再换上。
+// 不给正文接口加 HTTP 缓存头，关掉网页不留正文（用户规矩）。
 // isStar 不在详情接口里（星标是关联表），从摘要带过来；unread 以摘要的本地状态为准，
 // 避免刚标的已读/未读被详情的旧值盖回去。
 const email = ref(mergeDetail(route.meta.detail))
@@ -383,12 +384,21 @@ async function loadCurrentDetail() {
   try {
     const detail = await emailStore.loadDetail(id, currentMailbox.value === 'all-mail')
     if (detail && summary.value?.emailId === id) email.value = mergeDetail(detail)
+    return detail
   } catch (e) {
     console.error(e)
+    return null
   }
 }
 watch(() => summary.value?.emailId, () => { if (props.pane) loadCurrentDetail() })
-onMounted(() => { if (props.pane) loadCurrentDetail() })
+onMounted(async () => {
+  const detail = await loadCurrentDetail()
+  // 独立详情页正文拉不到就退回列表，不停在只有头部的空页
+  if (!props.pane && !detail && !email.value?.content && !email.value?.text) {
+    if (window.history.state?.back) router.back()
+    else router.replace({name: 'email'})
+  }
+})
 
 const ccText = computed(() => formateReceive(email.value.cc))
 

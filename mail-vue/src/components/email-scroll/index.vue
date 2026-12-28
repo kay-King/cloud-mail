@@ -1687,7 +1687,7 @@ watch(() => accountStore.currentAccountId, cancelPrefetch, {flush: 'sync'})
 onDeactivated(cancelPrefetch)
 onUnmounted(cancelPrefetch)
 
-async function jumpDetails(email) {
+function jumpDetails(email) {
   cancelPrefetch()
 
   // 长按勾选后手指抬起会合成一次 click，直接放行会把刚勾上的又取消掉
@@ -1710,12 +1710,6 @@ async function jumpDetails(email) {
     return
   }
 
-  // 独立详情页：先把正文拉到再跳（没缓存时有 Loading 提示，不白屏等）；
-  // 三栏阅读栏立即切换选中、正文在栏内加载，不等网络
-  if (props.type !== 'draft' && !threePane.value) {
-    const detail = await readDetail(email.emailId, props.type === 'all-email')
-    if (!detail) return
-  }
   emit('jump', email)
 }
 
@@ -3046,6 +3040,19 @@ function renderHighlight(value, field) {
           display: none;
         }
       }
+
+      &:has(+ .email-count) {
+        margin-right: 15px;
+
+        @media (min-width: 1367px) {
+          margin-right: 20px;
+        }
+      }
+    }
+
+    .email-count {
+      white-space: nowrap;
+      margin-top: 6px;
     }
   }
 

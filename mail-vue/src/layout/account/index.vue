@@ -577,6 +577,10 @@ path[fill="#ffdda1"] {
       margin-left: 20px;
     }
 
+    .add + .refresh {
+      margin-left: 11px;
+    }
+
     .add {
       margin-left: 2px;
     }
