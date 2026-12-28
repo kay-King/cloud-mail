@@ -59,6 +59,7 @@ const dbInit = {
 		await this.v3_32DB(c);
 		await this.v3_33DB(c);
 		await this.v3_34DB(c);
+		await this.v3_35DB(c);
 		await userService.initAdmin(c);
 	},
 
@@ -776,6 +777,17 @@ const dbInit = {
 		try {
 			// 回收站过期清理按 (is_del, trash_time) 扫描
 			await c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_trash_time ON email(is_del, trash_time) WHERE is_del = 1;`).run();
+		} catch (e) {
+			console.warn(`跳过索引：${e.message}`);
+		}
+	},
+
+	async v3_35DB(c) {
+		// 上游 3669d91 文件夹唯一索引（fork 按账号分）：同账号下文件夹名不分大小写唯一，
+		// 挡并发建重名。已有仅大小写不同的重名时建索引会失败，只告警不中断初始化，
+		// 服务层查重仍在。
+		try {
+			await c.env.db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_folder_account_name ON folder(account_id, name COLLATE NOCASE);`).run();
 		} catch (e) {
 			console.warn(`跳过索引：${e.message}`);
 		}

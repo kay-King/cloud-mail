@@ -53,6 +53,8 @@ const zh = {
     myFolders: '我的文件夹',
     newFolder: '新建文件夹',
     renameFolder: '重命名文件夹',
+    moveUp: '向上移动',
+    moveDown: '向下移动',
     deleteFolder: '删除文件夹',
     folderName: '文件夹名称',
     folderNamePlaceholder: '请输入文件夹名称',

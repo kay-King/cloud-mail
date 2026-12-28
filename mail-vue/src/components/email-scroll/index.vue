@@ -573,7 +573,7 @@ import {isAdminDelNotifyEnabled} from "@/utils/admin-notify.js";
 import {useI18n} from "vue-i18n";
 import {EmailUnreadEnum} from "@/enums/email-enum.js";
 import { UseVirtualList } from '@vueuse/components'
-import { useScroll } from '@vueuse/core'
+import { useEventListener, useScroll } from '@vueuse/core'
 
 const props = defineProps({
   getEmailList: Function,
@@ -850,9 +850,11 @@ onUnmounted(() => {
 
 getEmailList()
 
-window.onresize = () => {
+// useEventListener 随组件卸载自动解绑（上游 3669d91）；window.onresize 会被
+// 后挂载的列表实例覆盖、且永不清理
+useEventListener(window, 'resize', () => {
   isMobile.value = innerWidth < 1367
-}
+})
 
 function onScroll(e) {
   scrollTop = e.target.scrollTop;
@@ -987,7 +989,7 @@ watch(() => emailStore.addStarEmailId, () => {
   })
 })
 
-window.addEventListener('wheel', (event) => {
+useEventListener(window, 'wheel', () => {
   if (dropdownShow.value) {
     dropdownRef.value.handleClose();
   }

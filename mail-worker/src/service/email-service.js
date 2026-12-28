@@ -1983,6 +1983,8 @@ const emailService = {
 					eq(email.isSpam, 0),
 					eq(account.isDel, isDel.NORMAL),
 					allReceive ? undefined : eq(email.accountId, accountId),
+					// 收件箱增量补拉只补收件箱的信，已移进文件夹的不往收件箱列表里塞（上游 3669d91）
+					eq(email.folderId, 0),
 					eq(email.type, emailConst.type.RECEIVE)
 				))
 			.orderBy(desc(email.emailId))

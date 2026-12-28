@@ -53,6 +53,8 @@ const en = {
     myFolders: 'My folders',
     newFolder: 'New folder',
     renameFolder: 'Rename folder',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
     deleteFolder: 'Delete folder',
     folderName: 'Folder name',
     folderNamePlaceholder: 'Enter folder name',

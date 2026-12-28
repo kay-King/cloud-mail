@@ -14,6 +14,10 @@ export function folderRename(folderId, name) {
     return http.put('/folder/rename', { folderId, name })
 }
 
+export function folderSort(folderId, direction) {
+    return http.put('/folder/sort', { folderId, direction })
+}
+
 export function folderDelete(folderId) {
     return http.delete('/folder/delete', { params: { folderId } })
 }

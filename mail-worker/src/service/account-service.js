@@ -5,6 +5,7 @@ import userService from './user-service';
 import emailService from './email-service';
 import orm from '../entity/orm';
 import account from '../entity/account';
+import { folder } from '../entity/folder';
 import { and, asc, eq, gt, inArray, count, sql, ne, or, lt, desc } from 'drizzle-orm';
 import {accountConst, isDel, settingConst} from '../const/entity-const';
 import settingService from './setting-service';
@@ -195,6 +196,12 @@ const accountService = {
 
 	async physicsDeleteByUserIds(c, userIds) {
 		await emailService.physicsDeleteUserIds(c, userIds);
+		// 文件夹按账号分，删用户时连带清掉其账号的文件夹行，别留孤儿（上游 3669d91）
+		const rows = await orm(c).select({ accountId: account.accountId }).from(account)
+			.where(inArray(account.userId, userIds)).all();
+		if (rows.length) {
+			await orm(c).delete(folder).where(inArray(folder.accountId, rows.map(r => r.accountId))).run();
+		}
 		await orm(c).delete(account).where(inArray(account.userId,userIds)).run();
 	},
 
@@ -310,6 +317,7 @@ const accountService = {
 	async physicsDelete(c, params) {
 		const { accountId } = params
 		await emailService.physicsDeleteByAccountId(c, accountId)
+		await orm(c).delete(folder).where(eq(folder.accountId, accountId)).run();
 		await orm(c).delete(account).where(eq(account.accountId, accountId)).run();
 	},
 

@@ -2,7 +2,7 @@ import orm from '../entity/orm';
 import { folder } from '../entity/folder';
 import { email } from '../entity/email';
 import accountService from './account-service';
-import { and, asc, count, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm';
 import BizError from '../error/biz-error';
 import { emailConst, isDel } from '../const/entity-const';
 
@@ -72,17 +72,19 @@ const folderService = {
 		const accountId = Number(body.accountId);
 		const name = cleanName(body.name);
 		await getOwnedAccount(c, accountId, userId);
+		// 重名判定不分大小写（上游 3669d91 的唯一索引口径），DB 层另有唯一索引兜底并发
 		const dup = await orm(c).select({ folderId: folder.folderId }).from(folder)
-			.where(and(eq(folder.accountId, accountId), eq(folder.name, name))).get();
+			.where(and(eq(folder.accountId, accountId), sql`${folder.name} COLLATE NOCASE = ${name}`)).get();
 		if (dup) {
 			throw new BizError('同名文件夹已存在', 400);
 		}
-		const { count: total } = await orm(c).select({ count: count() }).from(folder)
+		// sort 取现有最大值 +1（上游口径）：用总数的话删过文件夹后会与现存 sort 重复
+		const { maxSort } = await orm(c).select({ maxSort: sql`COALESCE(MAX(${folder.sort}), -1)` }).from(folder)
 			.where(eq(folder.accountId, accountId)).get();
 		const inserted = await orm(c).insert(folder).values({
 			accountId,
 			name,
-			sort: total || 0,
+			sort: maxSort + 1,
 		}).returning().get();
 		return inserted;
 	},
@@ -95,7 +97,7 @@ const folderService = {
 		const dup = await orm(c).select({ folderId: folder.folderId }).from(folder)
 			.where(and(
 				eq(folder.accountId, row.accountId),
-				eq(folder.name, name),
+				sql`${folder.name} COLLATE NOCASE = ${name}`,
 				ne(folder.folderId, folderId)
 			)).get();
 		if (dup) {
@@ -103,6 +105,29 @@ const folderService = {
 		}
 		await orm(c).update(folder).set({ name })
 			.where(eq(folder.folderId, folderId)).run();
+	},
+
+	// 上移/下移文件夹（上游 3669d91）：与同账号相邻文件夹交换位置后把 sort 重写成
+	// 连续序号，顺带修复历史 sort 重复（旧版新建用总数当 sort，删过文件夹就会重复）
+	async sort(c, body, userId) {
+		const folderId = Number(body.folderId);
+		const direction = body.direction;
+		if (!['up', 'down'].includes(direction)) {
+			throw new BizError('方向不正确', 400);
+		}
+		const row = await getOwnedFolder(c, folderId, userId);
+		const rows = await orm(c).select({ folderId: folder.folderId }).from(folder)
+			.where(eq(folder.accountId, row.accountId))
+			.orderBy(asc(folder.sort), asc(folder.folderId)).all();
+		const index = rows.findIndex(r => r.folderId === folderId);
+		const target = direction === 'up' ? index - 1 : index + 1;
+		if (index < 0 || target < 0 || target >= rows.length) {
+			return;
+		}
+		[rows[index], rows[target]] = [rows[target], rows[index]];
+		await orm(c).batch(rows.map((r, i) =>
+			orm(c).update(folder).set({ sort: i }).where(eq(folder.folderId, r.folderId))
+		));
 	},
 
 	// 删除文件夹：先把里面的邮件 folder_id 置 0（回收件箱），再删文件夹行；
@@ -155,11 +180,12 @@ const folderService = {
 			inArray(email.emailId, emailIds)
 		)).all();
 		const ownedIds = owned.map(r => r.emailId);
-		if (ownedIds.length) {
+		// D1 单语句最多 100 个绑定参数，批量移动按 95 分批（上游 move 上限 95 的口径）
+		for (let i = 0; i < ownedIds.length; i += 95) {
 			await orm(c).update(email).set({ folderId })
-				.where(inArray(email.emailId, ownedIds)).run();
+				.where(inArray(email.emailId, ownedIds.slice(i, i + 95))).run();
 		}
-		return { moved: ownedIds.length };
+		return { moved: ownedIds.length, emailIds: ownedIds };
 	},
 };
 

@@ -20,6 +20,11 @@ app.put('/folder/rename', async (c) => {
 	return c.json(result.ok());
 });
 
+app.put('/folder/sort', async (c) => {
+	await folderService.sort(c, await c.req.json(), userContext.getUserId(c));
+	return c.json(result.ok());
+});
+
 app.delete('/folder/delete', async (c) => {
 	const data = await folderService.delete(c, c.req.query(), userContext.getUserId(c));
 	return c.json(result.ok(data));

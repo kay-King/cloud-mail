@@ -56,7 +56,7 @@
              高 75→81px、组头与首个子项间距 3→6px（2026-12-08 用户实测指出）。
              关掉后 v-show 直接翻 display，两边都瞬时、间距不变 -->
         <el-menu v-show="foldersExpanded" :collapse="false" :collapse-transition="false">
-          <el-menu-item v-for="f in folderStore.folders" :key="f.folderId"
+          <el-menu-item v-for="(f, fIndex) in folderStore.folders" :key="f.folderId"
                         @click="router.push({name: 'folder', params: {id: f.folderId}})" :index="'folder-' + f.folderId"
                         :class="['folder-sub-item', route.name === 'folder' && Number(route.params.id) === f.folderId ? 'choose-item' : '']">
             <Icon icon="fluent:folder-20-regular" width="20" height="20" />
@@ -73,6 +73,18 @@
                       <div class="right-dropdown-item">
                         <Icon icon="fluent:edit-20-regular" width="20" height="20" />
                         <span>{{$t('rename')}}</span>
+                      </div>
+                    </el-dropdown-item>
+                    <el-dropdown-item :disabled="fIndex === 0" @click="moveFolder(f, 'up')">
+                      <div class="right-dropdown-item">
+                        <Icon icon="fluent:arrow-up-20-regular" width="20" height="20" />
+                        <span>{{$t('moveUp')}}</span>
+                      </div>
+                    </el-dropdown-item>
+                    <el-dropdown-item :disabled="fIndex === folderStore.folders.length - 1" @click="moveFolder(f, 'down')">
+                      <div class="right-dropdown-item">
+                        <Icon icon="fluent:arrow-down-20-regular" width="20" height="20" />
+                        <span>{{$t('moveDown')}}</span>
                       </div>
                     </el-dropdown-item>
                     <el-dropdown-item @click="confirmDeleteFolder(f)">
@@ -176,7 +188,7 @@ import {useSidebarStore} from "@/store/sidebar.js";
 import {useAccountStore} from "@/store/account.js";
 import {useFolderStore} from "@/store/folder.js";
 import {useEmailStore} from "@/store/email.js";
-import {folderAdd, folderRename, folderDelete} from "@/request/folder.js";
+import {folderAdd, folderRename, folderDelete, folderSort} from "@/request/folder.js";
 import {hasPerm} from "@/perm/perm.js";
 
 const settingStore = useSettingStore();
@@ -344,6 +356,13 @@ function saveRenameDialog() {
 }
 
 // 删除文件夹：里面的邮件先由后端移回收件箱；正在看这个文件夹时跳回收件箱视图
+// 上移/下移文件夹（上游 3669d91 的排序）：服务端交换后重拉列表
+async function moveFolder(folder, direction) {
+  if (folder._pending) return
+  await folderSort(folder.folderId, direction)
+  folderStore.refresh()
+}
+
 function confirmDeleteFolder(folder) {
   // 正在创建中的临时行没有真实 id，删它没有意义，等接口回来再说
   if (folder._pending) {
