@@ -27,3 +27,12 @@ export function allEmailBatchDelete(params) {
 export function allEmailLatest(emailId) {
     return http.get('/allEmail/latest', {params: {emailId}, noMsg: true, timeout: 35 * 1000})
 }
+
+// 管理区下钻：用户列表 / 某用户的邮箱列表（全部邮件、全部附件共用）
+export function adminUsers() {
+    return http.get('/allEmail/users')
+}
+
+export function adminAccounts(userId) {
+    return http.get('/allEmail/accounts', {params: {userId}})
+}

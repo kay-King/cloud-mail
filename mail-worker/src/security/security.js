@@ -86,7 +86,7 @@ const premKey = {
 	'user:set-status': ['/user/setStatus', '/user/restore'],
 	'user:set-type': ['/user/setType'],
 	'user:delete': ['/user/delete','/user/deleteAccount'],
-	'all-email:query': ['/allEmail/list', '/allEmail/detail','/allEmail/latest'],
+	'all-email:query': ['/allEmail/list', '/allEmail/detail','/allEmail/latest','/allEmail/users','/allEmail/accounts'],
 	'all-email:delete': ['/allEmail/delete','/allEmail/batchDelete'],
 	'setting:query': ['/setting/query', '/setting/mailjetAccount'],
 	'setting:set': ['/setting/set', '/setting/setGlobalForward', '/setting/setBackground','/setting/deleteBackground','/setting/setBlacklist'],

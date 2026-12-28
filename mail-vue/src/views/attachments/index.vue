@@ -1,13 +1,16 @@
 <template>
   <div class="attachments-page" @scroll="onPageScroll">
+    <div class="scope-wrap" :class="{fill: admin && !scope}" v-if="admin">
+      <admin-scope count-type="attachment" :all-label="$t('allAttachments')" @change="onScopeChange"/>
+    </div>
+    <template v-if="!admin || scope">
     <div class="att-header">
       <div class="att-tabs" v-if="!admin">
         <span class="att-tab" :class="{active: tab === 'all'}" @click="switchTab('all')">{{ $t('allAttachments') }}</span>
         <span class="tab-divider">|</span>
         <span class="att-tab" :class="{active: tab === 'fav'}" @click="switchTab('fav')">{{ $t('favoriteAttachments') }}</span>
       </div>
-      <div class="att-title" v-else>{{ $t('allAttachments') }}</div>
-      <el-input v-model="keyword" :placeholder="$t('searchAttachments')" clearable class="att-search"
+      <el-input v-model="keyword" :placeholder="$t('searchAttachments')" clearable class="att-search" :class="{'att-search-admin': admin}"
                 @keyup.enter="onSearch" @clear="onSearch">
         <template #prefix>
           <Icon icon="fluent:search-20-regular" width="16" height="16"/>
@@ -70,7 +73,7 @@
         <el-table-column :label="$t('fileSize')" width="100">
           <template #default="{row}">{{ formatBytes(row.size) }}</template>
         </el-table-column>
-        <el-table-column :label="$t('ownerEmail')" width="190" show-overflow-tooltip v-if="admin && !isMobile">
+        <el-table-column :label="$t('ownerEmail')" width="190" show-overflow-tooltip v-if="admin && !isMobile && !scope?.accountId">
           <template #default="{row}">{{ row.ownerEmail }}</template>
         </el-table-column>
         <el-table-column :label="$t('sender')" width="190" show-overflow-tooltip v-if="!isMobile">
@@ -105,6 +108,7 @@
       <div v-if="loadingMore" class="att-more">{{ $t('loadingMore') }}</div>
       <div v-else-if="noMore && list.length > 0" class="att-more">{{ $t('noMoreData') }}</div>
     </div>
+    </template>
     <delete-notify-dialog v-model="notifyDialog.visible" :message="notifyDialog.message"
                           @confirm="onNotifyDialogConfirm"/>
     <att-previewer ref="previewerRef" @star-toggled="onPreviewerStarToggled"/>
@@ -118,6 +122,7 @@ import {ElMessage, ElMessageBox} from "element-plus";
 import {Icon} from "@iconify/vue";
 import deleteNotifyDialog from "@/components/delete-notify-dialog/index.vue";
 import attPreviewer from "@/components/att-previewer/index.vue";
+import adminScope from "@/components/admin-scope/index.vue";
 import Loading from "@/components/loading/index.vue";
 import {attList, attAllList, attStar, attDelete} from "@/request/att.js";
 import {emailInfo} from "@/request/email.js";
@@ -142,6 +147,15 @@ const props = defineProps({
   admin: {type: Boolean, default: false}
 })
 const admin = computed(() => props.admin)
+
+// 管理区下钻范围：null = 还在用户列表；{user, accountId} = 选中用户/邮箱（accountId 0 = 全部）
+const scope = ref(null)
+
+function onScopeChange(next) {
+  scope.value = next
+  selected.value = []
+  if (next) reload()
+}
 
 const tab = ref('all')
 const keyword = ref('')
@@ -187,7 +201,7 @@ function switchCategory(value) {
 }
 
 onMounted(() => {
-  fetchList()
+  if (!admin.value) fetchList()
   window.addEventListener('resize', handleResize)
 })
 
@@ -253,6 +267,7 @@ function fetchList(append = false) {
     keyword: keyword.value,
     category: category.value,
     star: tab.value === 'fav' ? 1 : 0,
+    accountId: admin.value ? (scope.value?.accountId || 0) : 0,
   }).then(data => {
     const rows = data.list || []
     total.value = data.total || 0
@@ -484,6 +499,28 @@ async function jumpToEmail(row) {
   width: 260px;
 }
 
+.att-search-admin {
+  margin-left: auto;
+}
+
+.scope-wrap {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  margin: -16px -20px 4px;
+}
+
+.scope-wrap.fill {
+  flex: 1;
+  min-height: 0;
+  margin-bottom: -16px;
+}
+
+.scope-wrap.fill :deep(.admin-scope) {
+  flex: 1;
+  min-height: 0;
+}
+
 .att-actions {
   display: flex;
   align-items: center;
@@ -680,6 +717,14 @@ async function jumpToEmail(row) {
 @media (max-width: 767px) {
   .attachments-page {
     padding: 12px;
+  }
+
+  .scope-wrap {
+    margin: -12px -12px 4px;
+  }
+
+  .scope-wrap.fill {
+    margin-bottom: -12px;
   }
 
   .att-header {

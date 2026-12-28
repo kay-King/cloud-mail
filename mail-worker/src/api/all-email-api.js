@@ -16,6 +16,18 @@ app.get('/allEmail/detail', async (c) => {
 	return c.json(result.ok(data));
 });
 
+// 管理区下钻：用户列表（全部邮件/全部附件共用）
+app.get('/allEmail/users', async (c) => {
+	const data = await emailService.adminUsers(c);
+	return c.json(result.ok(data));
+});
+
+// 管理区下钻：某用户的邮箱列表
+app.get('/allEmail/accounts', async (c) => {
+	const data = await emailService.adminAccounts(c, c.req.query('userId'));
+	return c.json(result.ok(data));
+});
+
 app.get('/allEmail/list', async (c) => {
 	const data = await emailService.allList(c, c.req.query());
 	return c.json(result.ok(data));

@@ -396,7 +396,7 @@ const attService = {
 	// 不要在这里加第二个聚合函数（会破坏该规则），也不要换成子查询 join（改动大、收益小）。
 	async listAllAdmin(c, params, userId) {
 
-		let { num, size, keyword, category } = params;
+		let { num, size, keyword, category, accountId } = params;
 
 		size = Number(size);
 		num = Number(num);
@@ -408,6 +408,11 @@ const attService = {
 			eq(att.type, attConst.type.ATT),
 			eq(email.isDel, 0),
 		];
+
+		// 管理区按用户→邮箱逐级下钻时只看选中邮箱的附件
+		if (Number(accountId) > 0) {
+			conditions.push(eq(att.accountId, Number(accountId)));
+		}
 
 		if (keyword) {
 			// instr 做纯子串匹配，不用 LIKE，避免 % _ 通配符与 ESCAPE 转义问题

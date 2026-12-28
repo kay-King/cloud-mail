@@ -406,12 +406,17 @@ const emailService = {
 		return conditions;
 	},
 
-	allEmailListFilters({ emailId, name, subject, accountEmail, userEmail, type, timeSort, withCursor = true, text, searchType, startDate, endDate }) {
+	allEmailListFilters({ emailId, name, subject, accountEmail, userEmail, accountId, type, timeSort, withCursor = true, text, searchType, startDate, endDate }) {
 		const conditions = [
 			ne(email.status, emailConst.status.SAVING),
 			// 全部邮件不含垃圾（跟 Gmail 的全部邮件一样，垃圾只在垃圾箱里看）
 			eq(email.isSpam, 0)
 		];
+
+		// 管理区按用户→邮箱逐级下钻时只看选中邮箱的邮件
+		if (Number(accountId) > 0) {
+			conditions.push(eq(email.accountId, Number(accountId)));
+		}
 
 		if (type === 'send') {
 			conditions.push(eq(email.type, emailConst.type.SEND));
@@ -2119,7 +2124,7 @@ const emailService = {
 
 	async allList(c, params) {
 
-		let { emailId, size, name, subject, accountEmail, userEmail, type, timeSort, text, searchType, startDate, endDate } = params;
+		let { emailId, size, name, subject, accountEmail, userEmail, accountId, type, timeSort, text, searchType, startDate, endDate } = params;
 
 		size = Number(size);
 		emailId = Number(emailId) || 0;
@@ -2137,8 +2142,8 @@ const emailService = {
 			size = 50;
 		}
 
-		const filters = this.allEmailListFilters({ emailId, name, subject, accountEmail, userEmail, type, timeSort, text, searchType, startDate, endDate });
-		const countFilters = this.allEmailListFilters({ emailId, name, subject, accountEmail, userEmail, type, timeSort, text, searchType, startDate, endDate, withCursor: false });
+		const filters = this.allEmailListFilters({ emailId, name, subject, accountEmail, userEmail, accountId, type, timeSort, text, searchType, startDate, endDate });
+		const countFilters = this.allEmailListFilters({ emailId, name, subject, accountEmail, userEmail, accountId, type, timeSort, text, searchType, startDate, endDate, withCursor: false });
 		const searchUser = Boolean(text?.trim() && searchType === 'user');
 
 		const listWhere = and(...filters);
@@ -2202,6 +2207,78 @@ const emailService = {
 			total: totalRow.total,
 			latestEmail: latestEmail ?? { emailId: 0, accountId: 0, userId: 0 }
 		};
+	},
+
+	// 管理区下钻第一级：用户列表，带邮箱数/邮件数/附件数（口径与全部邮件、全部附件列表一致：
+	// 邮件不含垃圾与保存中，附件只算真正附件且所属邮件未删）。注销用户也列出（isDel 标记），
+	// 他们的邮件还在站里，管理员仍要能进去看。
+	async adminUsers(c) {
+		const db = orm(c);
+		const users = await db.select({
+			userId: user.userId,
+			email: user.email,
+			type: user.type,
+			status: user.status,
+			isDel: user.isDel,
+		}).from(user).orderBy(asc(user.userId)).all();
+		const [accountCounts, emailCounts, attCounts] = await db.batch([
+			db.select({ userId: account.userId, total: count() }).from(account)
+				.where(eq(account.isDel, isDel.NORMAL)).groupBy(account.userId),
+			db.select({ userId: email.userId, total: count() }).from(email)
+				.where(and(eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING)))
+				.groupBy(email.userId),
+			db.select({ userId: att.userId, total: count() }).from(att)
+				.innerJoin(email, eq(att.emailId, email.emailId))
+				.where(and(eq(att.type, attConst.type.ATT), eq(email.isDel, isDel.NORMAL)))
+				.groupBy(att.userId),
+		]);
+		const toMap = rows => Object.fromEntries(rows.map(r => [r.userId, Number(r.total)]));
+		const accMap = toMap(accountCounts), mailMap = toMap(emailCounts), attMap = toMap(attCounts);
+		return users.map(u => ({
+			...u,
+			accountCount: accMap[u.userId] || 0,
+			emailCount: mailMap[u.userId] || 0,
+			attCount: attMap[u.userId] || 0,
+		}));
+	},
+
+	// 管理区下钻第二级：某用户的邮箱列表（主邮箱排最前），带邮件数/未读数/附件数
+	async adminAccounts(c, userId) {
+		userId = Number(userId);
+		const db = orm(c);
+		const userRow = await db.select({ email: user.email }).from(user)
+			.where(eq(user.userId, userId)).get();
+		const accounts = await db.select({
+			accountId: account.accountId,
+			email: account.email,
+			name: account.name,
+			sort: account.sort,
+		}).from(account)
+			.where(and(eq(account.userId, userId), eq(account.isDel, isDel.NORMAL)))
+			.orderBy(asc(account.sort), asc(account.accountId)).all();
+		const [emailCounts, unreadCounts, attCounts] = await db.batch([
+			db.select({ accountId: email.accountId, total: count() }).from(email)
+				.where(and(eq(email.userId, userId), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING)))
+				.groupBy(email.accountId),
+			db.select({ accountId: email.accountId, total: count() }).from(email)
+				.where(and(eq(email.userId, userId), eq(email.type, emailConst.type.RECEIVE), eq(email.unread, 1), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0)))
+				.groupBy(email.accountId),
+			db.select({ accountId: att.accountId, total: count() }).from(att)
+				.innerJoin(email, eq(att.emailId, email.emailId))
+				.where(and(eq(att.userId, userId), eq(att.type, attConst.type.ATT), eq(email.isDel, isDel.NORMAL)))
+				.groupBy(att.accountId),
+		]);
+		const toMap = rows => Object.fromEntries(rows.map(r => [r.accountId, Number(r.total)]));
+		const mailMap = toMap(emailCounts), unreadMap = toMap(unreadCounts), attMap = toMap(attCounts);
+		const list = accounts.map(a => ({
+			...a,
+			isPrimary: !!userRow && a.email.toLowerCase() === userRow.email.toLowerCase(),
+			emailCount: mailMap[a.accountId] || 0,
+			unreadCount: unreadMap[a.accountId] || 0,
+			attCount: attMap[a.accountId] || 0,
+		}));
+		list.sort((x, y) => (y.isPrimary - x.isPrimary) || (x.sort - y.sort) || (x.accountId - y.accountId));
+		return list;
 	},
 
 	async allEmailLatest(c, params) {

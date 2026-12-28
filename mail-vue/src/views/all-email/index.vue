@@ -1,5 +1,16 @@
 <template>
   <div class="email-list-box">
+    <div class="scope-wrap" :class="{fill: !scope}">
+      <admin-scope count-type="email" :all-label="$t('allMail')" @change="onScopeChange">
+        <template #actions>
+          <button class="toolbar-btn" @click="openBathDelete">
+            <Icon icon="fluent:broom-20-regular" width="16" height="16"/>
+            <span>{{ $t('clearEmail') }}</span>
+          </button>
+        </template>
+      </admin-scope>
+    </div>
+    <div class="email-scroll-wrap" v-if="scope">
     <emailScroll ref="sysEmailScroll"
                  :get-emailList="getEmailList"
                  :email-delete="allEmailDelete"
@@ -37,6 +48,7 @@
         </el-dropdown-item>
       </template>
     </emailScroll>
+    </div>
     <el-dialog v-model="showBathDelete" :title="$t('clearEmail')" width="335"
                @closed="closedClear">
       <div class="clear-email">
@@ -74,7 +86,8 @@
 import {trimMailSearch} from '@/utils/mail-search.js'
 import {starAdd, starCancel} from "@/request/star.js";
 import emailScroll from "@/components/email-scroll/index.vue"
-import {defineOptions, reactive, ref, watch, onMounted, onBeforeUnmount} from "vue";
+import adminScope from "@/components/admin-scope/index.vue"
+import {defineOptions, reactive, ref, watch, onMounted, onBeforeUnmount, nextTick} from "vue";
 import {useAllEmailStore} from "@/store/all-email.js";
 import {useEmailStore} from "@/store/email.js";
 import {useMoveEmails} from "@/composables/useListHandlers.js";
@@ -151,6 +164,18 @@ function onWsMessage(event) {
 const params = reactive({
   timeSort: 0,
 })
+
+// 下钻范围：null = 还在用户列表；{user, accountId} = 选中用户/邮箱（accountId 0 = 全部）
+const scope = ref(null)
+
+function onScopeChange(next) {
+  const wasMounted = !!scope.value
+  scope.value = next
+  if (next && wasMounted) {
+    // 列表已挂载时切换邮箱：刷新成新邮箱的邮件（首次挂载时列表自己加载）
+    nextTick(() => sysEmailScroll.value.refreshList?.())
+  }
+}
 
 const clearParams = reactive({
   subject: '',
@@ -258,6 +283,7 @@ function getEmailList(emailId, size) {
   return allEmailList({
     emailId,
     size,
+    accountId: scope.value?.accountId || 0,
     timeSort: params.timeSort,
     type: search.status || 'all',
     text: search.text,
@@ -280,6 +306,7 @@ function schedulePullLatest() {
 
 // 按当前列表最新 id 拉取之后的新邮件并插入。
 async function pullLatest() {
+  if (!scope.value) return
   const latestId = sysEmailScroll.value.latestEmail?.emailId
 
   if (!latestId && latestId !== 0) {
@@ -308,7 +335,9 @@ async function pullLatest() {
       return
     }
 
+    const accountId = scope.value?.accountId || 0
     for (let email of list) {
+      if (accountId && email.accountId !== accountId) continue
       sysEmailScroll.value.addItem(email)
       await sleep(50)
     }
@@ -363,6 +392,30 @@ async function pullLatest() {
   height: 100%;
   width: 100%;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.scope-wrap {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.scope-wrap.fill {
+  flex: 1;
+  min-height: 0;
+}
+
+.scope-wrap.fill :deep(.admin-scope) {
+  flex: 1;
+  min-height: 0;
+}
+
+.email-scroll-wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
 }
 
 
