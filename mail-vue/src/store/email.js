@@ -2,7 +2,7 @@ import {emailDetail} from '@/request/email.js'
 import { defineStore } from 'pinia'
 import { nextTick } from 'vue'
 import { EmailUnreadEnum } from '@/enums/email-enum.js'
-import { proxyEmailImages, sanitizeEmailHtml } from '@/utils/email-html.js'
+import { proxyEmailImages } from '@/utils/email-html.js'
 
 // deleteIds 暂存集合：deleteIds 是全站「归属变更」信号，同一 tick 内多次直接赋值会
 // 合并成一次 watch 回调，后赋的值盖掉先赋的（F5）。push 时先并入集合再整体赋值，
@@ -104,7 +104,8 @@ export const useEmailStore = defineStore('email', {
                 // 切换账号或删除邮件后，丢弃尚未完成的旧请求。
                 if (controller.signal.aborted) return null
                 if (detail.content) {
-                    detail.content = proxyEmailImages(sanitizeEmailHtml(detail.content), detail.emailId)
+                    // 缓存的 HTML 尚未清理，展示或引用到编辑器时再清理。
+                    detail.content = proxyEmailImages(detail.content, detail.emailId)
                 }
                 if (!detail.attList) detail.attList = []
                 this.details.set(key, detail)
