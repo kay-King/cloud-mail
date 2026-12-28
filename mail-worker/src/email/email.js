@@ -1,3 +1,4 @@
+import { errorDetails } from '../error/error-details';
 import PostalMime from 'postal-mime';
 import emailService from '../service/email-service';
 import accountService from '../service/account-service';
@@ -160,7 +161,7 @@ export async function email(message, env, ctx) {
 				await attService.addAtt({ env }, attachments);
 			}
 		} catch (e) {
-			console.error(e);
+			console.error({ operation: 'attachment.insert', ...errorDetails(e) });
 		}
 
 		emailRow = await emailService.completeReceive({ env }, account ? emailConst.status.RECEIVE : emailConst.status.NOONE, emailRow.emailId);
@@ -205,7 +206,7 @@ export async function email(message, env, ctx) {
 			try {
 				await message.forward(email);
 			} catch (e) {
-				console.error(`转发邮箱 ${email} 失败（${source}）：`, e);
+				console.error({ operation: 'email.forward', source, ...errorDetails(e) });
 				await emailService.notifyForwardFailed({ env }, { address: email, rows: [emailRow], error: e, accountId });
 			}
 
@@ -217,7 +218,7 @@ export async function email(message, env, ctx) {
 		}
 
 	} catch (e) {
-		console.error('邮件接收异常: ', e);
+		console.error({ operation: 'email.receive', ...errorDetails(e) });
 		throw e
 	}
 }
