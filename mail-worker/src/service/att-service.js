@@ -553,9 +553,15 @@ const CATEGORY_EXTS = {
 
 // 顶栏附件搜索：按字段子串匹配（instr 纯子串，不用 LIKE）
 function attSearchCondition(keyword, searchType) {
+	// 发件人同时匹配名字和发件地址，填邮箱地址也能搜到
+	if (searchType === 'sender') {
+		return or(
+			sql`instr(lower(${email.name}), lower(${String(keyword)})) > 0`,
+			sql`instr(lower(${email.sendEmail}), lower(${String(keyword)})) > 0`,
+		);
+	}
 	const fields = {
 		filename: att.filename,
-		sender: email.name,
 		senderAddress: email.sendEmail,
 		subject: email.subject,
 		account: account.email,
