@@ -1,6 +1,5 @@
 import orm from '../entity/orm';
 import { folder } from '../entity/folder';
-import { account } from '../entity/account';
 import user from '../entity/user';
 import { role } from '../entity/role';
 import { t } from '../i18n/i18n';
@@ -76,34 +75,61 @@ const folderService = {
 		const accountId = Number(body.accountId);
 		const name = cleanName(body.name);
 		await getOwnedAccount(c, accountId, userId);
-		// 重名判定不分大小写（上游 3669d91 的唯一索引口径），DB 层另有唯一索引兜底并发
-		// 数量上限（上游 ba88d25）：角色 folderCount 为 0 表示不限，管理员不限；
-		// fork 文件夹按账号分，上限按该用户全部账号的文件夹总数算
-		const owner = await orm(c).select({ email: user.email, folderCount: role.folderCount })
-			.from(user).leftJoin(role, eq(role.roleId, user.type))
-			.where(eq(user.userId, userId)).get();
-		if (owner && owner.email !== c.env.admin && owner.folderCount > 0) {
-			const { total } = await orm(c).select({ total: count() }).from(folder)
-				.innerJoin(account, eq(account.accountId, folder.accountId))
-				.where(eq(account.userId, userId)).get();
-			if (total >= owner.folderCount) {
-				throw new BizError(t('folderLimit'), 403);
-			}
-		}
+		// 重名判定不分大小写（上游 3669d91 的唯一索引口径），DB 层另有唯一索引兜底并发，
+		// 并发撞唯一索引时在下面转成同样的友好错误
 		const dup = await orm(c).select({ folderId: folder.folderId }).from(folder)
 			.where(and(eq(folder.accountId, accountId), sql`${folder.name} COLLATE NOCASE = ${name}`)).get();
 		if (dup) {
 			throw new BizError('同名文件夹已存在', 400);
 		}
-		// sort 取现有最大值 +1（上游口径）：用总数的话删过文件夹后会与现存 sort 重复
-		const { maxSort } = await orm(c).select({ maxSort: sql`COALESCE(MAX(${folder.sort}), -1)` }).from(folder)
-			.where(eq(folder.accountId, accountId)).get();
-		const inserted = await orm(c).insert(folder).values({
-			accountId,
-			name,
-			sort: maxSort + 1,
-		}).returning().get();
-		return inserted;
+		// 数量上限（上游 ba88d25）：角色 folderCount 为 0 表示不限，管理员不限；
+		// fork 文件夹按账号分，上限按该用户全部账号的文件夹总数算（join account 计数）
+		const owner = await orm(c).select({ email: user.email, folderCount: role.folderCount })
+			.from(user).leftJoin(role, eq(role.roleId, user.type))
+			.where(eq(user.userId, userId)).get();
+		const limited = owner && owner.email !== c.env.admin && owner.folderCount > 0;
+		try {
+			if (!limited) {
+				// sort 取现有最大值 +1（上游口径）：用总数的话删过文件夹后会与现存 sort 重复
+				const { maxSort } = await orm(c).select({ maxSort: sql`COALESCE(MAX(${folder.sort}), -1)` }).from(folder)
+					.where(eq(folder.accountId, accountId)).get();
+				return await orm(c).insert(folder).values({
+					accountId,
+					name,
+					sort: maxSort + 1,
+				}).returning().get();
+			}
+			// 上限原子执法（上游手法）：计数与插入同一条 INSERT...SELECT...HAVING，
+			// 并发新建也超不过 folderCount，先查后插的竞态窗口不存在。sort 同样在
+			// 这条语句里取本账号现有最大值 +1（CASE 只挑本账号的行；用户一个文件夹
+			// 都没有时聚合仍返回一行，MAX 为 NULL 走 -1+1=0）。HAVING 不满足时不插
+			// 入、RETURNING 无行，据此报上限错误
+			const row = await c.env.db.prepare(`
+				INSERT INTO folder (account_id, name, sort)
+				SELECT ?, ?, COALESCE(MAX(CASE WHEN folder.account_id = ? THEN folder.sort END), -1) + 1
+				FROM folder
+				JOIN account ON account.account_id = folder.account_id
+				WHERE account.user_id = ?
+				HAVING COUNT(*) < ?
+				RETURNING folder_id, account_id, name, sort, create_time
+			`).bind(accountId, name, accountId, userId, owner.folderCount).first();
+			if (!row) {
+				throw new BizError(t('folderLimit'), 403);
+			}
+			return {
+				folderId: row.folder_id,
+				accountId: row.account_id,
+				name: row.name,
+				sort: row.sort,
+				createTime: row.create_time,
+			};
+		} catch (e) {
+			if (e instanceof BizError) throw e;
+			if (/UNIQUE constraint failed/i.test(e.message || '')) {
+				throw new BizError('同名文件夹已存在', 400);
+			}
+			throw e;
+		}
 	},
 
 	// 改名：同一账号下重名要拦（自己除外）
@@ -197,12 +223,21 @@ const folderService = {
 			inArray(email.emailId, emailIds)
 		)).all();
 		const ownedIds = owned.map(r => r.emailId);
-		// D1 单语句最多 100 个绑定参数，批量移动按 95 分批（上游 move 上限 95 的口径）
+		// 目标文件夹存在校验并进 UPDATE 的 EXISTS 子查询（上游手法）：上面的预检
+		// 之后文件夹被并发删掉时，这条更新整批不落，不留悬空 folder_id；移回收件箱
+		// （folderId=0）没有目标文件夹，不加守卫。分批/过滤语义不变
+		const targetGuard = folderId === 0 ? undefined
+			: sql`EXISTS (SELECT 1 FROM ${folder} WHERE ${folder.folderId} = ${folderId} AND ${folder.accountId} = ${accountId})`;
+		const movedIds = [];
+		// D1 单语句最多 100 个绑定参数，批量移动按 95 分批（上游 move 上限 95 的口径）；
+		// EXISTS 守卫另占 2 个参数，95+2 仍在上限内
 		for (let i = 0; i < ownedIds.length; i += 95) {
-			await orm(c).update(email).set({ folderId })
-				.where(inArray(email.emailId, ownedIds.slice(i, i + 95))).run();
+			const rows = await orm(c).update(email).set({ folderId })
+				.where(and(inArray(email.emailId, ownedIds.slice(i, i + 95)), targetGuard))
+				.returning({ emailId: email.emailId }).all();
+			movedIds.push(...rows.map(r => r.emailId));
 		}
-		return { moved: ownedIds.length, emailIds: ownedIds };
+		return { moved: movedIds.length, emailIds: movedIds };
 	},
 };
 
