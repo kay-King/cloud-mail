@@ -56,10 +56,6 @@ app.put('/att/star', async (c) => {
 	return c.json(result.ok());
 });
 
-	}
-	return c.json(result.ok({ deleted }));
-});
-
 // 单独删除附件：只删选中的行，邮件还在；管理员可删全站的。
 // allCopies=1（仅管理员在全部附件里用）：按存储文件删，同一文件的全部引用行一起删。
 app.delete('/att/delete', async (c) => {
