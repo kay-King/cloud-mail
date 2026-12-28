@@ -309,6 +309,7 @@ const en = {
     tabSent: 'Sent',
     tabMailboxes: 'Addresses',
     tabAttachments: 'Attachments',
+    unread: 'Unread',
     tabUnread: 'Unread',
     tabLastEmail: 'Latest mail',
     tabAttSize: 'Total size',

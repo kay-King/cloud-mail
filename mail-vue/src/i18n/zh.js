@@ -309,6 +309,7 @@ const zh = {
     tabSent: '发件数量',
     tabMailboxes: '邮箱数量',
     tabAttachments: '附件数量',
+    unread: '未读',
     tabUnread: '未读数量',
     tabLastEmail: '最近邮件',
     tabAttSize: '附件总大小',

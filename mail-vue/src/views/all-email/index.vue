@@ -9,9 +9,6 @@
     <emailScroll ref="sysEmailScroll"
                  :get-emailList="getEmailList"
                  :email-delete="allEmailDelete"
-                 :email-move="moveEmails"
-                 :star-add="starAdd"
-                 :star-cancel="starCancel"
                  :show-star="false"
                  :show-unread="true"
                  show-user-info
@@ -27,8 +24,11 @@
                  :type="'all-email'"
 
     >
-
-
+      <template #first>
+        <el-select v-model="statusFilter" class="status-filter" @change="onStatusChange">
+          <el-option v-for="opt in statusOptions" :key="opt.value" :label="opt.label" :value="opt.value"/>
+        </el-select>
+      </template>
     </emailScroll>
     </div>
 
@@ -164,6 +164,25 @@ function jumpContent(email) {
 }
 
 
+const statusFilter = ref('all')
+const statusOptions = computed(() => [
+  {label: t('all'), value: 'all'},
+  {label: t('unread'), value: 'unread'},
+  {label: t('received'), value: 'receive'},
+  {label: t('sent'), value: 'send'},
+  {label: t('selectDeleted'), value: 'delete'},
+  {label: t('noRecipientTitle'), value: 'noone'},
+])
+
+function onStatusChange() {
+  sysEmailScroll.value?.refreshList()
+}
+
+// 顶栏搜索面板选了状态时同步到工具栏下拉
+watch(() => allEmailStore.searchParams.status, status => {
+  if (status) statusFilter.value = status
+})
+
 function getEmailList(emailId, size) {
   const search = allEmailStore.searchParams
   return allEmailList({
@@ -171,7 +190,7 @@ function getEmailList(emailId, size) {
     size,
     accountId: scope.value?.accountId || 0,
     timeSort: params.timeSort,
-    type: search.status || 'all',
+    type: statusFilter.value,
     text: search.text,
     searchType: search.type,
     startDate: search.startDate,
@@ -273,6 +292,10 @@ async function pullLatest() {
 }
 
 
+
+.status-filter {
+  width: 110px;
+}
 </style>
 <style scoped lang="scss">
 .email-list-box {

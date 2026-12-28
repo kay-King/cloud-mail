@@ -446,6 +446,10 @@ const emailService = {
 			conditions.push(eq(email.isDel, emailConst.TRASH));
 		}
 
+		if (type === 'unread') {
+			conditions.push(eq(email.type, emailConst.type.RECEIVE), eq(email.unread, emailConst.unread.UNREAD), eq(email.isDel, isDel.NORMAL));
+		}
+
 		if (type === 'noone') {
 			conditions.push(eq(email.status, emailConst.status.NOONE));
 		}
