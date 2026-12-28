@@ -2,7 +2,6 @@ import orm from '../entity/orm';
 import { sql } from 'drizzle-orm';
 import emailUtils from '../utils/email-utils';
 import {emailConst} from "../const/entity-const";
-import userService from '../service/user-service';
 
 const dbInit = {
 	async init(c) {
@@ -68,7 +67,6 @@ const dbInit = {
 		await this.v3_39DB(c);
 		await this.v3_40DB(c);
 		await this.initCache(c);
-		await userService.initAdmin(c);
 	},
 
 	async initCache(c) {
