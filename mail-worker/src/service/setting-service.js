@@ -36,8 +36,11 @@ function safeJsonParse(value, column) {
 
 const settingService = {
 
-	async refresh(c, cached = c.get?.('setting')) {
-		const settingRow = await orm(c).select().from(setting).get();
+	async refresh(c) {
+		const [settingRow, cached] = await Promise.all([
+			orm(c).select().from(setting).get(),
+			c.env.kv.get(KvConst.SETTING, { type: 'json' })
+		]);
 		for (const col of JSON_COLUMNS) {
 			settingRow[col] = safeJsonParse(settingRow[col], col);
 		}
@@ -359,7 +362,7 @@ const settingService = {
 
 		if (setting?.version !== constant.SETTING_VERSION) {
 			await dbInit.init(c);
-			return this.refresh(c, setting);
+			return this.refresh(c);
 		}
 
 		if (await this.syncAdmin(c, setting)) {
