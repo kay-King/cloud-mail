@@ -1,7 +1,7 @@
 <template>
   <div class="attachments-page" :class="{'with-accounts': admin && scope?.user}" @scroll="onPageScroll">
-    <div class="scope-wrap" :class="{fill: admin && !scope}" v-if="admin">
-      <admin-scope ref="adminScopeRef" count-type="attachment" :all-label="$t('allAttachments')" @change="onScopeChange"/>
+    <div class="scope-wrap" :class="{fill: admin && !scope, 'scope-collapsed': scopeCollapsed}" v-if="admin">
+      <admin-scope ref="adminScopeRef" count-type="attachment" :all-label="$t('allAttachments')" @change="onScopeChange" @collapse-change="scopeCollapsed = $event"/>
     </div>
     <div class="att-content" v-if="!admin || scope">
     <div class="att-header" v-if="!admin">
@@ -182,6 +182,7 @@ const admin = computed(() => props.admin)
 
 // 管理区下钻范围：null = 还在用户列表；{user, accountId} = 选中用户/邮箱（accountId 0 = 全部）
 const scope = ref(null)
+const scopeCollapsed = ref(false)
 
 let keepSearchOnScopeChange = false
 
@@ -867,5 +868,9 @@ async function jumpToEmail(row) {
 
 .att-filter-admin {
   margin-left: 0;
+}
+
+.attachments-page.with-accounts .scope-wrap.scope-collapsed {
+  width: 44px;
 }
 </style>

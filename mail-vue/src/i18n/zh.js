@@ -74,6 +74,8 @@ const zh = {
     sortByTime: '按时间排序',
     deleteSelectedUsers: '删除选中用户',
     back: '返回',
+    collapse: '折叠',
+    expand: '展开',
     copyEmail: '复制邮箱地址',
     chooseContacts: '选择联系人',
     exportMail: '导出邮件',

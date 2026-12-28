@@ -74,6 +74,8 @@ const en = {
     sortByTime: 'Sort by time',
     deleteSelectedUsers: 'Delete selected users',
     back: 'Back',
+    collapse: 'Collapse',
+    expand: 'Expand',
     copyEmail: 'Copy email address',
     chooseContacts: 'Select contacts',
     exportMail: 'Export email',

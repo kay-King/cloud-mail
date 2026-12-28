@@ -1,7 +1,7 @@
 <template>
   <div class="email-list-box" :class="{'with-accounts': scope?.user}">
-    <div class="scope-wrap" :class="{fill: !scope}">
-      <admin-scope count-type="email" :all-label="$t('allMail')" @change="onScopeChange">
+    <div class="scope-wrap" :class="{fill: !scope, 'scope-collapsed': scopeCollapsed}">
+      <admin-scope count-type="email" :all-label="$t('allMail')" @change="onScopeChange" @collapse-change="scopeCollapsed = $event">
 
       </admin-scope>
     </div>
@@ -116,6 +116,7 @@ const params = reactive({
 
 // 下钻范围：null = 还在用户列表；{user, accountId} = 选中用户/邮箱（accountId 0 = 全部）
 const scope = ref(null)
+const scopeCollapsed = ref(false)
 
 function onScopeChange(next) {
   const wasMounted = !!scope.value
@@ -266,6 +267,10 @@ async function pullLatest() {
   }
 }
 
+
+.email-list-box.with-accounts .scope-wrap.scope-collapsed {
+  width: 44px;
+}
 </style>
 <style scoped lang="scss">
 .email-list-box {

@@ -61,15 +61,20 @@
     <!-- 第二级选了用户：邮箱卡片列（照个人区收件箱的账号卡片列，260px 宽，
          父页面把内容排在它右边）；手机上卡片横排滑动 -->
     <template v-else-if="selectedUser">
-      <div class="account-column">
+      <div class="account-column" :class="{collapsed}">
         <div class="account-head">
-          <button class="scope-back" type="button" @click="backToUsers">
+          <button class="scope-back" type="button" @click="backToUsers" :title="$t('back')">
             <Icon icon="fluent:chevron-left-20-regular" width="18" height="18"/>
-            <span>{{ $t('back') }}</span>
+            <span v-if="!collapsed">{{ $t('back') }}</span>
           </button>
-          <span class="account-head-user" :title="selectedUser.email">{{ selectedUser.email }}</span>
+          <span v-if="!collapsed" class="account-head-user" :title="selectedUser.email">{{ selectedUser.email }}</span>
+          <button class="scope-fold" type="button" @click="toggleCollapsed"
+                  :title="collapsed ? $t('expand') : $t('collapse')">
+            <Icon :icon="collapsed ? 'fluent:panel-left-expand-20-regular' : 'fluent:panel-left-contract-20-regular'"
+                  width="18" height="18"/>
+          </button>
         </div>
-        <div class="account-cards">
+        <div class="account-cards" v-if="!collapsed">
           <el-card class="account-item" :class="{'account-item-choose': a.accountId === selectedAccountId}"
                    v-for="a in accounts" :key="a.accountId" @click="chooseAccount(a)">
             <div class="account-email">{{ a.email }}</div>
@@ -114,7 +119,7 @@ const props = defineProps({
   // 「全部」入口的文案（全部邮件 / 全部附件）
   allLabel: {type: String, default: ''},
 })
-const emit = defineEmits(['change'])
+const emit = defineEmits(['change', 'collapse-change'])
 const {t} = useI18n()
 
 const level = ref('users')
@@ -200,6 +205,16 @@ function chooseAccount(a) {
 }
 
 // 外部直接进全部层级（顶栏搜索时用）
+const collapsed = ref(localStorage.getItem('adminScopeCollapsed') === '1')
+
+function toggleCollapsed() {
+  collapsed.value = !collapsed.value
+  localStorage.setItem('adminScopeCollapsed', collapsed.value ? '1' : '0')
+  emit('collapse-change', collapsed.value)
+}
+
+onMounted(() => emit('collapse-change', collapsed.value))
+
 defineExpose({enterAll: chooseAll})
 
 function backToUsers() {
@@ -441,5 +456,31 @@ function backToUsers() {
     margin-left: 8px;
     margin-right: 0;
   }
+}
+
+.scope-fold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.scope-fold:hover {
+  background: var(--el-fill-color-light);
+}
+
+.account-column.collapsed .account-head {
+  flex-direction: column;
+  height: auto;
+  padding: 8px 0;
+  gap: 4px;
 }
 </style>
