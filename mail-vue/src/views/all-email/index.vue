@@ -25,9 +25,19 @@
 
     >
       <template #first>
-        <el-select v-model="statusFilter" class="status-filter" @change="onStatusChange">
-          <el-option v-for="opt in statusOptions" :key="opt.value" :label="opt.label" :value="opt.value"/>
-        </el-select>
+        <el-dropdown trigger="click" placement="bottom-start" @command="onStatusChange">
+          <button class="toolbar-btn">
+            <span>{{ statusOptions.find(o => o.value === statusFilter)?.label }}</span>
+            <Icon icon="fluent:chevron-down-16-regular" width="14" height="14"/>
+          </button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item v-for="opt in statusOptions" :key="opt.value" :command="opt.value">
+                <span>{{ opt.label }}</span>
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </template>
     </emailScroll>
     </div>
@@ -174,7 +184,8 @@ const statusOptions = computed(() => [
   {label: t('noRecipientTitle'), value: 'noone'},
 ])
 
-function onStatusChange() {
+function onStatusChange(value) {
+  statusFilter.value = value
   sysEmailScroll.value?.refreshList()
 }
 
@@ -293,9 +304,6 @@ async function pullLatest() {
 
 
 
-.status-filter {
-  width: 110px;
-}
 </style>
 <style scoped lang="scss">
 .email-list-box {
