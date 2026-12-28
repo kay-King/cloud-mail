@@ -406,6 +406,21 @@ const emailService = {
 		return conditions;
 	},
 
+	// 发件份去重条件：发件份有对应收件份时排除发件份（配对 key 见 allEmailListFilters 注释）
+	sendPairDedupCondition() {
+		return sql`NOT (
+			${email.type} = ${emailConst.type.SEND}
+			AND EXISTS (
+				SELECT 1 FROM ${email} AS r
+				WHERE r.type = ${emailConst.type.RECEIVE}
+				AND r.send_email = ${email.sendEmail}
+				AND r.subject = ${email.subject}
+				AND r.create_time = ${email.createTime}
+				AND r.recipient = ${email.recipient}
+			)
+		)`;
+	},
+
 	allEmailListFilters({ emailId, name, subject, accountEmail, userEmail, accountId, type, timeSort, withCursor = true, text, searchType, startDate, endDate }) {
 		const conditions = [
 			ne(email.status, emailConst.status.SAVING),
@@ -440,17 +455,7 @@ const emailService = {
 		// （极少见，且只影响去重显示，不丢数据）。relation 列已被 References 线程占用，不能复用做配对；
 		// 真修需新增配对列 + 改发信路径，侵入性不合算，先记在这里。
 		if (type !== 'send' && type !== 'receive') {
-			conditions.push(sql`NOT (
-				${email.type} = ${emailConst.type.SEND}
-				AND EXISTS (
-					SELECT 1 FROM ${email} AS r
-					WHERE r.type = ${emailConst.type.RECEIVE}
-					AND r.send_email = ${email.sendEmail}
-					AND r.subject = ${email.subject}
-					AND r.create_time = ${email.createTime}
-					AND r.recipient = ${email.recipient}
-				)
-			)`);
+			conditions.push(this.sendPairDedupCondition());
 		}
 
 		if (userEmail) {
@@ -2225,7 +2230,7 @@ const emailService = {
 			db.select({ userId: account.userId, total: count() }).from(account)
 				.where(eq(account.isDel, isDel.NORMAL)).groupBy(account.userId),
 			db.select({ userId: email.userId, total: count() }).from(email)
-				.where(and(eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING)))
+				.where(and(eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING), this.sendPairDedupCondition()))
 				.groupBy(email.userId),
 			db.select({ userId: att.userId, total: count() }).from(att)
 				.innerJoin(email, eq(att.emailId, email.emailId))
@@ -2258,7 +2263,7 @@ const emailService = {
 			.orderBy(asc(account.sort), asc(account.accountId)).all();
 		const [emailCounts, unreadCounts, attCounts] = await db.batch([
 			db.select({ accountId: email.accountId, total: count() }).from(email)
-				.where(and(eq(email.userId, userId), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING)))
+				.where(and(eq(email.userId, userId), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING), this.sendPairDedupCondition()))
 				.groupBy(email.accountId),
 			db.select({ accountId: email.accountId, total: count() }).from(email)
 				.where(and(eq(email.userId, userId), eq(email.type, emailConst.type.RECEIVE), eq(email.unread, 1), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0)))
