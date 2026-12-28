@@ -14,7 +14,7 @@
       </admin-scope>
     </div>
     <div class="att-content" v-if="!admin || scope">
-    <div class="att-header" v-if="!admin || scope?.user">
+    <div class="att-header" v-if="!admin">
       <div class="att-tabs" v-if="!admin">
         <span class="att-tab" :class="{active: tab === 'all'}" @click="switchTab('all')">{{ $t('allAttachments') }}</span>
         <span class="tab-divider">|</span>
@@ -51,7 +51,13 @@
         {{ $t('deleted') }}
       </el-button>
 
-      <el-select v-model="category" class="att-filter" @change="reload" v-if="!isMobile">
+      <el-input v-if="admin && !isMobile" v-model="keyword" :placeholder="$t('searchAttachments')" clearable
+                class="att-search att-search-admin" @keyup.enter="onSearch" @clear="onSearch">
+        <template #prefix>
+          <Icon icon="fluent:search-20-regular" width="16" height="16"/>
+        </template>
+      </el-input>
+      <el-select v-model="category" class="att-filter" :class="{'att-filter-admin': admin}" @change="reload" v-if="!isMobile">
         <el-option v-for="opt in categoryOptions" :key="opt.value" :label="opt.label" :value="opt.value"/>
       </el-select>
     </div>
@@ -864,4 +870,8 @@ async function jumpToEmail(row) {
   }
 }
 
+
+.att-filter-admin {
+  margin-left: 0;
+}
 </style>
