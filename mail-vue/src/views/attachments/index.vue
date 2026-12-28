@@ -1,11 +1,7 @@
 <template>
   <div class="attachments-page" :class="{'with-accounts': admin && scope?.user}" @scroll="onPageScroll">
     <div class="scope-wrap" :class="{fill: admin && !scope}" v-if="admin">
-      <admin-scope ref="adminScopeRef" count-type="attachment" :all-label="$t('allAttachments')" @change="onScopeChange">
-
-          </el-input>
-        </template>
-      </admin-scope>
+      <admin-scope ref="adminScopeRef" count-type="attachment" :all-label="$t('allAttachments')" @change="onScopeChange"/>
     </div>
     <div class="att-content" v-if="!admin || scope">
     <div class="att-header" v-if="!admin">
