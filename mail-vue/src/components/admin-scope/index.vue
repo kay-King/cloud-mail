@@ -18,7 +18,7 @@
         <slot name="actions"></slot>
       </div>
       <div class="scope-table-wrap">
-        <el-table :data="tableRows" style="width: 100%" @row-click="onRowClick" class="scope-table">
+        <el-table :data="tableRows" v-loading="loadingUsers" style="width: 100%" @row-click="onRowClick" class="scope-table">
           <el-table-column :label="$t('tabEmailAddress')" min-width="220" show-overflow-tooltip>
             <template #default="{row}">
               <span v-if="row.all" class="scope-all-name">{{ allLabel }}</span>
@@ -135,6 +135,7 @@ const filteredUsers = computed(() => {
 
 // 表格第一行固定是「全部」入口（带全站汇总），下面是用户
 const tableRows = computed(() => {
+  if (loadingUsers.value) return []
   const sum = key => users.value.reduce((n, u) => n + (u[key] || 0), 0)
   const maxTime = key => users.value.reduce((m, u) => (u[key] && (!m || u[key] > m) ? u[key] : m), null)
   return [{
@@ -253,6 +254,15 @@ function backToUsers() {
 .scope-table :deep(th.el-table__cell) {
   color: var(--el-text-color-primary);
   font-weight: 600;
+}
+
+.scope-table :deep(th.el-table__cell .cell) {
+  position: relative;
+}
+
+.scope-table :deep(th.el-table__cell .caret-wrapper) {
+  position: absolute;
+  margin-left: 3px;
 }
 
 .scope-unread {
