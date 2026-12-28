@@ -465,54 +465,6 @@ const attService = {
 
 // 单独删除附件：只删 ATT 行（内嵌图不删）；文件对象等最后一个引用删掉时才删
 // deleteAllCopies（仅管理员在全部附件里用）：按存储文件删，同一 key 的全部引用行一起删
-	// 管理员附件清除（照全部邮件的邮件清除）：按文件名/所属邮箱/日期范围匹配删附件行，
-	// 邮件本身不动；无任何条件不删。存储对象由 deleteByIds 在无其他引用时清理。
-	async clearAdmin(c, params, userId) {
-		const { filename, accountEmail, senderName, subject, sendEmail, startTime, endTime, type } = params || {};
-		const right = type === 'left' || type === 'include';
-		const left = type === 'include';
-		const conditions = [eq(att.type, attConst.type.ATT)];
-		let hasCondition = false;
-		if (filename) {
-			conditions.push(like(att.filename, `${left ? '%' : ''}${filename}${right ? '%' : ''}`));
-			hasCondition = true;
-		}
-		if (accountEmail) {
-			conditions.push(like(account.email, `${left ? '%' : ''}${accountEmail}${right ? '%' : ''}`));
-			hasCondition = true;
-		}
-		if (senderName) {
-			conditions.push(like(email.name, `${left ? '%' : ''}${senderName}${right ? '%' : ''}`));
-			hasCondition = true;
-		}
-		if (subject) {
-			conditions.push(like(email.subject, `${left ? '%' : ''}${subject}${right ? '%' : ''}`));
-			hasCondition = true;
-		}
-		if (sendEmail) {
-			conditions.push(like(email.sendEmail, `${left ? '%' : ''}${sendEmail}${right ? '%' : ''}`));
-			hasCondition = true;
-		}
-		if (startTime && endTime) {
-			conditions.push(gte(att.createTime, `${startTime}`));
-			conditions.push(lte(att.createTime, `${endTime}`));
-			hasCondition = true;
-		}
-		if (!hasCondition) return { deleted: 0, rows: [] };
-		const rows = await orm(c).select({ attId: att.attId }).from(att)
-			.innerJoin(account, eq(att.accountId, account.accountId))
-			.innerJoin(email, eq(att.emailId, email.emailId))
-			.where(and(...conditions)).all();
-		let deleted = 0;
-		const allRows = [];
-		for (let i = 0; i < rows.length; i += 90) {
-			const part = await this.deleteByIds(c, rows.slice(i, i + 90).map(r => r.attId), userId, true);
-			deleted += part.deleted || 0;
-			allRows.push(...(part.rows || []));
-		}
-		return { deleted, rows: allRows };
-	},
-
 	async deleteByIds(c, attIds, userId, isAdmin, deleteAllCopies = false) {
 
 		let ids = attIds.map(Number).filter(n => !isNaN(n));

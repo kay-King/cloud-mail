@@ -2,12 +2,7 @@
   <div class="attachments-page" :class="{'with-accounts': admin && scope?.user}" @scroll="onPageScroll">
     <div class="scope-wrap" :class="{fill: admin && !scope}" v-if="admin">
       <admin-scope ref="adminScopeRef" count-type="attachment" :all-label="$t('allAttachments')" @change="onScopeChange">
-        <template #actions>
-          <button class="toolbar-btn" @click="showClear = true">
-            <Icon icon="fluent:broom-20-regular" width="16" height="16"/>
-            <span>{{ $t('clearAttachment') }}</span>
-          </button>
-        </template>
+
         <template #sub-actions>
           <el-input v-model="keyword" :placeholder="$t('searchAttachments')" clearable class="att-search att-search-admin"
                     @keyup.enter="onSearch" @clear="onSearch">
@@ -55,10 +50,7 @@
         <Icon class="icon-huge" icon="hugeicons:delete-02" width="20" height="20"/>
         {{ $t('deleted') }}
       </el-button>
-      <el-button @click="showClear = true" v-if="admin">
-        <Icon icon="fluent:broom-20-regular" width="20" height="20"/>
-        {{ $t('clearAttachment') }}
-      </el-button>
+
       <el-select v-model="category" class="att-filter" @change="reload" v-if="!isMobile">
         <el-option v-for="opt in categoryOptions" :key="opt.value" :label="opt.label" :value="opt.value"/>
       </el-select>
@@ -131,9 +123,7 @@
     <delete-notify-dialog v-model="notifyDialog.visible" :message="notifyDialog.message"
                           @confirm="onNotifyDialogConfirm"/>
     <att-previewer ref="previewerRef" @star-toggled="onPreviewerStarToggled"/>
-    <clear-dialog v-model="showClear" :title="$t('clearAttachment')" :fields="clearFields"
-                  :notify-enabled="isAdminDelNotifyEnabled()" :loading="clearLoading"
-                  @confirm="doClear"/>
+
   </div>
 </template>
 
@@ -145,9 +135,8 @@ import {Icon} from "@iconify/vue";
 import deleteNotifyDialog from "@/components/delete-notify-dialog/index.vue";
 import attPreviewer from "@/components/att-previewer/index.vue";
 import adminScope from "@/components/admin-scope/index.vue";
-import clearDialog from "@/components/clear-dialog/index.vue";
 import Loading from "@/components/loading/index.vue";
-import {attList, attAllList, attStar, attDelete, attClearAdmin} from "@/request/att.js";
+import {attList, attAllList, attStar, attDelete} from "@/request/att.js";
 import {useAttSearchStore} from "@/store/att-search.js";
 import {toUtc} from "@/utils/day.js";
 import {isAdminDelNotifyEnabled} from "@/utils/admin-notify.js";
@@ -360,38 +349,6 @@ function onSearch() {
   searchStart.value = ''
   searchEnd.value = ''
   reload()
-}
-
-// ---- 附件清除 ----
-const showClear = ref(false)
-const clearLoading = ref(false)
-const clearFields = computed(() => [
-  {label: t('fileName'), value: 'filename'},
-  {label: t('ownerEmail'), value: 'accountEmail'},
-  {label: t('sender'), value: 'senderName'},
-  {label: t('subject'), value: 'subject'},
-  {label: t('sendEmailAddress'), value: 'sendEmail'},
-])
-
-function doClear({field, text, type, startTime, endTime, notify, reason}) {
-  if (clearLoading.value) return
-  ElMessageBox.confirm(t('delAllConfirm'), {
-    confirmButtonText: t('confirm'),
-    cancelButtonText: t('cancel'),
-    type: 'warning',
-  }).then(() => {
-    clearLoading.value = true
-    const params = {filename: '', accountEmail: '', senderName: '', subject: '', sendEmail: '',
-      startTime, endTime, type, notify: notify ? 1 : 0, reason}
-    if (text) params[field] = text
-    attClearAdmin(params).then(() => {
-      ElMessage({message: t('clearSuccess'), type: "success", plain: true})
-      showClear.value = false
-      if (scope.value) reload()
-    }).finally(() => {
-      clearLoading.value = false
-    })
-  })
 }
 
 function onSelectionChange(rows) {
@@ -890,23 +847,4 @@ async function jumpToEmail(row) {
   }
 }
 
-.clear-att {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.clear-att .clear-button {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-}
-
-.clear-att .clear-button .el-button {
-  width: 100%;
-}
-
-.clear-att :deep(.el-date-editor.el-input__wrapper) {
-  width: 303px;
-}
 </style>

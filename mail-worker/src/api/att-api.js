@@ -56,18 +56,6 @@ app.put('/att/star', async (c) => {
 	return c.json(result.ok());
 });
 
-// 管理员附件清除：按文件名/所属邮箱/日期范围批量删（照邮件清除）
-app.post('/att/clear', async (c) => {
-	await requireAdmin(c);
-	const body = await c.req.json();
-	const { deleted, rows } = await attService.clearAdmin(c, body, userContext.getUserId(c));
-	if (body.notify && rows.length > 0 && await adminNotifyService.isEnabled(c)) {
-		await adminNotifyService.notifyAttDeleted(c, rows, (body.reason || '').slice(0, 200));
-	}
-	if (rows.length > 0) {
-		const names = [...new Set(rows.map(r => r.filename))];
-		const targetDesc = names.slice(0, 3).join('、') + (names.length > 3 ? `等 ${names.length} 个` : '');
-		await auditService.logFor(c, { action: 'delete_attachment', targetType: 'attachment', targetDesc, detail: '附件清除' });
 	}
 	return c.json(result.ok({ deleted }));
 });

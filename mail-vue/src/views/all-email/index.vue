@@ -2,12 +2,7 @@
   <div class="email-list-box" :class="{'with-accounts': scope?.user}">
     <div class="scope-wrap" :class="{fill: !scope}">
       <admin-scope count-type="email" :all-label="$t('allMail')" @change="onScopeChange">
-        <template #actions>
-          <button class="toolbar-btn" @click="openBathDelete">
-            <Icon icon="fluent:broom-20-regular" width="16" height="16"/>
-            <span>{{ $t('clearEmail') }}</span>
-          </button>
-        </template>
+
       </admin-scope>
     </div>
     <div class="email-scroll-wrap" v-if="scope">
@@ -32,26 +27,11 @@
                  :type="'all-email'"
 
     >
-      <template #first>
-        <button class="toolbar-btn" @click="openBathDelete">
-          <Icon icon="fluent:broom-20-regular" width="16" height="16"/>
-          <span>{{ $t('clearEmail') }}</span>
-        </button>
-      </template>
-      <!-- 顶栏窄了邮件清除被收进 ⋮ 时的菜单项（跟顶栏按钮同一个操作） -->
-      <template #overflow>
-        <el-dropdown-item @click="openBathDelete">
-          <div class="right-dropdown-item more-menu-item">
-            <Icon icon="fluent:broom-20-regular" width="16" height="16"/>
-            <span>{{ $t('clearEmail') }}</span>
-          </div>
-        </el-dropdown-item>
-      </template>
+
+
     </emailScroll>
     </div>
-    <clear-dialog v-model="showBathDelete" :title="$t('clearEmail')" :fields="clearFields"
-                  :notify-enabled="isAdminDelNotifyEnabled()" :loading="clearLoading"
-                  @confirm="batchDelete"/>
+
   </div>
 </template>
 
@@ -60,7 +40,6 @@ import {trimMailSearch} from '@/utils/mail-search.js'
 import {starAdd, starCancel} from "@/request/star.js";
 import emailScroll from "@/components/email-scroll/index.vue"
 import adminScope from "@/components/admin-scope/index.vue"
-import clearDialog from "@/components/clear-dialog/index.vue"
 import {computed, defineOptions, reactive, ref, watch, onMounted, onBeforeUnmount, nextTick} from "vue";
 import {useAllEmailStore} from "@/store/all-email.js";
 import {useEmailStore} from "@/store/email.js";
@@ -69,7 +48,6 @@ import {useUiStore} from "@/store/ui.js";
 import {
   allEmailList,
   allEmailDelete,
-  allEmailBatchDelete,
   allEmailLatest
 } from "@/request/all-email.js";
 import {Icon} from "@iconify/vue";
@@ -94,8 +72,6 @@ const uiStore = useUiStore();
 const allEmailStore = useAllEmailStore();
 const settingStore = useSettingStore();
 const sysEmailScroll = ref({})
-const showBathDelete = ref(false)
-const clearLoading = ref(false)
 let pullTimer = null
 
 onMounted(() => {
@@ -151,12 +127,6 @@ function onScopeChange(next) {
 }
 
 
-const clearFields = computed(() => [
-  {label: t('sender'), value: 'sendName'},
-  {label: t('subject'), value: 'subject'},
-  {label: t('sendEmailAddress'), value: 'sendEmail'},
-  {label: t('toEmail'), value: 'toEmail'},
-])
 
 watch(
   () => allEmailStore.searchParams,
@@ -166,37 +136,6 @@ watch(
   {deep: true}
 )
 
-function openBathDelete() {
-  showBathDelete.value = true
-}
-
-function batchDelete({field, text, type, startTime, endTime, notify, reason}) {
-  if (clearLoading.value) return
-  ElMessageBox.confirm(
-      t('delAllConfirm'),
-      {
-        confirmButtonText: t('confirm'),
-        cancelButtonText: t('cancel'),
-        type: 'warning',
-      }
-  ).then(() => {
-    clearLoading.value = true
-    const params = {sendName: '', subject: '', sendEmail: '', toEmail: '',
-      startTime, endTime, type, notify: notify ? 1 : 0, reason}
-    if (text) params[field] = text
-    allEmailBatchDelete(params).then(() => {
-      ElMessage({
-        message: t('clearSuccess'),
-        type: "success",
-        plain: true
-      })
-      showBathDelete.value = false
-      sysEmailScroll.value.refreshList();
-    }).finally(() => {
-      clearLoading.value = false
-    })
-  })
-}
 
 function rightSearch(type, value) {
   const typeMap = {name: 'sender', user: 'user', account: 'account', subject: 'subject'}

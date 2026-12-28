@@ -8,10 +8,6 @@ export function attAllList(params) {
     return http.get('/att/all', {params})
 }
 
-export function attClearAdmin(params) {
-    return http.post('/att/clear', params)
-}
-
 export function attStar(attIds, isStar) {
     return http.put('/att/star', {attIds, isStar})
 }
