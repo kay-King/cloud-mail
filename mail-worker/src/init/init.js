@@ -861,6 +861,15 @@ const dbInit = {
 			// 仅忽略重复加列，其他错误必须阻止更新设置缓存版本。
 			if (!/duplicate column name: summary\b/i.test(error.message)) throw error;
 		}
+		// 上游 a3c4c73：name/subject 的 NOCASE 索引帮不上 '%词%' 模糊搜索，只增加写入开销，删掉
+		try {
+			await c.env.db.batch([
+				c.env.db.prepare('DROP INDEX IF EXISTS idx_email_name_nocase'),
+				c.env.db.prepare('DROP INDEX IF EXISTS idx_email_subject_nocase')
+			]);
+		} catch (e) {
+			console.warn(`跳过索引：${e.message}`);
+		}
 	},
 
 	async v3_14DB(c) {
@@ -1036,8 +1045,6 @@ const dbInit = {
 				c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_list_account ON email(user_id, account_id, type, is_del, email_id)`),
 				c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_star_user_email ON star(user_id, email_id)`),
 				c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_star_email_user ON star(email_id, user_id)`),
-				c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_name_nocase ON email(name COLLATE NOCASE)`),
-				c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_subject_nocase ON email(subject COLLATE NOCASE)`),
 				c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_to_email_nocase ON email(to_email COLLATE NOCASE)`),
 				c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_send_email_nocase ON email(send_email COLLATE NOCASE)`),
 				c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_noone_id ON email(email_id) WHERE status = 7`),
@@ -1750,7 +1757,6 @@ const dbInit = {
 		  CREATE INDEX IF NOT EXISTS idx_email_list_user ON email(user_id, type, is_del, email_id)
 		`).run();
 		await c.env.db.prepare(`
-		  CREATE INDEX IF NOT EXISTS idx_email_name_nocase ON email(name COLLATE NOCASE)
 		`).run();
 		await c.env.db.prepare(`
 		  CREATE INDEX IF NOT EXISTS idx_email_noone_id ON email(email_id) WHERE status = 7
@@ -1762,7 +1768,6 @@ const dbInit = {
 		  CREATE INDEX IF NOT EXISTS idx_email_send_email_nocase ON email(send_email COLLATE NOCASE)
 		`).run();
 		await c.env.db.prepare(`
-		  CREATE INDEX IF NOT EXISTS idx_email_subject_nocase ON email(subject COLLATE NOCASE)
 		`).run();
 		await c.env.db.prepare(`
 		  CREATE INDEX IF NOT EXISTS idx_email_to_email_nocase ON email(to_email COLLATE NOCASE)

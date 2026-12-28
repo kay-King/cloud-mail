@@ -233,6 +233,9 @@
             <div :class="['email-row', props.type, { 'right-checked': item.rightChecked, 'pressing': item.pressing, 'selected': threePane && item.emailId === emailStore.contentData.email?.emailId, 'swiping': swipeState.dragging && swipeState.emailId === item.emailId }]"
                  :data-checked="item.checked"
                  :style="swipeStyle(item)"
+                 @pointerenter="schedulePrefetch($event, item.emailId)"
+                 @pointerleave="cancelPrefetch"
+                 @pointerdown="cancelPrefetch"
                  @click="jumpDetails(item)"
                  @contextmenu="handleContextmenu($event, item)"
                  @touchstart="onRowTouchStart($event, item)"
@@ -578,8 +581,9 @@
 import {Icon} from "@iconify/vue";
 import skeletonBlock from "@/components/email-scroll/skeleton/index.vue"
 import deleteNotifyDialog from "@/components/delete-notify-dialog/index.vue"
-import {computed, onActivated, reactive, ref, watch, nextTick, onMounted, onUnmounted, useSlots } from "vue";
+import {computed, onActivated, onDeactivated, reactive, ref, watch, nextTick, onMounted, onUnmounted, useSlots } from "vue";
 import {useEmailStore} from "@/store/email.js";
+import {useMailDetail} from '@/composables/useMailDetail.js'
 import {emailExport, downloadExport, emailRestore} from "@/request/email.js";
 import {contactAdd, contactSuggest} from "@/request/contact.js";
 import {avatarLetter} from "@/utils/avatar.js";
@@ -669,6 +673,7 @@ const {t} = useI18n()
 const settingStore = useSettingStore()
 const uiStore = useUiStore();
 const emailStore = useEmailStore();
+const readDetail = useMailDetail()
 const userStore = useUserStore();
 const sidebarStore = useSidebarStore();
 const folderStore = useFolderStore();
@@ -1022,12 +1027,12 @@ useEventListener(window, 'wheel', () => {
 })
 
 async function openReply(email) {
-  const detail = await emailStore.loadDetail(email.emailId).catch(console.error)
+  const detail = await readDetail(email.emailId, props.type === 'all-email')
   if (detail) uiStore.writerRef.openReply(detail)
 }
 
 async function openForward(email) {
-  const detail = await emailStore.loadDetail(email.emailId).catch(console.error)
+  const detail = await readDetail(email.emailId, props.type === 'all-email')
   if (detail) uiStore.writerRef.openForward(detail)
 }
 
@@ -1649,7 +1654,28 @@ function toggleRowChecked(email) {
   email.checked = !email.checked
 }
 
-function jumpDetails(email) {
+// 悬停预取（上游 a3c4c73）：鼠标停在行上 120ms 才拉详情进内存缓存，点开即出正文；
+// 触屏 pointerType 不是 mouse、直接跳过，不受影响；正文只进内存、绝不跨会话存
+let hoverTimer
+function cancelPrefetch() {
+  clearTimeout(hoverTimer)
+}
+function schedulePrefetch(event, id) {
+  cancelPrefetch()
+  if (event.pointerType !== 'mouse' || !id || props.type === 'draft') return
+  const row = event.currentTarget
+  const admin = props.type === 'all-email'
+  hoverTimer = setTimeout(() => {
+    if (!row.isConnected || !row.matches(':hover') || checkedEmailCount.value || dropdownShow.value) return
+    if (!emailStore.cachedDetail(id, admin)) emailStore.loadDetail(id, admin, true).catch(() => {})
+  }, 120)
+}
+watch(() => accountStore.currentAccountId, cancelPrefetch, {flush: 'sync'})
+onDeactivated(cancelPrefetch)
+onUnmounted(cancelPrefetch)
+
+async function jumpDetails(email) {
+  cancelPrefetch()
 
   // 长按勾选后手指抬起会合成一次 click，直接放行会把刚勾上的又取消掉
   if (Date.now() < suppressClickUntil) return;
@@ -1671,6 +1697,12 @@ function jumpDetails(email) {
     return
   }
 
+  // 独立详情页：先把正文拉到再跳（没缓存时有 Loading 提示，不白屏等）；
+  // 三栏阅读栏立即切换选中、正文在栏内加载，不等网络
+  if (props.type !== 'draft' && !threePane.value) {
+    const detail = await readDetail(email.emailId, props.type === 'all-email')
+    if (!detail) return
+  }
   emit('jump', email)
 }
 

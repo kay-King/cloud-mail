@@ -78,7 +78,10 @@ export const useEmailStore = defineStore('email', {
                 ...params,
             }
         },
-        async loadDetail(emailId, admin = false) {
+        cachedDetail(emailId, admin = false) {
+            return this.details.get(detailKey(emailId, admin))
+        },
+        async loadDetail(emailId, admin = false, prefetch = false) {
             const key = detailKey(emailId, admin)
             const cached = this.details.get(key)
             if (cached) {
@@ -88,10 +91,16 @@ export const useEmailStore = defineStore('email', {
                 return cached
             }
             const pending = this.detailRequests.get(key)
-            if (pending) return pending.request
+            if (pending) {
+                // 静默预取失败后用户真点了，正常重试一次（带错误提示）
+                if (pending.prefetch && !prefetch) {
+                    return pending.request.catch(() => this.loadDetail(emailId, admin))
+                }
+                return pending.request
+            }
 
             const controller = new AbortController()
-            const request = emailDetail(emailId, admin, controller.signal).then(detail => {
+            const request = emailDetail(emailId, admin, controller.signal, prefetch).then(detail => {
                 // 切换账号或删除邮件后，丢弃尚未完成的旧请求。
                 if (controller.signal.aborted) return null
                 if (detail.content) {
@@ -107,7 +116,7 @@ export const useEmailStore = defineStore('email', {
             }).finally(() => {
                 if (this.detailRequests.get(key)?.request === request) this.detailRequests.delete(key)
             })
-            this.detailRequests.set(key, {request, controller})
+            this.detailRequests.set(key, {request, controller, prefetch})
             return request
         },
         clearDetails() {

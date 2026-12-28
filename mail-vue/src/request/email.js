@@ -1,8 +1,8 @@
 import http from '@/axios/index.js';
 import { markLocalOp, unmarkLocalOp } from '@/websocket/remote-op.js';
 
-export function emailDetail(emailId, admin = false, signal) {
-    return http.get(admin ? '/allEmail/detail' : '/email/detail', {params: {emailId}, signal})
+export function emailDetail(emailId, admin = false, signal, noMsg = false) {
+    return http.get(admin ? '/allEmail/detail' : '/email/detail', {params: {emailId}, signal, noMsg})
 }
 
 export function emailList(accountId, allReceive, emailId, timeSort, size, type, searchParams = {}, del = 0, spam = 0, folderId) {
