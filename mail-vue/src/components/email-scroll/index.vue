@@ -2352,9 +2352,6 @@ function renderHighlight(value, field) {
     &.all-email {
       height: 132px;
     }
-    .user-info {
-      flex-direction: column;
-    }
     .title-column {
       grid-template-columns: 1fr !important;
       gap: 4px !important;
@@ -2648,11 +2645,10 @@ function renderHighlight(value, field) {
     margin-top: 5px;
     margin-bottom: 2px;
     color: var(--email-scroll-content-color);
-    @media (max-width: 1366px) {
-      flex-direction: column;
-    }
+    row-gap: 2px;
 
     .user, .account {
+      flex: 0 1 auto;
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
