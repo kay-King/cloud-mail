@@ -529,7 +529,7 @@ const zh = {
     brevoTokenList: 'Token 列表',
     optional: '可选',
     subjectInputDesc: '请输入邮件主题',
-    changeSender: '修改发件人',
+    changeSender: '修改发件名',
     send: '发送',
     reply: '回复',
     forward: '转发',
