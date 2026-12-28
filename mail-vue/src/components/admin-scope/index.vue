@@ -217,7 +217,7 @@ function backToUsers() {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 8px;
+  padding: 10px 8px;
   border-bottom: 1px solid var(--el-border-color-lighter);
   cursor: pointer;
   border-radius: 8px;
@@ -244,12 +244,20 @@ function backToUsers() {
   background: var(--el-color-primary);
 }
 
+/* 用户名与统计尽量一行：用户名占满剩余、统计靠右；放不下时统计自动折到第二行靠左 */
 .scope-row-body {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+  row-gap: 2px;
 }
 
 .scope-row-name {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 15px;
   color: var(--el-text-color-primary);
   overflow: hidden;
@@ -268,9 +276,10 @@ function backToUsers() {
 }
 
 .scope-row-meta {
+  flex: 0 0 auto;
   font-size: 13px;
   color: var(--secondary-text-color);
-  margin-top: 3px;
+  white-space: nowrap;
 }
 
 .scope-chevron {

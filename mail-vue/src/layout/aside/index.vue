@@ -173,7 +173,8 @@
                         :class="['folder-sub-item', a.accountId === adminScopeStore.accountId ? 'choose-item' : '']">
             <Icon icon="fluent:mail-20-regular" width="20" height="20" />
             <span class="menu-name" style="margin-left: 16px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" :title="a.email">{{ a.email }}</span>
-            <span class="admin-scope-count">{{ adminScopeStore.countType === 'attachment' ? a.attCount : a.emailCount }}</span>
+            <!-- 邮件模式只留未读徽标（同个人区文件夹），给邮箱地址腾宽度；附件模式显示附件数 -->
+            <span v-if="adminScopeStore.countType === 'attachment'" class="admin-scope-count">{{ a.attCount }}</span>
             <span v-if="adminScopeStore.countType === 'email' && a.unreadCount > 0" class="menu-badge">{{ a.unreadCount > 99 ? '99+' : a.unreadCount }}</span>
           </el-menu-item>
         </el-menu>
