@@ -412,8 +412,9 @@ async function sendSelected() {
 
 async function jumpToEmail(row) {
   const full = await emailInfo(row.emailId)
-  emailStore.applyFullList([full])
-  emailStore.contentData.email = emailStore.toContentEmail(full)
+  // 只把摘要放进 contentData，正文由详情页 loadDetail 拉（内存缓存，不跨会话存）
+  const {content, text, attList, ...summary} = full
+  emailStore.contentData.email = summary
   if (full.isSpam) {
     // 垃圾邮件的附件：走垃圾箱语义（与 spam 视图 jumpContent 一致），删除进回收站、顶栏显示「不是垃圾」
     emailStore.contentData.delType = 'spam'

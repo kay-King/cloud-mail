@@ -11,6 +11,11 @@ function subjectDesc(rows) {
 	return names.join('、') + (rows.length > 3 ? `等 ${rows.length} 封` : '');
 }
 
+app.get('/allEmail/detail', async (c) => {
+	const data = await emailService.detail(c, c.req.query('emailId'), { admin: true });
+	return c.json(result.ok(data));
+});
+
 app.get('/allEmail/list', async (c) => {
 	const data = await emailService.allList(c, c.req.query());
 	return c.json(result.ok(data));

@@ -363,13 +363,32 @@ let senderResizeObserver = null
 const previewerRef = ref(null)
 
 
-const email = computed(() => emailStore.contentData.email || {
-  emailId: 0,
-  attList: [],
-  content: '',
-  text: '',
-  recipient: '[]',
-})
+const summary = computed(() => emailStore.contentData.email)
+// 详情正文只在内存缓存（loadDetail）：独立详情页由路由守卫预载 route.meta.detail，
+// 三栏阅读栏（pane）在这里按选中邮件加载；先用摘要占位渲染头部，正文到了再换上。
+// isStar 不在详情接口里（星标是关联表），从摘要带过来；unread 以摘要的本地状态为准，
+// 避免刚标的已读/未读被详情的旧值盖回去。
+const email = ref(mergeDetail(route.meta.detail))
+function mergeDetail(detail) {
+  const base = summary.value || {}
+  if (!detail) return {...base, emailId: base.emailId || 0, content: '', text: '', attList: [], recipient: base.recipient || '[]'}
+  return {...detail, isStar: base.isStar ?? detail.isStar ?? 0, unread: base.unread ?? detail.unread}
+}
+async function loadCurrentDetail() {
+  const id = summary.value?.emailId
+  if (!id) return
+  if (email.value?.emailId !== id || !email.value?.attList?.length && !email.value?.content && !email.value?.text) {
+    email.value = mergeDetail(null)
+  }
+  try {
+    const detail = await emailStore.loadDetail(id, currentMailbox.value === 'all-mail')
+    if (detail && summary.value?.emailId === id) email.value = mergeDetail(detail)
+  } catch (e) {
+    console.error(e)
+  }
+}
+watch(() => summary.value?.emailId, () => { if (props.pane) loadCurrentDetail() })
+onMounted(() => { if (props.pane) loadCurrentDetail() })
 
 const ccText = computed(() => formateReceive(email.value.cc))
 
@@ -472,9 +491,7 @@ function tryMarkRead() {
   readRequesting = true
   const emailId = current.emailId
   current.unread = EmailUnreadEnum.READ
-  if (emailStore.detailMap[emailId]) {
-    emailStore.detailMap[emailId].unread = EmailUnreadEnum.READ
-  }
+  emailStore.updateCachedEmail(emailId, {unread: EmailUnreadEnum.READ})
   emailStore.markListRead(emailId)
   emailRead([emailId]).finally(() => {
     readRequesting = false
@@ -491,9 +508,7 @@ const handleMarkUnread = () => {
   // 先置标志：详情数据晚到触发的 tryMarkRead 监听会跳过，不再把这封标回已读
   userMarkedUnread = true
   current.unread = EmailUnreadEnum.UNREAD
-  if (emailStore.detailMap[emailId]) {
-    emailStore.detailMap[emailId].unread = EmailUnreadEnum.UNREAD
-  }
+  emailStore.updateCachedEmail(emailId, {unread: EmailUnreadEnum.UNREAD})
   emailStore.markListUnread(emailId)
   emailUnread([emailId]).then(() => {
     sidebarStore.refreshUnread()
@@ -504,8 +519,7 @@ watch(
   () => [
     email.value?.emailId,
     email.value?.content,
-    email.value?.text,
-    emailStore.detailMap[email.value?.emailId]
+    email.value?.text
   ],
   () => tryMarkRead(),
   { flush: 'post' }
@@ -517,7 +531,6 @@ watch(
 )
 
 onMounted(() => {
-  tryMarkRead()
   window.addEventListener('keydown', handleKeyDown);
   senderResizeObserver = new ResizeObserver(() => updateSenderWrap())
   if (sendNameRef.value) senderResizeObserver.observe(sendNameRef.value)
@@ -547,11 +560,13 @@ function handleKeyDown(event) {
   handleBack();
 }
 
-function openReply() {
+async function openReply() {
+  await loadCurrentDetail()
   uiStore.writerRef.openReply(email.value)
 }
 
-function openForward() {
+async function openForward() {
+  await loadCurrentDetail()
   uiStore.writerRef.openForward(email.value)
 }
 

@@ -41,7 +41,7 @@ watch(() => search.searchParams, () => scroll.value.refreshList(), {deep: true})
 const {handleListRead, handleListUnread, handleStarAdd, handleStarCancel} = useListHandlers()
 
 function jumpContent(email) {
-  emailStore.contentData.email = emailStore.toContentEmail(email)
+  emailStore.contentData.email = { ...email }
   emailStore.contentData.delType = 'logic'
   // 星标邮件也要点开即标已读（原来没设，点开不标已读，「有未读时显示」的星标读完也不消失）
   emailStore.contentData.showUnread = true
@@ -53,7 +53,7 @@ function jumpContent(email) {
 }
 
 function getEmailList(emailId, size) {
-  return emailStore.fetchList(full => starList(emailId, size, full, search.searchParams))
+  return starList(emailId, size, search.searchParams)
 }
 
 function cancelStar(email) {

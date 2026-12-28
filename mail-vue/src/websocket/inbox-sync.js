@@ -106,8 +106,6 @@ async function pullLatest() {
     }
 
     if (list.length > 0) {
-      emailStore.applyFullList(list);
-
       for (let email of list) {
 
         email.reqAccountId = accountId;

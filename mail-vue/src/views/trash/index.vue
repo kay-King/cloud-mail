@@ -76,7 +76,7 @@ watch(
 )
 
 function jumpContent(email) {
-  emailStore.contentData.email = emailStore.toContentEmail(email)
+  emailStore.contentData.email = { ...email }
   emailStore.contentData.delType = 'trash'
   emailStore.contentData.showUnread = false
   emailStore.contentData.showStar = false
@@ -90,9 +90,7 @@ function getEmailList(emailId, size) {
   const accountId = accountStore.currentAccountId;
   const allReceive = accountStore.currentAccount.allReceive;
   // type=-1 收发都查，del=1 只查已删除
-  return emailStore.fetchList(full =>
-    emailList(accountId, allReceive, emailId, 0, size, -1, full, search.searchParams, 1)
-  ).then(data => {
+  return emailList(accountId, allReceive, emailId, 0, size, -1, search.searchParams, 1).then(data => {
     data.latestEmail.reqAccountId = accountId;
     data.latestEmail.allReceive = allReceive;
     return data;

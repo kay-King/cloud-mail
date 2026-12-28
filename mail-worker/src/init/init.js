@@ -63,6 +63,7 @@ const dbInit = {
 		await this.v3_36DB(c);
 		await this.v3_37DB(c);
 		await this.v3_38DB(c);
+		await this.v3_39DB(c);
 		await userService.initAdmin(c);
 	},
 
@@ -851,6 +852,17 @@ const dbInit = {
 		}
 	},
 
+	async v3_39DB(c) {
+		// 上游 6df07b0：email.summary 摘要列（列表只读摘要、正文走详情接口）。
+		// NULL=未回填（列表查询时懒回填），空串=已处理无可显示内容。
+		try {
+			await c.env.db.prepare('ALTER TABLE email ADD COLUMN summary TEXT DEFAULT NULL').run();
+		} catch (error) {
+			// 仅忽略重复加列，其他错误必须阻止更新设置缓存版本。
+			if (!/duplicate column name: summary\b/i.test(error.message)) throw error;
+		}
+	},
+
 	async v3_14DB(c) {
 		try {
 			await c.env.db.prepare(`ALTER TABLE setting ADD COLUMN notify_status INTEGER NOT NULL DEFAULT 0;`).run();
@@ -1558,7 +1570,7 @@ const dbInit = {
 			text TEXT,
 			create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
 			is_del INTEGER DEFAULT 0 NOT NULL
-		  , status INTEGER NOT NULL DEFAULT 0, type INTEGER NOT NULL DEFAULT 0, resend_email_id TEXT, message TEXT, message_id TEXT NOT NULL DEFAULT '', relation TEXT NOT NULL DEFAULT '', in_reply_to TEXT NOT NULL DEFAULT '', bcc TEXT NOT NULL DEFAULT '[]', cc TEXT NOT NULL DEFAULT '[]', recipient TEXT NOT NULL DEFAULT '[]', to_email TEXT NOT NULL DEFAULT '', to_name TEXT NOT NULL DEFAULT '', unread INTEGER NOT NULL DEFAULT 0, code TEXT NOT NULL DEFAULT '', sender_email TEXT NOT NULL DEFAULT '', is_spam INTEGER NOT NULL DEFAULT 0, folder_id INTEGER NOT NULL DEFAULT 0, trash_time TEXT)
+		  , status INTEGER NOT NULL DEFAULT 0, type INTEGER NOT NULL DEFAULT 0, resend_email_id TEXT, message TEXT, message_id TEXT NOT NULL DEFAULT '', relation TEXT NOT NULL DEFAULT '', in_reply_to TEXT NOT NULL DEFAULT '', bcc TEXT NOT NULL DEFAULT '[]', cc TEXT NOT NULL DEFAULT '[]', recipient TEXT NOT NULL DEFAULT '[]', to_email TEXT NOT NULL DEFAULT '', to_name TEXT NOT NULL DEFAULT '', unread INTEGER NOT NULL DEFAULT 0, code TEXT NOT NULL DEFAULT '', sender_email TEXT NOT NULL DEFAULT '', is_spam INTEGER NOT NULL DEFAULT 0, folder_id INTEGER NOT NULL DEFAULT 0, trash_time TEXT, summary TEXT)
 		`).run();
 		await c.env.db.prepare(`
 		  CREATE TABLE IF NOT EXISTS star (

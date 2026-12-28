@@ -1021,16 +1021,14 @@ useEventListener(window, 'wheel', () => {
   }
 })
 
-function openReply(email) {
-  const fullEmail = emailStore.detailMap[email.emailId]
-  if (!fullEmail) return
-  uiStore.writerRef.openReply(fullEmail)
+async function openReply(email) {
+  const detail = await emailStore.loadDetail(email.emailId).catch(console.error)
+  if (detail) uiStore.writerRef.openReply(detail)
 }
 
-function openForward(email) {
-  const fullEmail = emailStore.detailMap[email.emailId]
-  if (!fullEmail) return
-  uiStore.writerRef.openForward(fullEmail)
+async function openForward(email) {
+  const detail = await emailStore.loadDetail(email.emailId).catch(console.error)
+  if (detail) uiStore.writerRef.openForward(detail)
 }
 
 function visibleChange(e) {
@@ -2204,7 +2202,7 @@ const highlightField = computed(() => props.searchParams.text?.trim() ? props.se
 function applyHighlight(email) {
   email.nameHtml = renderHighlight(email.name, 'sender');
   email.subjectHtml = renderHighlight(email.subject, 'subject');
-  email.listHtml = renderHighlight(email.listText || email.text, 'content');
+  email.listHtml = renderHighlight(props.type === 'draft' ? email.text : email.summary, 'content');
   email.senderEmailHtml = renderHighlight(email.sendEmail, 'senderAddress');
   email.recipientEmailHtml = renderHighlight(email.receiveEmail?.join(',') || firstRecipient(email), 'recipientAddress');
 }

@@ -52,7 +52,7 @@ watch(
 )
 
 function jumpContent(email) {
-  emailStore.contentData.email = emailStore.toContentEmail(email)
+  emailStore.contentData.email = { ...email }
   emailStore.contentData.delType = 'logic'
   emailStore.contentData.showStar = true
   emailStore.contentData.showReply = true
@@ -72,9 +72,7 @@ function cancelStar(email) {
 function getEmailList(emailId, size) {
   const accountId =  accountStore.currentAccountId;
   const allReceive = accountStore.currentAccount.allReceive;
-  return emailStore.fetchList(full =>
-    emailList(accountId, allReceive, emailId, 0, size, 1, full, sendStore.searchParams)
-  ).then(data => {
+  return emailList(accountId, allReceive, emailId, 0, size, 1, sendStore.searchParams).then(data => {
     data.latestEmail.reqAccountId = accountId;
     data.latestEmail.allReceive = allReceive;
     return data;

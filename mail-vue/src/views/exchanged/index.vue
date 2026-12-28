@@ -65,13 +65,11 @@ function getEmailList(emailId, size) {
   const allReceive = accountStore.currentAccount.allReceive;
   // type=-1：收发都查（服务端 emailListFilters 已支持，回收站同款）；
   // correspondent：发件或收件地址命中对方，来信和自己发给对方的都在一页里
-  return emailStore.fetchList(full =>
-    emailList(accountId, allReceive, emailId, 0, size, -1, full, {type: 'correspondent', text: address.value})
-  )
+  return emailList(accountId, allReceive, emailId, 0, size, -1, {type: 'correspondent', text: address.value})
 }
 
 function jumpContent(email) {
-  emailStore.contentData.email = emailStore.toContentEmail(email)
+  emailStore.contentData.email = { ...email }
   emailStore.contentData.delType = 'logic'
   emailStore.contentData.showStar = true
   emailStore.contentData.showReply = true

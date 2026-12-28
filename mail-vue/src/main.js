@@ -1,4 +1,6 @@
-import {createApp} from 'vue';
+import {useAccountStore} from '@/store/account.js'
+import {useEmailStore} from '@/store/email.js'
+import {createApp, watch} from 'vue';
 import App from './App.vue';
 import router from './router';
 import './style.css';
@@ -27,6 +29,8 @@ try {
 } catch (e) {
     console.error('初始化失败', e)
 }
+// 切换账号（含免密切换）立刻清掉内存里的邮件正文缓存
+watch(() => useAccountStore().currentAccountId, () => useEmailStore().clearDetails(), {flush: 'sync'})
 app.use(router).use(i18n).directive('perm',perm)
 app.config.devtools = true;
 

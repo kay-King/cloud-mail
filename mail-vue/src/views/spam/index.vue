@@ -96,7 +96,7 @@ watch(
 )
 
 function jumpContent(email) {
-  emailStore.contentData.email = emailStore.toContentEmail(email)
+  emailStore.contentData.email = { ...email }
   emailStore.contentData.delType = 'spam'
   // 垃圾箱的邮件也要点开即标已读（原来是 false，点开不标已读，「有未读时显示」的垃圾箱读完也不消失）
   emailStore.contentData.showUnread = true
@@ -111,9 +111,7 @@ function getEmailList(emailId, size) {
   const accountId = accountStore.currentAccountId;
   const allReceive = accountStore.currentAccount.allReceive;
   // type=0 只查收到的，spam=1 只查垃圾
-  return emailStore.fetchList(full =>
-    emailList(accountId, allReceive, emailId, 0, size, 0, full, search.searchParams, 0, 1)
-  ).then(data => {
+  return emailList(accountId, allReceive, emailId, 0, size, 0, search.searchParams, 0, 1).then(data => {
     data.latestEmail.reqAccountId = accountId;
     data.latestEmail.allReceive = allReceive;
     return data;

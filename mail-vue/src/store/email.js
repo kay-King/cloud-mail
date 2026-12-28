@@ -1,3 +1,4 @@
+import {emailDetail} from '@/request/email.js'
 import { defineStore } from 'pinia'
 import { nextTick } from 'vue'
 import { EmailUnreadEnum } from '@/enums/email-enum.js'
@@ -7,6 +8,11 @@ import { proxyEmailImages, sanitizeEmailHtml } from '@/utils/email-html.js'
 // 合并成一次 watch 回调，后赋的值盖掉先赋的（F5）。push 时先并入集合再整体赋值，
 // 下一个 tick 清掉集合（watch 在 flush 里跑，nextTick 在 flush 之后，清集合不影响已赋值的数组）
 const pendingDeleteIds = new Set();
+
+// 详情缓存只在内存里（上游 6df07b0）：正文绝不写 localStorage/IndexedDB 跨会话存，
+// 关掉网页下次打开就是新的（用户 2026-11-20 定）。上限 50 封，LRU 淘汰。
+const DETAIL_LIMIT = 50
+const detailKey = (id, admin) => admin ? 'admin:' + id : 'mail:' + id
 
 export const useEmailStore = defineStore('email', {
     state: () => ({
@@ -30,7 +36,9 @@ export const useEmailStore = defineStore('email', {
         },
         sendScroll: null,
         allEmailScroll: null,
-        detailMap: {},
+        // 正文和进行中的请求只保留在内存中。
+        details: new Map(),
+        detailRequests: new Map(),
         // 各邮箱视图独立的搜索条件（草稿/星标/回收站/垃圾/文件夹，上游 dfe9d91）：
         // key 为视图名或 folder:<id>，互不串扰（以前回收站/文件夹共用收件箱的搜索条件）
         mailboxSearches: {},
@@ -43,11 +51,15 @@ export const useEmailStore = defineStore('email', {
     }),
     persist: {
         pick: ['contentData'],
+        // 正文/附件/摘要不进 localStorage：刷新后靠 emailId 重新拉详情（用户跨会话不缓存邮件正文）
+        omit: ['contentData.email.content', 'contentData.email.text', 'contentData.email.attList', 'contentData.email.summary'],
     },
     actions: {
         // 发归属变更信号：同一 tick 内的多次 push 合并成一个数组发出去，不互相覆盖
         pushDeleteIds(ids) {
             const list = Array.isArray(ids) ? ids : [ids];
+            // 归属变更（删/移/标垃圾等）后内存详情作废，避免打开时看到旧状态（上游 6df07b0 removeDetails）
+            this.removeDetails(list);
             list.forEach(id => pendingDeleteIds.add(id));
             this.deleteIds = [...pendingDeleteIds];
             nextTick(() => pendingDeleteIds.clear());
@@ -66,60 +78,63 @@ export const useEmailStore = defineStore('email', {
                 ...params,
             }
         },
-        fetchList(request) {
-            // 预览与完整列表并行拉取：以前是串行（等预览回来才发完整请求），慢网上等于两倍延迟；
-            // 两者互不依赖，并行后列表照样先出，详情预取也更快到；完整请求失败只记日志，不影响列表显示
-            request(1).then(fullData => {
-                const list = Array.isArray(fullData) ? fullData : fullData?.list
-                this.applyFullList(list)
-            }).catch(e => {
-                console.error(e)
+        async loadDetail(emailId, admin = false) {
+            const key = detailKey(emailId, admin)
+            const cached = this.details.get(key)
+            if (cached) {
+                // 最近打开的邮件移到末尾，优先淘汰最久未访问的正文。
+                this.details.delete(key)
+                this.details.set(key, cached)
+                return cached
+            }
+            const pending = this.detailRequests.get(key)
+            if (pending) return pending.request
+
+            const controller = new AbortController()
+            const request = emailDetail(emailId, admin, controller.signal).then(detail => {
+                // 切换账号或删除邮件后，丢弃尚未完成的旧请求。
+                if (controller.signal.aborted) return null
+                if (detail.content) {
+                    detail.content = proxyEmailImages(sanitizeEmailHtml(detail.content), detail.emailId)
+                }
+                if (!detail.attList) detail.attList = []
+                this.details.set(key, detail)
+                if (this.details.size > DETAIL_LIMIT) this.details.delete(this.details.keys().next().value)
+                return this.details.get(key)
+            }).catch(error => {
+                if (controller.signal.aborted) return null
+                throw error
+            }).finally(() => {
+                if (this.detailRequests.get(key)?.request === request) this.detailRequests.delete(key)
             })
-            return request(0)
+            this.detailRequests.set(key, {request, controller})
+            return request
         },
-        applyFullList(list) {
-            if (!list?.length) return
-            const currentId = this.contentData.email?.emailId
-            for (const item of list) {
-                if (!item?.emailId) continue
-                if (item.content) {
-                    item.content = sanitizeEmailHtml(item.content)
-                    item.content = proxyEmailImages(item.content, item.emailId)
-                }
-                if (!item.attList) item.attList = []
-                // 完整列表可能早于「标已读」返回，避免把本地已读状态盖回未读
-                const prev = this.detailMap[item.emailId]
-                const keepRead = prev?.unread === EmailUnreadEnum.READ
-                    || (currentId === item.emailId && this.contentData.email?.unread === EmailUnreadEnum.READ)
-                if (keepRead) {
-                    item.unread = EmailUnreadEnum.READ
-                }
-                // 正文返回前可能已切换已读/未读或星标，保留当前邮件的本地操作
-                // （上游 d9749ce；只保已读的话，刚标的未读会被完整列表盖回去）
-                if (currentId === item.emailId) {
-                    item.unread = this.contentData.email.unread ?? item.unread
-                    item.isStar = this.contentData.email.isStar ?? item.isStar
-                }
-                this.detailMap[item.emailId] = item
-                if (currentId && item.emailId === currentId) {
-                    this.contentData.email = item
+        clearDetails() {
+            this.details.clear()
+            for (const {controller} of this.detailRequests.values()) controller.abort()
+            this.detailRequests.clear()
+        },
+        removeDetails(ids) {
+            for (const id of (Array.isArray(ids) ? ids : [ids])) {
+                for (const key of [detailKey(id, false), detailKey(id, true)]) {
+                    this.details.delete(key)
+                    this.detailRequests.get(key)?.controller.abort()
+                    this.detailRequests.delete(key)
                 }
             }
         },
-        toContentEmail(email) {
-            const id = email?.emailId
-            if (id && this.detailMap[id]) {
-                if (email.unread != null) this.detailMap[id].unread = email.unread
-                if (email.isStar != null) this.detailMap[id].isStar = email.isStar
-                return this.detailMap[id]
+        // 同一封邮件的摘要、详情和各列表分别缓存，切换星标或标为已读时一并更新。
+        updateCachedEmail(emailId, changes) {
+            for (const admin of [false, true]) {
+                const detail = this.details.get(detailKey(emailId, admin))
+                if (detail) Object.assign(detail, changes)
             }
-            return {
-                ...email,
-                emailId: id || 0,
-                content: '',
-                text: '',
-                attList: [],
-                recipient: email?.recipient || '[]',
+            if (this.contentData.email?.emailId === emailId) Object.assign(this.contentData.email, changes)
+            const scrolls = [this.emailScroll, this.folderScroll, this.starScroll, this.sendScroll, this.allEmailScroll, this.spamScroll]
+            for (const scroll of scrolls) {
+                const item = scroll?.emailList?.find(e => e.emailId === emailId)
+                if (item) Object.assign(item, changes)
             }
         },
         markListRead(emailId) {

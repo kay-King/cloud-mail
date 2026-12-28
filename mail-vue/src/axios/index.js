@@ -83,6 +83,7 @@ http.interceptors.response.use((res) => {
     },
     (error) => {
 
+        if (axios.isCancel(error)) return Promise.reject(error)
         if (error.status === 403) {
             // 发信被拒（无发信权限）不整页重载，写信内容还在（上游 ba88d25）
             if (error.config?.url === '/email/send') {

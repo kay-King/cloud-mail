@@ -1,8 +1,8 @@
 import orm from '../entity/orm';
 import email from '../entity/email';
-import { emailListColumns, emailBriefColumns, EMAIL_LIST_TEXT_LEN } from '../lib/email-list-columns';
+import { emailListColumns } from '../lib/email-list-columns';
 import { attConst, emailConst, isDel, settingConst } from '../const/entity-const';
-import { and, desc, eq, gt, inArray, notInArray, lt, count, asc, sql, ne, or, like, lte, gte } from 'drizzle-orm';
+import { getTableColumns, isNull, and, desc, eq, gt, inArray, notInArray, lt, count, asc, sql, ne, or, like, lte, gte } from 'drizzle-orm';
 import { star } from '../entity/star';
 import { folder } from '../entity/folder';
 import settingService from './setting-service';
@@ -34,8 +34,46 @@ import proxyService from './proxy-service';
 // LIKE 转义：用户输入里的 \ % _ 在 LIKE 里是通配符/转义符，不转义会扩大匹配
 // （搜 100% 会匹配所有含 100 的主题）；配合各 LIKE 子句的 ESCAPE '\' 使用
 const escapeLike = (value) => String(value).replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
+const EMAIL_LIST_TEXT_LEN = 300;
 
 const emailService = {
+
+	toListText(item) {
+		const raw = emailUtils.formatText(item.text) || emailUtils.htmlToListText(item.content);
+		return raw.replace(/\s+/g, ' ').trim().slice(0, EMAIL_LIST_TEXT_LEN);
+	},
+
+	// NULL 表示尚未处理，空字符串表示已处理但没有可显示的内容。
+	async fillMissingSummaries(c, list) {
+		const missing = list.filter(item => item.summary === null);
+		if (!missing.length) return;
+
+		const db = orm(c);
+		const ids = [...new Set(missing.map(item => item.emailId))];
+		const summaries = new Map();
+		// 限制单次正文读取量。并发请求已回填的行直接复用摘要。
+		const batchSize = 10;
+		for (let i = 0; i < ids.length; i += batchSize) {
+			const rows = await db.select({
+				emailId: email.emailId,
+				summary: email.summary,
+				text: sql`CASE WHEN ${email.summary} IS NULL THEN ${email.text} END`,
+				content: sql`CASE WHEN ${email.summary} IS NULL AND trim(coalesce(${email.text}, ''), char(9,10,11,12,13,32,160,8203,8204,8205,8206,8207,65279)) = '' THEN ${email.content} END`
+			}).from(email).where(inArray(email.emailId, ids.slice(i, i + batchSize)));
+
+			const updates = [];
+			for (const row of rows) {
+				const summary = row.summary ?? this.toListText(row);
+				summaries.set(row.emailId, summary);
+				if (row.summary === null) {
+					updates.push(db.update(email).set({ summary })
+						.where(and(eq(email.emailId, row.emailId), isNull(email.summary))));
+				}
+			}
+			if (updates.length) await db.batch(updates);
+		}
+		for (const item of missing) item.summary = summaries.get(item.emailId) ?? '';
+	},
 
 	async list(c, params, userId) {
 
@@ -46,7 +84,6 @@ const emailService = {
 			size,
 			timeSort,
 			allReceive,
-			full,
 			text,
 			searchType,
 			startDate,
@@ -62,7 +99,6 @@ const emailService = {
 		timeSort = Number(timeSort);
 		accountId = Number(accountId);
 		allReceive = Number(allReceive);
-		full = Number(full);
 		// del=1 时只查已删除的邮件（回收站用）
 		del = Number(del) === 1;
 		// spam=1 时只查垃圾邮件（垃圾箱用）；其余视图默认排除垃圾
@@ -85,12 +121,6 @@ const emailService = {
 		if (isNaN(size)) {
 			size = 10;
 		}
-
-		if (isNaN(full)) {
-			full = 1;
-		}
-
-		full = full === 1;
 
 		if (size > 50) {
 			size = 50;
@@ -130,16 +160,16 @@ const emailService = {
 			spam,
 			folderId,
 		});
-		const columns = full ? emailListColumns : emailBriefColumns;
 
 		const query = orm(c)
 			.select({
-				...columns,
+				...emailListColumns,
 				starId: star.starId,
 				// 列表回形针标识：只算真正附件（type=ATT），正文内嵌图不算
 				hasAttachment: sql`EXISTS (SELECT 1 FROM ${att} WHERE ${att.emailId} = ${email.emailId} AND ${att.type} = ${attConst.type.ATT})`.as('hasAttachment'),
-				// 列表图片标识：正文有内嵌图（type=EMBED）时显示；正文引用了站内存放的图片也算（补历史漏记的内嵌图记录）
-				hasInlineImage: sql`(EXISTS (SELECT 1 FROM ${att} WHERE ${att.emailId} = ${email.emailId} AND ${att.type} = ${attConst.type.EMBED}) OR ${email.content} LIKE '%attachments/%')`.as('hasInlineImage')
+				// 列表图片标识：正文有内嵌图（type=EMBED）时显示。不再 OR 正文 LIKE '%attachments/%'
+				// 补历史漏记——那要逐行读 content 大字段，正是上游 6df07b0 要省掉的开销
+				hasInlineImage: sql`EXISTS (SELECT 1 FROM ${att} WHERE ${att.emailId} = ${email.emailId} AND ${att.type} = ${attConst.type.EMBED})`.as('hasInlineImage')
 			})
 			.from(email)
 			.leftJoin(
@@ -186,17 +216,13 @@ const emailService = {
 			.orderBy(desc(email.emailId)).limit(1).get();
 
 		let [list, totalRow, latestEmail] = await Promise.all([listQuery, totalQuery, latestEmailQuery]);
+		await this.fillMissingSummaries(c, list);
 
 		list = list.map(item => ({
 			...item,
 			isStar: item.starId != null ? 1 : 0
 		}));
 
-		if (full) {
-			await this.emailAddAtt(c, list);
-		} else {
-			this.applyListText(list);
-		}
 
 		if (!latestEmail) {
 			latestEmail = {
@@ -216,7 +242,7 @@ const emailService = {
 			throw new BizError('邮件不存在', 404);
 		}
 		const row = await orm(c).select({
-			...emailListColumns,
+			...getTableColumns(email),
 			starId: star.starId,
 		}).from(email)
 			.leftJoin(
@@ -238,22 +264,27 @@ const emailService = {
 		}
 
 		row.isStar = row.starId != null ? 1 : 0;
-		await this.emailAddAtt(c, [row]);
+		row.attList = await attService.selectByEmailIds(c, [emailId]);
 		return row;
 	},
 
-	toListText(item) {
-		const raw = emailUtils.formatText(item.text) || emailUtils.htmlToListText(item.content);
-		return raw.replace(/\s+/g, ' ').trim().slice(0, EMAIL_LIST_TEXT_LEN);
-	},
-
-	applyListText(list) {
-		for (const item of list) {
-			item.listText = this.toListText(item);
-			delete item.text;
-			delete item.content;
-		}
-		return list;
+	// 个人详情限制邮件归属和可见状态，管理端由 all-email:query 权限独立授权。
+	// fork 回收站 is_del=1（isDel.DELETE），详情要能打开回收站邮件，故 NORMAL/DELETE 都放行。
+	async detail(c, id, { userId, admin = false }) {
+		const emailId = Number(id);
+		if (!Number.isSafeInteger(emailId) || emailId <= 0) throw new BizError(t('mailNotFound'), 404);
+		const db = orm(c);
+		const match = eq(email.emailId, emailId);
+		const item = admin
+			? await db.select().from(email).where(and(match, ne(email.status, emailConst.status.SAVING))).get()
+			: await db.select(getTableColumns(email)).from(email)
+				.innerJoin(account, eq(account.accountId, email.accountId))
+				.where(and(match, eq(email.userId, userId), eq(account.userId, userId),
+					eq(account.isDel, isDel.NORMAL), inArray(email.isDel, [isDel.NORMAL, isDel.DELETE])))
+				.get();
+		if (!item) throw new BizError(t('mailNotFound'), 404);
+		item.attList = await attService.selectByEmailIds(c, [emailId]);
+		return item;
 	},
 
 	// 时间范围先通过窄索引筛出 ID，避免逐行读取大字段之后的 create_time。
@@ -627,7 +658,7 @@ const emailService = {
 
 	receive(c, params, cidAttList, r2domain) {
 		params.content = this.imgReplace(params.content, cidAttList, r2domain)
-		return orm(c).insert(email).values({ ...params }).returning().get();
+		return orm(c).insert(email).values({ ...params, summary: this.toListText(params) }).returning().get();
 	},
 
 	normalizeAddressList(value) {
@@ -1088,6 +1119,7 @@ const emailService = {
 			await userService.incrUserSendCount(c, deliveredCount, userId);
 		}
 
+		emailData.summary = this.toListText(emailData);
 		const emailResult = await orm(c).insert(email).values(emailData).returning().get();
 
 		if (imageDataList.length > 0) {
@@ -2003,10 +2035,7 @@ const emailService = {
 			.orderBy(desc(email.emailId))
 			.limit(50);
 
-		await this.emailAddAtt(c, list);
-		for (const item of list) {
-			item.listText = this.toListText(item);
-		}
+		await this.fillMissingSummaries(c, list);
 		return list;
 	},
 
@@ -2088,12 +2117,11 @@ const emailService = {
 
 	async allList(c, params) {
 
-		let { emailId, size, name, subject, accountEmail, userEmail, type, timeSort, full, text, searchType, startDate, endDate } = params;
+		let { emailId, size, name, subject, accountEmail, userEmail, type, timeSort, text, searchType, startDate, endDate } = params;
 
 		size = Number(size);
 		emailId = Number(emailId) || 0;
 		timeSort = Number(timeSort);
-		full = Number(full);
 
 		if (type === undefined) {
 			type = 'receive';
@@ -2107,26 +2135,19 @@ const emailService = {
 			size = 50;
 		}
 
-		if (isNaN(full)) {
-			full = 1;
-		}
-
-		full = full === 1;
-
 		const filters = this.allEmailListFilters({ emailId, name, subject, accountEmail, userEmail, type, timeSort, text, searchType, startDate, endDate });
 		const countFilters = this.allEmailListFilters({ emailId, name, subject, accountEmail, userEmail, type, timeSort, text, searchType, startDate, endDate, withCursor: false });
 		const searchUser = Boolean(text?.trim() && searchType === 'user');
-		const columns = full ? emailListColumns : emailBriefColumns;
 
 		const listWhere = and(...filters);
 		const countWhere = and(...countFilters);
 		const query = orm(c).select({
-			...columns,
+			...emailListColumns,
 			userEmail: user.email,
 			// 列表回形针标识：只算真正附件（type=ATT），正文内嵌图不算
 			hasAttachment: sql`EXISTS (SELECT 1 FROM ${att} WHERE ${att.emailId} = ${email.emailId} AND ${att.type} = ${attConst.type.ATT})`.as('hasAttachment'),
 			// 列表图片标识：正文有内嵌图（type=EMBED）时显示；正文引用了站内存放的图片也算（补历史漏记的内嵌图记录）
-			hasInlineImage: sql`(EXISTS (SELECT 1 FROM ${att} WHERE ${att.emailId} = ${email.emailId} AND ${att.type} = ${attConst.type.EMBED}) OR ${email.content} LIKE '%attachments/%')`.as('hasInlineImage'),
+			hasInlineImage: sql`EXISTS (SELECT 1 FROM ${att} WHERE ${att.emailId} = ${email.emailId} AND ${att.type} = ${attConst.type.EMBED})`.as('hasInlineImage'),
 			// 同一批发送的副本数（发件份 + 收件份）：>1 时列表显示副本标志
 			pairCount: sql`(SELECT COUNT(*) FROM ${email} AS p
 				WHERE p.send_email = ${email.sendEmail}
@@ -2164,12 +2185,7 @@ const emailService = {
 			.orderBy(desc(email.emailId)).limit(1).get();
 
 		let [list, totalRow, latestEmail] = await Promise.all([listQuery, totalQuery, latestEmailQuery]);
-
-		if (full) {
-			await this.emailAddAtt(c, list);
-		} else {
-			this.applyListText(list);
-		}
+		await this.fillMissingSummaries(c, list);
 
 		if (!latestEmail) {
 			latestEmail = {
@@ -2190,7 +2206,7 @@ const emailService = {
 			...emailListColumns,
 			userEmail: user.email,
 			hasAttachment: sql`EXISTS (SELECT 1 FROM ${att} WHERE ${att.emailId} = ${email.emailId} AND ${att.type} = ${attConst.type.ATT})`.as('hasAttachment'),
-			hasInlineImage: sql`(EXISTS (SELECT 1 FROM ${att} WHERE ${att.emailId} = ${email.emailId} AND ${att.type} = ${attConst.type.EMBED}) OR ${email.content} LIKE '%attachments/%')`.as('hasInlineImage'),
+			hasInlineImage: sql`EXISTS (SELECT 1 FROM ${att} WHERE ${att.emailId} = ${email.emailId} AND ${att.type} = ${attConst.type.EMBED})`.as('hasInlineImage'),
 			// 同一批发送的副本数（发件份 + 收件份）：>1 时列表显示副本标志
 			pairCount: sql`(SELECT COUNT(*) FROM ${email} AS p
 				WHERE p.send_email = ${email.sendEmail}
@@ -2208,29 +2224,11 @@ const emailService = {
 			.orderBy(desc(email.emailId))
 			.limit(50);
 
-		await this.emailAddAtt(c, list);
-		for (const item of list) {
-			item.listText = this.toListText(item);
-		}
+		await this.fillMissingSummaries(c, list);
 		return list;
 	},
 
-	async emailAddAtt(c, list) {
-
-		const emailIds = list.map(item => item.emailId);
-
-		if (emailIds.length > 0) {
-
-			const attList = await attService.selectByEmailIds(c, emailIds);
-
-			list.forEach(emailRow => {
-				const atts = attList.filter(attRow => attRow.emailId === emailRow.emailId);
-				emailRow.attList = atts;
-			});
-		}
-
-	},
-
+	// 管理员恢复账号数据时只恢复逻辑删除的邮件，用户移入回收站的邮件仍由用户处理。
 	async restoreByUserId(c, userId) {
 		await orm(c).update(email).set({ isDel: isDel.NORMAL }).where(eq(email.userId, userId)).run();
 	},

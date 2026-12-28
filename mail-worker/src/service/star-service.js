@@ -4,10 +4,9 @@ import emailService from './email-service';
 import BizError from '../error/biz-error';
 import { and, desc, eq, lt, sql, inArray } from 'drizzle-orm';
 import email from '../entity/email';
-import { emailListColumns, emailBriefColumns } from '../lib/email-list-columns';
+import { emailListColumns } from '../lib/email-list-columns';
 import { attConst, isDel } from '../const/entity-const';
 import { att } from '../entity/att';
-import attService from "./att-service";
 import { t } from '../i18n/i18n'
 const starService = {
 
@@ -43,20 +42,18 @@ const starService = {
 	},
 
 	async list(c, params, userId) {
-		let { emailId, size, full } = params;
+		let { emailId, size } = params;
 		emailId = Number(emailId) || 0;
 		size = Number(size);
-		full = Number(full) === 1;
-		const columns = full ? emailListColumns : emailBriefColumns;
 
 		const list = await orm(c).select({
 			isStar: sql`1`.as('isStar'),
 			starId: star.starId,
+			...emailListColumns,
 			// 列表回形针标识：只算真正附件（type=ATT），正文内嵌图不算
 			hasAttachment: sql`EXISTS (SELECT 1 FROM ${att} WHERE ${att.emailId} = ${email.emailId} AND ${att.type} = ${attConst.type.ATT})`.as('hasAttachment'),
-			// 列表图片标识：正文有内嵌图（type=EMBED）时显示；正文引用了站内存放的图片也算（补历史漏记的内嵌图记录）
-			hasInlineImage: sql`(EXISTS (SELECT 1 FROM ${att} WHERE ${att.emailId} = ${email.emailId} AND ${att.type} = ${attConst.type.EMBED}) OR ${email.content} LIKE '%attachments/%')`.as('hasInlineImage'),
-			...columns
+			// 列表图片标识：正文有内嵌图（type=EMBED）时显示（不再读 content 补历史漏记，见 email-service）
+			hasInlineImage: sql`EXISTS (SELECT 1 FROM ${att} WHERE ${att.emailId} = ${email.emailId} AND ${att.type} = ${attConst.type.EMBED})`.as('hasInlineImage')
 		}).from(star)
 			.leftJoin(email, eq(email.emailId, star.emailId))
 			.where(
@@ -70,20 +67,7 @@ const starService = {
 			.limit(size)
 			.all();
 
-		if (full) {
-			const emailIds = list.map(item => item.emailId);
-			const attsList = await attService.selectByEmailIds(c, emailIds);
-			list.forEach(emailRow => {
-				emailRow.attList = attsList.filter(attsRow => attsRow.emailId === emailRow.emailId);
-			});
-		} else {
-			list.forEach(emailRow => {
-				emailRow.listText = emailService.toListText(emailRow);
-				delete emailRow.text;
-				delete emailRow.content;
-			});
-		}
-
+		await emailService.fillMissingSummaries(c, list);
 		return { list };
 	},
 	async removeByEmailIds(c, emailIds) {

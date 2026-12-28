@@ -17,6 +17,6 @@ export function starCancel(emailId) {
     })
 }
 
-export function starList(emailId, size, full, {type: searchType, text, startDate, endDate} = {}) {
-    return http.get('/star/list', {params: {emailId, size, full, searchType, text, startDate, endDate}})
+export function starList(emailId, size, {type: searchType, text, startDate, endDate} = {}) {
+    return http.get('/star/list', {params: {emailId, size, searchType, text, startDate, endDate}})
 }
