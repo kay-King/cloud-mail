@@ -2774,7 +2774,7 @@ function renderHighlight(value, field) {
         gap: 5px;
         grid-template-columns: auto auto 1fr;
         /* 发件人名字加大加粗（照手机邮箱 App 的列表样式，未读时外层再加粗到 700） */
-        font-size: 17px;
+        font-size: 18px;
         font-weight: 600;
         /* 电脑端（鼠标设备）名字恢复之前样式，不加大加粗；未读时继承外层 bold */
         @media (pointer: fine) {
@@ -2879,7 +2879,7 @@ function renderHighlight(value, field) {
         white-space: nowrap;
         text-overflow: ellipsis;
         min-width: 0;
-        font-size: 15px;
+        font-size: 14px;
         font-weight: 500;
         color: var(--el-text-color-primary);
       }
