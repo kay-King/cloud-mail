@@ -401,7 +401,7 @@
               </div>
             </template>
           </el-dropdown-item>
-          <el-dropdown-item v-if="['email','star','spam'].includes(props.type) && rightClickEmail.type === 0 && rightClickEmail.unread === EmailUnreadEnum.UNREAD" @click="emailRead(rightClickEmail.emailId)" >
+          <el-dropdown-item v-if="['email','star','spam','folder'].includes(props.type) && rightClickEmail.type === 0 && rightClickEmail.unread === EmailUnreadEnum.UNREAD" @click="emailRead(rightClickEmail.emailId)" >
             <template #default>
               <div class="right-dropdown-item">
                 <Icon icon="fluent:mail-read-20-regular" width="20" height="20" />
@@ -409,7 +409,7 @@
               </div>
             </template>
           </el-dropdown-item>
-          <el-dropdown-item v-if="['email','star','spam'].includes(props.type) && rightClickEmail.type === 0 && rightClickEmail.unread === EmailUnreadEnum.READ" @click="emailUnread(rightClickEmail.emailId)" >
+          <el-dropdown-item v-if="['email','star','spam','folder'].includes(props.type) && rightClickEmail.type === 0 && rightClickEmail.unread === EmailUnreadEnum.READ" @click="emailUnread(rightClickEmail.emailId)" >
             <template #default>
               <div class="right-dropdown-item">
                 <Icon icon="fluent:mail-unread-20-regular" width="20" height="20" />
@@ -417,7 +417,7 @@
               </div>
             </template>
           </el-dropdown-item>
-          <el-dropdown-item v-if="['email','star'].includes(props.type) && rightClickEmail.type === 0" @click="openReply(rightClickEmail)">
+          <el-dropdown-item v-if="['email','star','folder'].includes(props.type) && rightClickEmail.type === 0" @click="openReply(rightClickEmail)">
             <template #default>
               <div class="right-dropdown-item">
                 <Icon icon="fluent:arrow-reply-20-regular" width="20" height="20"  />
@@ -425,7 +425,7 @@
               </div>
             </template>
           </el-dropdown-item>
-          <el-dropdown-item v-if="['email','send', 'star'].includes(props.type)" @click="openForward(rightClickEmail)">
+          <el-dropdown-item v-if="['email','send', 'star', 'folder'].includes(props.type)" @click="openForward(rightClickEmail)">
             <template #default>
               <div class="right-dropdown-item">
                 <Icon icon="fluent:arrow-forward-20-regular" width="20" height="20"  />
@@ -433,7 +433,7 @@
               </div>
             </template>
           </el-dropdown-item>
-          <el-dropdown-item v-if="['email','send', 'star'].includes(props.type)" @click="starChange(rightClickEmail)">
+          <el-dropdown-item v-if="['email','send', 'star', 'folder'].includes(props.type)" @click="starChange(rightClickEmail)">
             <template #default>
               <div class="right-dropdown-item">
                 <Icon icon="fluent:star-20-regular" width="20" height="20"/>
@@ -441,7 +441,7 @@
               </div>
             </template>
           </el-dropdown-item>
-          <el-dropdown-item v-if="['email'].includes(props.type) && rightClickEmail.type === 0" @click="rightSpam(rightClickEmail.emailId)">
+          <el-dropdown-item v-if="['email','folder'].includes(props.type) && rightClickEmail.type === 0" @click="rightSpam(rightClickEmail.emailId)">
             <template #default>
               <div class="right-dropdown-item">
                 <Icon icon="hugeicons:mail-block-01" class="icon-huge icon-spam-badge" width="20" height="20" />
