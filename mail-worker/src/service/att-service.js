@@ -2,7 +2,7 @@ import orm from '../entity/orm';
 import { att } from '../entity/att';
 import { email } from '../entity/email';
 import { account } from '../entity/account';
-import { and, eq, isNull, inArray, desc, like, or, sql, gte, lte } from 'drizzle-orm';
+import { and, eq, isNull, inArray, desc, asc, like, or, sql, gte, lte } from 'drizzle-orm';
 import r2Service from './r2-service';
 import attCrypto from './att-crypto';
 import BizError from '../error/biz-error';
@@ -400,7 +400,7 @@ const attService = {
 	// 不要在这里加第二个聚合函数（会破坏该规则），也不要换成子查询 join（改动大、收益小）。
 	async listAllAdmin(c, params, userId) {
 
-		let { num, size, keyword, searchType, startDate, endDate, category, accountId } = params;
+		let { num, size, keyword, searchType, startDate, endDate, category, accountId, sort } = params;
 
 		size = Number(size);
 		num = Number(num);
@@ -452,7 +452,7 @@ const attService = {
 			.leftJoin(account, eq(att.accountId, account.accountId))
 			.where(where)
 			.groupBy(att.key)
-			.orderBy(desc(sql`MAX(${att.attId})`))
+			.orderBy(sort === 'sizeDesc' ? desc(sql`MAX(${att.size})`) : sort === 'sizeAsc' ? asc(sql`MAX(${att.size})`) : desc(sql`MAX(${att.attId})`))
 			.limit(size).offset((num - 1) * size).all();
 
 		const totalRow = await orm(c).select({ total: sql`COUNT(DISTINCT ${att.key})` })

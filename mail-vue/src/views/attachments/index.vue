@@ -47,6 +47,11 @@
           <Icon icon="fluent:search-20-regular" width="16" height="16"/>
         </template>
       </el-input>
+      <el-select v-if="admin && !isMobile" v-model="sortBy" class="att-sort" @change="reload">
+        <el-option :label="$t('sortLatest')" value="latest"/>
+        <el-option :label="$t('sortSizeDesc')" value="sizeDesc"/>
+        <el-option :label="$t('sortSizeAsc')" value="sizeAsc"/>
+      </el-select>
       <el-select v-model="category" class="att-filter" :class="{'att-filter-admin': admin}" @change="reload" v-if="!isMobile">
         <el-option v-for="opt in categoryOptions" :key="opt.value" :label="opt.label" :value="opt.value"/>
       </el-select>
@@ -219,6 +224,7 @@ function onScopeChange(next) {
 const tab = ref('all')
 const keyword = ref('')
 const category = ref('all')
+const sortBy = ref('latest')
 const list = ref([])
 const total = ref(0)
 const loading = ref(true)
@@ -330,6 +336,7 @@ function fetchList(append = false) {
     category: category.value,
     star: tab.value === 'fav' ? 1 : 0,
     accountId: admin.value ? (scope.value?.accountId || 0) : 0,
+    sort: sortBy.value,
   }).then(data => {
     const rows = data.list || []
     total.value = data.total || 0
@@ -884,5 +891,9 @@ async function jumpToEmail(row) {
   cursor: pointer;
   color: var(--el-text-color-regular);
   flex-shrink: 0;
+}
+
+.att-sort {
+  width: 110px;
 }
 </style>
