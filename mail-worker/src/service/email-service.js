@@ -2136,8 +2136,9 @@ const emailService = {
 		}).where(eq(email.resendEmailId, resendEmailId)).returning().get();
 	},
 
-	async selectUserEmailCountList(c, userIds, type, del = isDel.NORMAL) {
-		const result = await orm(c)
+	// 用户管理页计数（fork 口径：正常数排除垃圾，回收站数单独传 TRASH）
+	userEmailCountQuery(db, userIds, type, del = isDel.NORMAL) {
+		return db
 			.select({
 				userId: email.userId,
 				count: count(email.emailId)
@@ -2151,7 +2152,6 @@ const emailService = {
 				del === isDel.NORMAL ? eq(email.isSpam, 0) : undefined,
 				))
 			.groupBy(email.userId);
-		return result;
 	},
 
 	async allList(c, params) {

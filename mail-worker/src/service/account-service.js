@@ -205,8 +205,8 @@ const accountService = {
 		// account 行不在这里删：与 user 行在 userService.physicsDelete 最后同批删除，避免用户删失败时邮箱地址已被释放（上游 11d3dee）
 	},
 
-	async selectUserAccountCountList(c, userIds, del = isDel.NORMAL) {
-		const result = await orm(c)
+	userAccountCountQuery(db, userIds, del = isDel.NORMAL) {
+		return db
 			.select({
 				userId: account.userId,
 				count: count(account.accountId)
@@ -216,8 +216,7 @@ const accountService = {
 				inArray(account.userId, userIds),
 				eq(account.isDel, del)
 			))
-			.groupBy(account.userId)
-		return result;
+			.groupBy(account.userId);
 	},
 
 	async countUserAccount(c, userId) {
