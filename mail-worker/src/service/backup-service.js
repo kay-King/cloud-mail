@@ -348,7 +348,7 @@ const backupService = {
 		// 备份失败提醒的节流标记（backup-fail-notify-last:）写回会吞掉当天的失败提醒。
 		// 附件加密钥匙（att-current-key:/att-key-history:）必须保留：KV 里唯一不可再生的东西；
 		// setting: 缓存也保留（恢复末尾 refresh() 会按恢复后的设置表重写它）。
-		const skipKvPrefixes = [KvConst.AUTH_INFO, KvConst.PUBLIC_KEY, KvConst.SEND_DAY_COUNT, KvConst.ANALYSIS_ECHARTS];
+		const skipKvPrefixes = [KvConst.AUTH_INFO, 'public_key:', KvConst.SEND_DAY_COUNT, KvConst.ANALYSIS_ECHARTS];
 		let kvCount = 0;
 		for (const [key, value] of Object.entries(backup.kv)) {
 			if (value === null || value === undefined) continue;
