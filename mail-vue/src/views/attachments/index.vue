@@ -131,37 +131,9 @@
     <delete-notify-dialog v-model="notifyDialog.visible" :message="notifyDialog.message"
                           @confirm="onNotifyDialogConfirm"/>
     <att-previewer ref="previewerRef" @star-toggled="onPreviewerStarToggled"/>
-    <!-- 附件清除（照全部邮件的邮件清除）：按文件名/所属邮箱/日期范围批量删，邮件本身不动 -->
-    <el-dialog v-model="showClear" :title="$t('clearAttachment')" width="335" append-to-body @closed="closedClear">
-      <div class="clear-att">
-        <el-input v-model="clearParams.filename" :placeholder="$t('fileName')" @keyup.enter="doClear"/>
-        <el-input v-model="clearParams.accountEmail" :placeholder="$t('ownerEmail')" @keyup.enter="doClear"/>
-        <el-input v-model="clearParams.senderName" :placeholder="$t('sender')" @keyup.enter="doClear"/>
-        <el-input v-model="clearParams.subject" :placeholder="$t('subject')" @keyup.enter="doClear"/>
-        <el-input v-model="clearParams.sendEmail" :placeholder="$t('sendEmailAddress')" @keyup.enter="doClear"/>
-        <el-date-picker popper-class="my-date-picker"
-                        v-model="clearTime"
-                        type="daterange"
-                        :teleported="false"
-                        unlink-panels
-                        :range-separator="t('to')"
-                        size="default"
-        />
-        <template v-if="isAdminDelNotifyEnabled()">
-          <el-checkbox v-model="clearParams.notify">{{ $t('notifyUser') }}</el-checkbox>
-          <el-input v-if="clearParams.notify" v-model="clearParams.reason" type="textarea" :rows="2" :maxlength="200"
-                    :placeholder="$t('deleteReason')"/>
-        </template>
-        <div class="clear-button">
-          <el-select v-model="clearParams.type" style="width: 200px">
-            <el-option key="eq" :label="t('equal')" value="eq"/>
-            <el-option key="left" :label="t('leading')" value="left"/>
-            <el-option key="include" :label="t('include')" value="include"/>
-          </el-select>
-          <el-button :loading="clearLoading" type="primary" @click="doClear">{{ t('clear') }}</el-button>
-        </div>
-      </div>
-    </el-dialog>
+    <clear-dialog v-model="showClear" :title="$t('clearAttachment')" :fields="clearFields"
+                  :notify-enabled="isAdminDelNotifyEnabled()" :loading="clearLoading"
+                  @confirm="doClear"/>
   </div>
 </template>
 
@@ -173,6 +145,7 @@ import {Icon} from "@iconify/vue";
 import deleteNotifyDialog from "@/components/delete-notify-dialog/index.vue";
 import attPreviewer from "@/components/att-previewer/index.vue";
 import adminScope from "@/components/admin-scope/index.vue";
+import clearDialog from "@/components/clear-dialog/index.vue";
 import Loading from "@/components/loading/index.vue";
 import {attList, attAllList, attStar, attDelete, attClearAdmin} from "@/request/att.js";
 import {useAttSearchStore} from "@/store/att-search.js";
@@ -392,44 +365,26 @@ function onSearch() {
 // ---- 附件清除 ----
 const showClear = ref(false)
 const clearLoading = ref(false)
-const clearTime = ref(null)
-const clearParams = reactive({
-  filename: '', accountEmail: '', senderName: '', subject: '', sendEmail: '',
-  type: 'eq', startTime: '', endTime: '', notify: true, reason: '',
-})
+const clearFields = computed(() => [
+  {label: t('fileName'), value: 'filename'},
+  {label: t('ownerEmail'), value: 'accountEmail'},
+  {label: t('sender'), value: 'senderName'},
+  {label: t('subject'), value: 'subject'},
+  {label: t('sendEmailAddress'), value: 'sendEmail'},
+])
 
-function closedClear() {
-  clearParams.filename = ''
-  clearParams.accountEmail = ''
-  clearParams.senderName = ''
-  clearParams.subject = ''
-  clearParams.sendEmail = ''
-  clearParams.type = 'eq'
-  clearParams.startTime = ''
-  clearParams.endTime = ''
-  clearParams.notify = true
-  clearParams.reason = ''
-  clearTime.value = null
-}
-
-function doClear() {
+function doClear({field, text, type, startTime, endTime, notify, reason}) {
   if (clearLoading.value) return
-  if (clearTime.value) {
-    clearParams.startTime = toUtc(clearTime.value[0]).format("YYYY-MM-DD HH:mm:ss")
-    clearParams.endTime = toUtc(clearTime.value[1]).add(1, 'day').format("YYYY-MM-DD HH:mm:ss")
-  }
-  if (!clearParams.filename && !clearParams.accountEmail && !clearParams.senderName
-      && !clearParams.subject && !clearParams.sendEmail && !clearTime.value) {
-    showClear.value = false
-    return
-  }
   ElMessageBox.confirm(t('delAllConfirm'), {
     confirmButtonText: t('confirm'),
     cancelButtonText: t('cancel'),
     type: 'warning',
   }).then(() => {
     clearLoading.value = true
-    attClearAdmin({...clearParams, notify: clearParams.notify ? 1 : 0}).then(() => {
+    const params = {filename: '', accountEmail: '', senderName: '', subject: '', sendEmail: '',
+      startTime, endTime, type, notify: notify ? 1 : 0, reason}
+    if (text) params[field] = text
+    attClearAdmin(params).then(() => {
       ElMessage({message: t('clearSuccess'), type: "success", plain: true})
       showClear.value = false
       if (scope.value) reload()

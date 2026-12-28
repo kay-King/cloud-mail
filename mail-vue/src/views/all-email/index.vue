@@ -49,36 +49,9 @@
       </template>
     </emailScroll>
     </div>
-    <el-dialog v-model="showBathDelete" :title="$t('clearEmail')" width="335"
-               @closed="closedClear">
-      <div class="clear-email">
-        <el-input v-model="clearParams.sendName" :placeholder="$t('sender')" @keyup.enter="batchDelete"/>
-        <el-input v-model="clearParams.subject" :placeholder="$t('subject')" @keyup.enter="batchDelete"/>
-        <el-input v-model="clearParams.sendEmail" :placeholder="$t('sendEmailAddress')" @keyup.enter="batchDelete"/>
-        <el-input v-model="clearParams.toEmail" :placeholder="$t('toEmail')" @keyup.enter="batchDelete"/>
-        <el-date-picker popper-class="my-date-picker"
-                        v-model="clearTime"
-                        type="daterange"
-                        :teleported="false"
-                        unlink-panels
-                        :range-separator="t('to')"
-                        size="default"
-        />
-        <template v-if="isAdminDelNotifyEnabled()">
-          <el-checkbox v-model="clearParams.notify">{{ $t('notifyUser') }}</el-checkbox>
-          <el-input v-if="clearParams.notify" v-model="clearParams.reason" type="textarea" :rows="2" :maxlength="200"
-                    :placeholder="$t('deleteReason')"/>
-        </template>
-        <div class="clear-button">
-          <el-select v-model="clearParams.type" style="width: 200px">
-            <el-option key="eq" :label="t('equal')" value="eq"/>
-            <el-option key="left" :label="t('leading')" value="left"/>
-            <el-option key="include" :label="t('include')" value="include"/>
-          </el-select>
-          <el-button :loading="clearLoading" type="primary" @click="batchDelete">{{ t('clear') }}</el-button>
-        </div>
-      </div>
-    </el-dialog>
+    <clear-dialog v-model="showBathDelete" :title="$t('clearEmail')" :fields="clearFields"
+                  :notify-enabled="isAdminDelNotifyEnabled()" :loading="clearLoading"
+                  @confirm="batchDelete"/>
   </div>
 </template>
 
@@ -87,6 +60,7 @@ import {trimMailSearch} from '@/utils/mail-search.js'
 import {starAdd, starCancel} from "@/request/star.js";
 import emailScroll from "@/components/email-scroll/index.vue"
 import adminScope from "@/components/admin-scope/index.vue"
+import clearDialog from "@/components/clear-dialog/index.vue"
 import {defineOptions, reactive, ref, watch, onMounted, onBeforeUnmount, nextTick} from "vue";
 import {useAllEmailStore} from "@/store/all-email.js";
 import {useEmailStore} from "@/store/email.js";
@@ -119,7 +93,6 @@ const emailStore = useEmailStore();
 const uiStore = useUiStore();
 const allEmailStore = useAllEmailStore();
 const settingStore = useSettingStore();
-const clearTime = ref('')
 const sysEmailScroll = ref({})
 const showBathDelete = ref(false)
 const clearLoading = ref(false)
@@ -178,35 +151,12 @@ function onScopeChange(next) {
 }
 
 
-const clearParams = reactive({
-  subject: '',
-  sendEmail: '',
-  sendName: '',
-  startTime: '',
-  toEmail: '',
-  endTime: '',
-  type: 'eq',
-  notify: true,
-  reason: '',
-})
-
-function resetClearParams() {
-  clearParams.subject = ''
-  clearParams.sendEmail = ''
-  clearParams.sendName = ''
-  clearParams.startTime = ''
-  clearParams.toEmail = ''
-  clearParams.endTime = ''
-  clearParams.notify = true
-  clearParams.reason = ''
-}
-
-function closedClear() {
-  resetClearParams()
-  clearParams.type = 'eq'
-  clearParams.endTime = ''
-  clearTime.value = null
-}
+const clearFields = computed(() => [
+  {label: t('sender'), value: 'sendName'},
+  {label: t('subject'), value: 'subject'},
+  {label: t('sendEmailAddress'), value: 'sendEmail'},
+  {label: t('toEmail'), value: 'toEmail'},
+])
 
 watch(
   () => allEmailStore.searchParams,
@@ -220,20 +170,8 @@ function openBathDelete() {
   showBathDelete.value = true
 }
 
-function batchDelete() {
-
+function batchDelete({field, text, type, startTime, endTime, notify, reason}) {
   if (clearLoading.value) return
-
-  if (clearTime.value) {
-    clearParams.startTime = toUtc(clearTime.value[0]).format("YYYY-MM-DD HH:mm:ss")
-    clearParams.endTime = toUtc(clearTime.value[1]).add(1, 'day').format("YYYY-MM-DD HH:mm:ss")
-  }
-
-  if (!clearParams.sendEmail && !clearParams.sendName && !clearParams.subject && !clearParams.toEmail && !clearTime.value) {
-    showBathDelete.value = false
-    return
-  }
-
   ElMessageBox.confirm(
       t('delAllConfirm'),
       {
@@ -243,14 +181,16 @@ function batchDelete() {
       }
   ).then(() => {
     clearLoading.value = true
-
-    allEmailBatchDelete({...clearParams, notify: clearParams.notify ? 1 : 0}).then(() => {
+    const params = {sendName: '', subject: '', sendEmail: '', toEmail: '',
+      startTime, endTime, type, notify: notify ? 1 : 0, reason}
+    if (text) params[field] = text
+    allEmailBatchDelete(params).then(() => {
       ElMessage({
         message: t('clearSuccess'),
         type: "success",
         plain: true
       })
-      resetClearParams()
+      showBathDelete.value = false
       sysEmailScroll.value.refreshList();
     }).finally(() => {
       clearLoading.value = false
