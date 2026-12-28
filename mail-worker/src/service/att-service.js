@@ -194,52 +194,26 @@ const attService = {
 		return { imageDataList, html: renderTags(content, images) };
 	},
 
-	async saveSendAtt(c, attList, userId, accountId, emailId) {
-
-		const attDataList = [];
-
-		for (let att of attList) {
-			// 单个附件上限 100MB：先按 base64 长度粗筛（base64 约为原文的 4/3），超限直接拒绝，
-			// 避免解码后再占一份内存；前端选文件时已拦过一次，这里是后端兜底
-			if (typeof att.content === 'string' && att.content.length > attCrypto.MAX_ATT_BYTES * 4 / 3) {
+	async prepareSendAttachments(attachments) {
+		const files = [];
+		for (const { content, filename, type } of attachments) {
+			// 单个附件上限 100MB（fork 后端兜底）：先按 base64 长度粗筛再解码
+			if (typeof content === 'string' && content.length > attCrypto.MAX_ATT_BYTES * 4 / 3) {
 				throw new BizError('单个附件不能超过 100MB', 400);
 			}
-			att.buff = fileUtils.base64ToUint8Array(att.content);
-			if (att.buff.length > attCrypto.MAX_ATT_BYTES) {
+			const buff = fileUtils.base64ToUint8Array(content);
+			if (buff.length > attCrypto.MAX_ATT_BYTES) {
 				throw new BizError('单个附件不能超过 100MB', 400);
 			}
-			// key 只用内容哈希，不带扩展名，避免从对象名泄露文件类型
-			att.key = constant.ATTACHMENT_PREFIX + await fileUtils.getBuffHash(att.buff);
-			const attData = { userId, accountId, emailId };
-			attData.key = att.key;
-			attData.size = att.buff.length;
-			attData.filename = att.filename;
-			attData.mimeType = att.type;
-			attData.type = attConst.type.ATT;
-			attDataList.push(attData);
+			// key 只用内容哈希，不带扩展名（fork）
+			const key = constant.ATTACHMENT_PREFIX + await fileUtils.getBuffHash(buff);
+			files.push({ key, filename, mimeType: type, size: buff.length, type: attConst.type.ATT, buff });
 		}
-
-		//先上传对象，全部成功后再写数据库，避免上传失败留下指向不存在对象的记录
-		//并行上传：多附件时不再一张一张串行等，任一失败仍整体中止
-		await Promise.all(attList.map(att => r2Service.putObj(c, att.key, att.buff, {
-			contentType: att.type,
-			contentDisposition: `attachment`
-		})));
-
-		// D1 单条语句参数上限 100：批量插入按每批 5 行分批，避免多附件/多内嵌图时报 too many SQL variables
-		for (let i = 0; i < attDataList.length; i += 5) {
-			await orm(c).insert(att).values(attDataList.slice(i, i + 5)).run();
-		}
-
+		return files;
 	},
 
-	async saveArticleAtt(c, attDataList, userId, accountId, emailId) {
-
-		for (let attData of attDataList) {
-			attData.userId = userId;
-			attData.emailId = emailId;
-			attData.accountId = accountId;
-			attData.type = attConst.type.EMBED;
+	async uploadSentAttachments(c, images, files) {
+		for (const attData of images) {
 			if (!attData.buff) {
 				continue;
 			}
@@ -254,13 +228,12 @@ const attService = {
 				cacheControl: `max-age=259200`,
 				contentDisposition: isSafeInlineAtt(attData.mimeType) ? `inline` : `attachment`
 			});
-			delete attData.buff;
 		}
-
-		// D1 单条语句参数上限 100：批量插入按每批 5 行分批，避免多附件/多内嵌图时报 too many SQL variables
-		for (let i = 0; i < attDataList.length; i += 5) {
-			await orm(c).insert(att).values(attDataList.slice(i, i + 5)).run();
-		}
+		// 并行上传（fork），元数据不写原始文件名
+		await Promise.all(files.map(file => r2Service.putObj(c, file.key, file.buff, {
+			contentType: file.mimeType,
+			contentDisposition: `attachment`
+		})));
 
 	},
 
