@@ -522,7 +522,8 @@ watch(
     email.value?.text
   ],
   () => tryMarkRead(),
-  { flush: 'post' }
+  // immediate：独立详情页正文由路由守卫预载、挂载时已就绪，不加 immediate 监听永不触发、点开不标已读
+  { flush: 'post', immediate: true }
 )
 
 watch(

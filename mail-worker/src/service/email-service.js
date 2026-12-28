@@ -2266,7 +2266,7 @@ const emailService = {
 				.where(and(eq(email.userId, userId), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING), this.sendPairDedupCondition()))
 				.groupBy(email.accountId),
 			db.select({ accountId: email.accountId, total: count() }).from(email)
-				.where(and(eq(email.userId, userId), eq(email.type, emailConst.type.RECEIVE), eq(email.unread, 1), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0)))
+				.where(and(eq(email.userId, userId), eq(email.type, emailConst.type.RECEIVE), eq(email.unread, emailConst.unread.UNREAD), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0)))
 				.groupBy(email.accountId),
 			db.select({ accountId: att.accountId, total: count() }).from(att)
 				.innerJoin(email, eq(att.emailId, email.emailId))
