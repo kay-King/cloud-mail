@@ -1,7 +1,13 @@
 <template>
   <div class="attachments-page" :class="{'with-accounts': admin && scope?.user}" @scroll="onPageScroll">
     <div class="scope-wrap" :class="{fill: admin && !scope}" v-if="admin">
-      <admin-scope count-type="attachment" :all-label="$t('allAttachments')" @change="onScopeChange">
+      <admin-scope ref="adminScopeRef" count-type="attachment" :all-label="$t('allAttachments')" @change="onScopeChange">
+        <template #actions>
+          <button class="toolbar-btn" @click="showClear = true">
+            <Icon icon="fluent:broom-20-regular" width="16" height="16"/>
+            <span>{{ $t('clearAttachment') }}</span>
+          </button>
+        </template>
         <template #sub-actions>
           <el-input v-model="keyword" :placeholder="$t('searchAttachments')" clearable class="att-search att-search-admin"
                     @keyup.enter="onSearch" @clear="onSearch">
@@ -48,6 +54,10 @@
       <el-button :disabled="selected.length === 0" @click="deleteSelected">
         <Icon class="icon-huge" icon="hugeicons:delete-02" width="20" height="20"/>
         {{ $t('deleted') }}
+      </el-button>
+      <el-button @click="showClear = true" v-if="admin">
+        <Icon icon="fluent:broom-20-regular" width="20" height="20"/>
+        {{ $t('clearAttachment') }}
       </el-button>
       <el-select v-model="category" class="att-filter" @change="reload" v-if="!isMobile">
         <el-option v-for="opt in categoryOptions" :key="opt.value" :label="opt.label" :value="opt.value"/>
@@ -121,6 +131,29 @@
     <delete-notify-dialog v-model="notifyDialog.visible" :message="notifyDialog.message"
                           @confirm="onNotifyDialogConfirm"/>
     <att-previewer ref="previewerRef" @star-toggled="onPreviewerStarToggled"/>
+    <!-- 附件清除（照全部邮件的邮件清除）：按文件名/所属邮箱/日期范围批量删，邮件本身不动 -->
+    <el-dialog v-model="showClear" :title="$t('clearAttachment')" width="335" append-to-body @closed="closedClear">
+      <div class="clear-att">
+        <el-input v-model="clearParams.filename" :placeholder="$t('fileName')" @keyup.enter="doClear"/>
+        <el-input v-model="clearParams.accountEmail" :placeholder="$t('ownerEmail')" @keyup.enter="doClear"/>
+        <el-date-picker popper-class="my-date-picker"
+                        v-model="clearTime"
+                        type="daterange"
+                        :teleported="false"
+                        unlink-panels
+                        :range-separator="t('to')"
+                        size="default"
+        />
+        <div class="clear-button">
+          <el-select v-model="clearParams.type" style="width: 200px">
+            <el-option key="eq" :label="t('equal')" value="eq"/>
+            <el-option key="left" :label="t('leading')" value="left"/>
+            <el-option key="include" :label="t('include')" value="include"/>
+          </el-select>
+          <el-button :loading="clearLoading" type="primary" @click="doClear">{{ t('clear') }}</el-button>
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -133,7 +166,9 @@ import deleteNotifyDialog from "@/components/delete-notify-dialog/index.vue";
 import attPreviewer from "@/components/att-previewer/index.vue";
 import adminScope from "@/components/admin-scope/index.vue";
 import Loading from "@/components/loading/index.vue";
-import {attList, attAllList, attStar, attDelete} from "@/request/att.js";
+import {attList, attAllList, attStar, attDelete, attClearAdmin} from "@/request/att.js";
+import {useAttSearchStore} from "@/store/att-search.js";
+import {toUtc} from "@/utils/day.js";
 import {emailInfo} from "@/request/email.js";
 import {formatBytes, fileToBase64} from "@/utils/file-utils.js";
 import {getIconByName} from "@/utils/icon-utils.js";
@@ -150,6 +185,18 @@ const emailStore = useEmailStore()
 const settingStore = useSettingStore()
 const userStore = useUserStore()
 const uiStore = useUiStore()
+const attSearchStore = useAttSearchStore()
+const adminScopeRef = ref(null)
+
+// 顶栏「搜索附件」提交后：同步关键词；管理区还在用户列表时先进入全部附件再搜
+watch(() => attSearchStore.seq, () => {
+  keyword.value = attSearchStore.keyword
+  if (admin.value && !scope.value) {
+    adminScopeRef.value?.enterAll()
+  } else {
+    reload()
+  }
+})
 
 // admin=true 时为管理区的全部附件：全站所有用户，无收藏/发送，主题不可跳转
 const props = defineProps({
@@ -316,6 +363,47 @@ function switchTab(next) {
 
 function onSearch() {
   reload()
+}
+
+// ---- 附件清除 ----
+const showClear = ref(false)
+const clearLoading = ref(false)
+const clearTime = ref(null)
+const clearParams = reactive({filename: '', accountEmail: '', type: 'eq', startTime: '', endTime: ''})
+
+function closedClear() {
+  clearParams.filename = ''
+  clearParams.accountEmail = ''
+  clearParams.type = 'eq'
+  clearParams.startTime = ''
+  clearParams.endTime = ''
+  clearTime.value = null
+}
+
+function doClear() {
+  if (clearLoading.value) return
+  if (clearTime.value) {
+    clearParams.startTime = toUtc(clearTime.value[0]).format("YYYY-MM-DD HH:mm:ss")
+    clearParams.endTime = toUtc(clearTime.value[1]).add(1, 'day').format("YYYY-MM-DD HH:mm:ss")
+  }
+  if (!clearParams.filename && !clearParams.accountEmail && !clearTime.value) {
+    showClear.value = false
+    return
+  }
+  ElMessageBox.confirm(t('delAllConfirm'), {
+    confirmButtonText: t('confirm'),
+    cancelButtonText: t('cancel'),
+    type: 'warning',
+  }).then(() => {
+    clearLoading.value = true
+    attClearAdmin({...clearParams}).then(() => {
+      ElMessage({message: t('clearSuccess'), type: "success", plain: true})
+      showClear.value = false
+      if (scope.value) reload()
+    }).finally(() => {
+      clearLoading.value = false
+    })
+  })
 }
 
 function onSelectionChange(rows) {
@@ -812,5 +900,17 @@ async function jumpToEmail(row) {
   .preview-office {
     height: calc(100vh - 150px);
   }
+}
+
+.clear-att {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.clear-att .clear-button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
 }
 </style>

@@ -691,6 +691,7 @@ const zh = {
     help: '帮助',
     document: '项目文档',
     clearEmail: '邮件清除',
+    clearAttachment: '附件清除',
     sendEmailAddress: '发件人邮箱',
     toEmail: '收件人邮箱',
     equal: '等值',

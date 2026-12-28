@@ -199,6 +199,9 @@ function chooseAccount(a) {
   emit('change', {user: selectedUser.value, accountId: a.accountId})
 }
 
+// 外部直接进全部层级（顶栏搜索时用）
+defineExpose({enterAll: chooseAll})
+
 function backToUsers() {
   level.value = 'users'
   selectedUser.value = null

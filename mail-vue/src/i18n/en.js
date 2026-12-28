@@ -691,6 +691,7 @@ const en = {
     help: 'Help',
     document: 'Document',
     clearEmail: 'Email cleanup',
+    clearAttachment: 'Attachment cleanup',
     sendEmailAddress: 'From Email',
     toEmail: 'To Email',
     equal: 'Equal',
