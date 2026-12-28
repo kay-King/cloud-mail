@@ -1,6 +1,6 @@
 <template>
-  <div class="attachments-page" :class="{'with-accounts': admin && scope?.user}" @scroll="onPageScroll">
-    <div class="scope-wrap" :class="{fill: admin && !scope}" v-if="admin" v-show="!scope?.user || !scopeCollapsed">
+  <div class="attachments-page" :class="{'with-accounts': admin && scope}" @scroll="onPageScroll">
+    <div class="scope-wrap" :class="{fill: admin && !scope}" v-if="admin" v-show="!scope || !scopeCollapsed">
       <admin-scope ref="adminScopeRef" count-type="attachment" :all-label="$t('allAttachments')" @change="onScopeChange"/>
     </div>
     <div class="att-content" v-if="!admin || scope">
@@ -50,7 +50,7 @@
       <el-select v-model="category" class="att-filter" :class="{'att-filter-admin': admin}" @change="reload" v-if="!isMobile">
         <el-option v-for="opt in categoryOptions" :key="opt.value" :label="opt.label" :value="opt.value"/>
       </el-select>
-      <el-tooltip v-if="admin && scope?.user && !isMobile" effect="dark" :hide-after="0" :content="$t('toggleAccountPanel')">
+      <el-tooltip v-if="admin && scope && !isMobile" effect="dark" :hide-after="0" :content="$t('toggleAccountPanel')">
         <Icon class="att-account-toggle" width="16" height="16" icon="akar-icons:dot-grid-fill"
               @click="toggleScopeCollapsed"/>
       </el-tooltip>

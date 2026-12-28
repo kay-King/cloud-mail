@@ -2281,24 +2281,26 @@ const emailService = {
 		const db = orm(c);
 		const userRow = await db.select({ email: user.email }).from(user)
 			.where(eq(user.userId, userId)).get();
+		// userId=0 是「全部」层级：列全站所有邮箱
+		const allUsers = !userId;
 		const accounts = await db.select({
 			accountId: account.accountId,
 			email: account.email,
 			name: account.name,
 			sort: account.sort,
 		}).from(account)
-			.where(and(eq(account.userId, userId), eq(account.isDel, isDel.NORMAL)))
+			.where(and(allUsers ? undefined : eq(account.userId, userId), eq(account.isDel, isDel.NORMAL)))
 			.orderBy(asc(account.sort), asc(account.accountId)).all();
 		const [emailCounts, unreadCounts, attCounts] = await db.batch([
 			db.select({ accountId: email.accountId, total: count() }).from(email)
-				.where(and(eq(email.userId, userId), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING), this.sendPairDedupCondition()))
+				.where(and(allUsers ? undefined : eq(email.userId, userId), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0), ne(email.status, emailConst.status.SAVING), this.sendPairDedupCondition()))
 				.groupBy(email.accountId),
 			db.select({ accountId: email.accountId, total: count() }).from(email)
-				.where(and(eq(email.userId, userId), eq(email.type, emailConst.type.RECEIVE), eq(email.unread, emailConst.unread.UNREAD), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0)))
+				.where(and(allUsers ? undefined : eq(email.userId, userId), eq(email.type, emailConst.type.RECEIVE), eq(email.unread, emailConst.unread.UNREAD), eq(email.isDel, isDel.NORMAL), eq(email.isSpam, 0)))
 				.groupBy(email.accountId),
 			db.select({ accountId: att.accountId, total: count() }).from(att)
 				.innerJoin(email, eq(att.emailId, email.emailId))
-				.where(and(eq(att.userId, userId), eq(att.type, attConst.type.ATT), eq(email.isDel, isDel.NORMAL)))
+				.where(and(allUsers ? undefined : eq(att.userId, userId), eq(att.type, attConst.type.ATT), eq(email.isDel, isDel.NORMAL)))
 				.groupBy(att.accountId),
 		]);
 		const toMap = rows => Object.fromEntries(rows.map(r => [r.accountId, Number(r.total)]));

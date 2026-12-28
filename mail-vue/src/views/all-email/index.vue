@@ -1,6 +1,6 @@
 <template>
-  <div class="email-list-box" :class="{'with-accounts': scope?.user}">
-    <div class="scope-wrap" :class="{fill: !scope}" v-show="!scope?.user || !scopeCollapsed">
+  <div class="email-list-box" :class="{'with-accounts': scope}">
+    <div class="scope-wrap" :class="{fill: !scope}" v-show="!scope || !scopeCollapsed">
       <admin-scope count-type="email" :all-label="$t('allMail')" @change="onScopeChange">
 
       </admin-scope>
@@ -17,7 +17,7 @@
                  show-user-info
                  show-status
                  actionLeft="4px"
-                 :show-account-icon="!!scope?.user" custom-account-toggle @account-toggle="toggleScopeCollapsed"
+                 :show-account-icon="!!scope" custom-account-toggle @account-toggle="toggleScopeCollapsed"
                  :time-sort="params.timeSort"
                  :item-height="65"
                  @jump="jumpContent"

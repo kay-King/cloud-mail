@@ -60,16 +60,26 @@
 
     <!-- 第二级选了用户：邮箱卡片列（照个人区收件箱的账号卡片列，260px 宽，
          父页面把内容排在它右边）；手机上卡片横排滑动 -->
-    <template v-else-if="selectedUser">
+    <template v-else>
       <div class="account-column">
         <div class="account-head">
           <button class="scope-back" type="button" @click="backToUsers">
             <Icon icon="fluent:chevron-left-20-regular" width="18" height="18"/>
             <span>{{ $t('back') }}</span>
           </button>
-          <span class="account-head-user" :title="selectedUser.email">{{ selectedUser.email }}</span>
+          <span class="account-head-user" :title="selectedUser ? selectedUser.email : allLabel">{{ selectedUser ? selectedUser.email : allLabel }}</span>
         </div>
         <div class="account-cards">
+          <el-card v-if="!selectedUser" class="account-item" :class="{'account-item-choose': selectedAccountId === 0}"
+                   @click="chooseAccount({accountId: 0})">
+            <div class="account-email">{{ allLabel }}</div>
+            <div class="account-opt">
+              <span class="account-opt-left">
+                <Icon icon="eva:email-fill" width="22" height="22" color="#fccb1a"/>
+                <span class="account-count">{{ countType === 'attachment' ? $t('attachmentUnit', {count: allCount}) : $t('emailUnit', {count: allCount}) }}</span>
+              </span>
+            </div>
+          </el-card>
           <el-card class="account-item" :class="{'account-item-choose': a.accountId === selectedAccountId}"
                    v-for="a in accounts" :key="a.accountId" @click="chooseAccount(a)">
             <div class="account-email">{{ a.email }}</div>
@@ -86,17 +96,6 @@
       </div>
     </template>
 
-    <!-- 第二级选了全部：只有返回头，内容全宽 -->
-    <template v-else>
-      <div class="scope-header scope-header-sub">
-        <button class="scope-back" type="button" @click="backToUsers">
-          <Icon icon="fluent:chevron-left-20-regular" width="18" height="18"/>
-          <span>{{ $t('back') }}</span>
-        </button>
-        <span class="scope-title scope-title-sub">{{ allLabel }}</span>
-        <slot name="sub-actions"></slot>
-      </div>
-    </template>
   </div>
 </template>
 
@@ -125,6 +124,9 @@ const loadingAccounts = ref(false)
 const selectedUser = ref(null)
 const accounts = ref([])
 const selectedAccountId = ref(0)
+
+const allCount = computed(() => accounts.value.reduce(
+    (n, a) => n + (props.countType === 'attachment' ? (a.attCount || 0) : (a.emailCount || 0)), 0))
 
 const filteredUsers = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
@@ -167,12 +169,18 @@ onMounted(async () => {
   }
 })
 
-function chooseAll() {
+async function chooseAll() {
   selectedUser.value = null
   accounts.value = []
   selectedAccountId.value = 0
   level.value = 'scope'
   emit('change', {user: null, accountId: 0})
+  loadingAccounts.value = true
+  try {
+    accounts.value = await adminAccounts(0)
+  } finally {
+    loadingAccounts.value = false
+  }
 }
 
 async function chooseUser(u) {
