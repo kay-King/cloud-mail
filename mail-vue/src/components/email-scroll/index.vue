@@ -103,7 +103,7 @@
         </el-dropdown>
         <!-- 删除按钮电脑手机都有（2026-11-21 用户指出手机端缺了它）：原来只在电脑端显示，
              触屏 ⋮ 菜单里的删除又已拿掉，手机上批量删除只能左滑单封删 -->
-        <button v-if="!tucked.delete && hasPerm(props.type === 'all-email' ? 'all-email:delete' : 'email:delete')" class="toolbar-btn"
+        <button v-if="!tucked.delete && canDelete" class="toolbar-btn"
                 @click="handleDelete">
           <Icon icon="hugeicons:delete-02" width="16" height="16"/>
           <span>{{ props.type === 'trash' ? $t('deleteForever') : $t('delete') }}</span>
@@ -177,7 +177,7 @@
                   </div>
                 </el-dropdown-item>
               </template>
-              <el-dropdown-item v-if="tucked.delete && hasPerm(props.type === 'all-email' ? 'all-email:delete' : 'email:delete')" @click="handleDelete">
+              <el-dropdown-item v-if="tucked.delete && canDelete" @click="handleDelete">
                 <div class="right-dropdown-item more-menu-item">
                   <Icon icon="hugeicons:delete-02" width="16" height="16"/>
                   <span>{{ props.type === 'trash' ? $t('deleteForever') : $t('delete') }}</span>
@@ -548,7 +548,7 @@
               </div>
             </template>
           </el-dropdown-item>
-          <el-dropdown-item v-if="hasPerm(props.type === 'all-email' ? 'all-email:delete' : 'email:delete')" @click="rightDelete(rightClickEmail.emailId)">
+          <el-dropdown-item v-if="canDelete" @click="rightDelete(rightClickEmail.emailId)">
             <template #default>
               <div class="right-dropdown-item">
                 <Icon class="icon-huge" icon="hugeicons:delete-02" width="20" height="20" />
@@ -1174,6 +1174,7 @@ function handleSpamSelected() {
 // 「移动到」的目标：当前账号的文件夹（当前文件夹不列出来，移过去等于没移）；
 // 收件箱视图里不用「移回收件箱」，文件夹/全部邮件视图里才有
 // 正在创建中的临时行不列出来：它还没有真实 id，移进去后端会报文件夹不存在
+const canDelete = computed(() => hasPerm(props.type === 'all-email' ? 'all-email:delete' : 'email:delete'))
 const moveTargets = computed(() =>
   folderStore.folders.filter(f => !f._pending && f.folderId !== props.currentFolderId)
 )
