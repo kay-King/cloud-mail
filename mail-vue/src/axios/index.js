@@ -84,6 +84,10 @@ http.interceptors.response.use((res) => {
     (error) => {
 
         if (error.status === 403) {
+            // 发信被拒（无发信权限）不整页重载，写信内容还在（上游 ba88d25）
+            if (error.config?.url === '/email/send') {
+                return Promise.reject({code: 403, message: error.response?.data?.message || i18n.global.t('noSendPermission')})
+            }
             // 403 就整页重载：持续 403（CF 质询/限流未解除）时重载后还会 403，形成刷新循环；
             // 60 秒内只重载一次，第二次起只弹错不再重载
             const now = Date.now()

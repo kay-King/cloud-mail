@@ -1,5 +1,9 @@
 import orm from '../entity/orm';
 import { folder } from '../entity/folder';
+import { account } from '../entity/account';
+import user from '../entity/user';
+import { role } from '../entity/role';
+import { t } from '../i18n/i18n';
 import { email } from '../entity/email';
 import accountService from './account-service';
 import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm';
@@ -73,6 +77,19 @@ const folderService = {
 		const name = cleanName(body.name);
 		await getOwnedAccount(c, accountId, userId);
 		// 重名判定不分大小写（上游 3669d91 的唯一索引口径），DB 层另有唯一索引兜底并发
+		// 数量上限（上游 ba88d25）：角色 folderCount 为 0 表示不限，管理员不限；
+		// fork 文件夹按账号分，上限按该用户全部账号的文件夹总数算
+		const owner = await orm(c).select({ email: user.email, folderCount: role.folderCount })
+			.from(user).leftJoin(role, eq(role.roleId, user.type))
+			.where(eq(user.userId, userId)).get();
+		if (owner && owner.email !== c.env.admin && owner.folderCount > 0) {
+			const { total } = await orm(c).select({ total: count() }).from(folder)
+				.innerJoin(account, eq(account.accountId, folder.accountId))
+				.where(eq(account.userId, userId)).get();
+			if (total >= owner.folderCount) {
+				throw new BizError(t('folderLimit'), 403);
+			}
+		}
 		const dup = await orm(c).select({ folderId: folder.folderId }).from(folder)
 			.where(and(eq(folder.accountId, accountId), sql`${folder.name} COLLATE NOCASE = ${name}`)).get();
 		if (dup) {
