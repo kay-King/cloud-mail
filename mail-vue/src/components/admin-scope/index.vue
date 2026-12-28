@@ -9,7 +9,6 @@
     <!-- 第一级：用户列表 -->
     <template v-if="level === 'users'">
       <div class="scope-header">
-        <span class="scope-title">{{ $t('allUsers') }}</span>
         <el-input v-model="keyword" :placeholder="$t('searchUser')" clearable class="scope-search">
           <template #prefix>
             <Icon icon="fluent:search-20-regular" width="16" height="16"/>
@@ -232,7 +231,6 @@ function backToUsers() {
 
 .scope-search {
   width: 260px;
-  margin-left: auto;
 }
 
 .scope-table-wrap {
