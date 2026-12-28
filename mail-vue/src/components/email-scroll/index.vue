@@ -2645,6 +2645,7 @@ function renderHighlight(value, field) {
     margin-top: 5px;
     margin-bottom: 2px;
     color: var(--email-scroll-content-color);
+    font-size: 12px;
     row-gap: 2px;
 
     .user, .account {
@@ -2878,6 +2879,9 @@ function renderHighlight(value, field) {
         white-space: nowrap;
         text-overflow: ellipsis;
         min-width: 0;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--el-text-color-primary);
       }
 
       .email-content {
@@ -2885,6 +2889,7 @@ function renderHighlight(value, field) {
         white-space: nowrap;
         text-overflow: ellipsis;
         padding-left: 10px;
+        font-size: 13px;
         color: var(--email-scroll-content-color);
         @media (max-width: 1366px) {
           padding-left: 0;

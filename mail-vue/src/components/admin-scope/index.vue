@@ -26,13 +26,13 @@
             </template>
           </el-table-column>
           <template v-if="countType === 'email'">
-            <el-table-column :label="$t('tabReceived')" prop="receiveCount" width="110" sortable/>
-            <el-table-column :label="$t('tabSent')" prop="sendCount" width="110" sortable/>
+            <el-table-column :label="$t('tabReceived')" prop="receiveCount" align="center" width="110" sortable/>
+            <el-table-column :label="$t('tabSent')" prop="sendCount" align="center" width="110" sortable/>
           </template>
-          <el-table-column v-else :label="$t('tabAttachments')" prop="attCount" width="110" sortable/>
-          <el-table-column :label="$t('tabMailboxes')" prop="accountCount" width="110" sortable/>
+          <el-table-column v-else :label="$t('tabAttachments')" prop="attCount" align="center" width="110" sortable/>
+          <el-table-column :label="$t('tabMailboxes')" prop="accountCount" align="center" width="110" sortable/>
           <template v-if="countType === 'email'">
-            <el-table-column :label="$t('tabUnread')" prop="unreadCount" width="110" sortable>
+            <el-table-column :label="$t('tabUnread')" prop="unreadCount" align="center" width="110" sortable>
               <template #default="{row}">
                 <span :class="{'scope-unread': row.unreadCount > 0}">{{ row.unreadCount }}</span>
               </template>
@@ -42,7 +42,7 @@
             </el-table-column>
           </template>
           <template v-else>
-            <el-table-column :label="$t('tabAttSize')" prop="attTotalSize" width="130" sortable>
+            <el-table-column :label="$t('tabAttSize')" prop="attTotalSize" align="center" width="130" sortable>
               <template #default="{row}">{{ formatBytes(row.attTotalSize) }}</template>
             </el-table-column>
             <el-table-column :label="$t('tabLastAtt')" prop="lastAttTime" min-width="150" sortable>
@@ -246,6 +246,13 @@ function backToUsers() {
 }
 
 .scope-all-name {
+  font-weight: 600;
+  color: var(--el-text-color-regular);
+}
+
+/* 表头黑字加粗，行内文字保持灰色，形成层级 */
+.scope-table :deep(th.el-table__cell) {
+  color: var(--el-text-color-primary);
   font-weight: 600;
 }
 
