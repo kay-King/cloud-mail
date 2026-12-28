@@ -52,7 +52,10 @@ export const emailConst = {
 	unread: {
 		UNREAD: 0,
 		READ: 1
-	}
+	},
+	// 回收站（上游 emailConst.TRASH）：email.is_del=2；isDel.DELETE=1 是墓碑
+	// （保存中 status=6 落库）与用户/账号注销，NORMAL=0 正常，三者别混
+	TRASH: 2
 }
 
 export const attConst = {

@@ -5,18 +5,22 @@ import BizError from '../error/biz-error';
 import { and, desc, eq, lt, sql, inArray } from 'drizzle-orm';
 import email from '../entity/email';
 import { emailListColumns } from '../lib/email-list-columns';
-import { attConst, isDel } from '../const/entity-const';
+import { attConst, emailConst, isDel } from '../const/entity-const';
 import { att } from '../entity/att';
 import { t } from '../i18n/i18n'
 const starService = {
 
 	async add(c, params, userId) {
 		const { emailId } = params;
-		const email = await emailService.selectById(c, emailId);
-		if (!email) {
+		// 正常与回收站邮件都可加星（[0,2] 放行，墓碑 1 不放行）；不用 selectById，
+		// 它只认正常邮件（回复路径共用，不能跟着放宽）
+		const emailRow = await orm(c).select().from(email).where(
+			and(eq(email.emailId, emailId), inArray(email.isDel, [isDel.NORMAL, emailConst.TRASH])))
+			.get();
+		if (!emailRow) {
 			throw new BizError(t('starNotExistEmail'));
 		}
-		if (email.userId !== userId) {
+		if (emailRow.userId !== userId) {
 			throw new BizError(t('starNotExistEmail'));
 		}
 		const exist = await orm(c).select().from(star).where(

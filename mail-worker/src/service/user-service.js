@@ -354,9 +354,9 @@ const userService = {
 
 		const [emailCounts, delEmailCounts, sendCounts, delSendCounts, accountCounts, delAccountCounts, roleList] = await Promise.all([
 			emailService.selectUserEmailCountList(c, userIds, emailConst.type.RECEIVE),
-			emailService.selectUserEmailCountList(c, userIds, emailConst.type.RECEIVE, isDel.DELETE),
+			emailService.selectUserEmailCountList(c, userIds, emailConst.type.RECEIVE, emailConst.TRASH),
 			emailService.selectUserEmailCountList(c, userIds, emailConst.type.SEND),
-			emailService.selectUserEmailCountList(c, userIds, emailConst.type.SEND, isDel.DELETE),
+			emailService.selectUserEmailCountList(c, userIds, emailConst.type.SEND, emailConst.TRASH),
 			accountService.selectUserAccountCountList(c, userIds),
 			accountService.selectUserAccountCountList(c, userIds, isDel.DELETE),
 			roleService.selectByIdsHasPermKey(c, types,'email:send')

@@ -85,13 +85,17 @@ app.delete('/email/clear-spam', async (c) => {
 	return c.json(result.ok());
 });
 
-app.delete('/email/physics-delete', async (c) => {
+// 回收站彻底删除：fork 的 /email/physics-delete 与上游的 /email/trashDelete 同一处理
+async function trashDelete(c) {
 	const userId = userContext.getUserId(c);
 	const query = c.req.query();
 	await emailService.physicsDeleteByUser(c, query, userId);
 	notifyMailOpFromContext(c, { op: 'delete', emailIds: query.emailIds, userIds: [userId] });
 	return c.json(result.ok());
-});
+}
+
+app.delete('/email/physics-delete', trashDelete);
+app.delete('/email/trashDelete', trashDelete);
 
 app.get('/email/attList', async (c) => {
 	const attList = await attService.list(c, c.req.query(), userContext.getUserId(c));

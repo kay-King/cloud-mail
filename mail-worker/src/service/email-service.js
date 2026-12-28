@@ -283,7 +283,7 @@ const emailService = {
 	},
 
 	// 个人详情限制邮件归属和可见状态，管理端由 all-email:query 权限独立授权。
-	// fork 回收站 is_del=1（isDel.DELETE），详情要能打开回收站邮件，故 NORMAL/DELETE 都放行。
+	// 回收站 is_del=2（emailConst.TRASH），详情要能打开回收站邮件，故 NORMAL/TRASH 都放行；墓碑 1 不放行。
 	async detail(c, id, { userId, admin = false }) {
 		const emailId = Number(id);
 		if (!Number.isSafeInteger(emailId) || emailId <= 0) throw new BizError(t('mailNotFound'), 404);
@@ -294,7 +294,7 @@ const emailService = {
 			: await db.select(getTableColumns(email)).from(email)
 				.innerJoin(account, eq(account.accountId, email.accountId))
 				.where(and(match, eq(email.userId, userId), eq(account.userId, userId),
-					eq(account.isDel, isDel.NORMAL), inArray(email.isDel, [isDel.NORMAL, isDel.DELETE])))
+					eq(account.isDel, isDel.NORMAL), inArray(email.isDel, [isDel.NORMAL, emailConst.TRASH])))
 				.get();
 		if (!item) throw new BizError(t('mailNotFound'), 404);
 		item.attList = await attService.selectByEmailIds(c, [emailId]);
@@ -343,7 +343,7 @@ const emailService = {
 			eq(email.userId, userId),
 			// type=-1 表示收发都查（回收站用）
 			type === -1 ? undefined : eq(email.type, type),
-			eq(email.isDel, del ? isDel.DELETE : isDel.NORMAL),
+			eq(email.isDel, del ? emailConst.TRASH : isDel.NORMAL),
 			// 回收站不过滤垃圾（已删的垃圾也要在回收站里看得到）；其余视图按 spam 查垃圾或排除垃圾
 			del ? undefined : eq(email.isSpam, spam ? 1 : 0),
 			// 文件夹过滤：收件箱 folderId=0，文件夹视图是具体 id；回收站/垃圾箱不传
@@ -422,7 +422,7 @@ const emailService = {
 		}
 
 		if (type === 'delete') {
-			conditions.push(eq(email.isDel, isDel.DELETE));
+			conditions.push(eq(email.isDel, emailConst.TRASH));
 		}
 
 		if (type === 'noone') {
@@ -509,23 +509,13 @@ const emailService = {
 	async delete(c, params, userId) {
 		const { emailIds } = params;
 		const emailIdList = emailIds.split(',').map(Number).filter(Number.isFinite);
-		const { syncDelete } = await settingService.query(c);
 
-		if (syncDelete === settingConst.syncDelete.OPEN) {
-			const owned = await orm(c).select({ emailId: email.emailId }).from(email)
-				.where(and(eq(email.userId, userId), inArray(email.emailId, emailIdList)))
-				.all();
-			const ownedIds = owned.map(row => row.emailId);
-			if (ownedIds.length) {
-				await this.physicsDelete(c, { emailIds: ownedIds.join(',') });
-			}
-			return;
-		}
-
+		// 首次删除一律 0→2 进回收站（上游状态机），同步删除设置不再绕过回收站直接
+		// 物理删；彻底删除走 physicsDeleteByUser（/email/physics-delete、/email/trashDelete）。
 		// 删进回收站时保留 folder_id：恢复时回原文件夹（QQ 式）；删文件夹时才清。
 		// trash_time 记录移入回收站的时间（上游 ee8bc4b），只从正常状态移入时写，
 		// 重复删除已在回收站的邮件不会重置移入时间
-		await orm(c).update(email).set({ isDel: isDel.DELETE, trashTime: sql`CURRENT_TIMESTAMP` }).where(
+		await orm(c).update(email).set({ isDel: emailConst.TRASH, trashTime: sql`CURRENT_TIMESTAMP` }).where(
 			and(
 				eq(email.userId, userId),
 				eq(email.isDel, isDel.NORMAL),
@@ -548,7 +538,7 @@ const emailService = {
 			eq(email.userId, userId),
 			// 只恢复真在回收站里的邮件（上游 ee8bc4b 的状态过滤）：正常邮件被误调恢复
 			// 不该被改 folder_id 挪出原文件夹
-			eq(email.isDel, isDel.DELETE),
+			eq(email.isDel, emailConst.TRASH),
 			inArray(email.emailId, emailIdList),
 		)).all();
 		if (!mails.length) {
@@ -596,7 +586,7 @@ const emailService = {
 		}
 		for (const [target, ids] of groups) {
 			await orm(c).update(email).set({ isDel: isDel.NORMAL, folderId: target, trashTime: null }).where(
-				inArray(email.emailId, ids)
+				and(eq(email.isDel, emailConst.TRASH), inArray(email.emailId, ids))
 			).run();
 		}
 	},
@@ -662,7 +652,7 @@ const emailService = {
 		const { emailIds } = params;
 		const emailIdList = emailIds.split(',').map(Number).filter(Number.isFinite);
 		const owned = await orm(c).select({ emailId: email.emailId }).from(email)
-			.where(and(eq(email.userId, userId), eq(email.isDel, isDel.DELETE), inArray(email.emailId, emailIdList)))
+			.where(and(eq(email.userId, userId), eq(email.isDel, emailConst.TRASH), inArray(email.emailId, emailIdList)))
 			.all();
 		const ownedIds = owned.map(row => row.emailId);
 		if (ownedIds.length) {
@@ -2244,9 +2234,10 @@ const emailService = {
 		return list;
 	},
 
-	// 管理员恢复账号数据时只恢复逻辑删除的邮件，用户移入回收站的邮件仍由用户处理。
+	// 管理员恢复账号数据时只恢复墓碑（is_del=1）的邮件，用户移入回收站（2）的邮件仍由用户处理。
 	async restoreByUserId(c, userId) {
-		await orm(c).update(email).set({ isDel: isDel.NORMAL }).where(eq(email.userId, userId)).run();
+		await orm(c).update(email).set({ isDel: isDel.NORMAL })
+			.where(and(eq(email.userId, userId), eq(email.isDel, isDel.DELETE))).run();
 	},
 
 	async completeReceive(c, status, emailId) {
@@ -2272,7 +2263,7 @@ const emailService = {
 		).run();
 	},
 
-	// 回收站过期自动清理（上游 d2c2913，合到 fork 的 is_del=1 语义）：在回收站里
+	// 回收站过期自动清理（上游 d2c2913，is_del=2 回收站语义）：在回收站里
 	// 超过保留天数（按 trash_time 算，不按创建时间）的邮件彻底删除，附件/星标由
 	// physicsDelete 连带清。trash_time 为空的历史回收站邮件不清理（不知道何时移入，
 	// 不能按创建时间猜）。保留天数默认 30，设 0 关闭。
@@ -2287,7 +2278,7 @@ const emailService = {
 				.select({ emailId: email.emailId })
 				.from(email)
 				.where(and(
-					eq(email.isDel, isDel.DELETE),
+					eq(email.isDel, emailConst.TRASH),
 					lt(email.trashTime, cutoff),
 				))
 				.limit(batchSize)
@@ -2300,7 +2291,7 @@ const emailService = {
 			const claimed = await orm(c).update(email)
 				.set({ trashTime: null })
 				.where(and(
-					eq(email.isDel, isDel.DELETE),
+					eq(email.isDel, emailConst.TRASH),
 					lt(email.trashTime, cutoff),
 					inArray(email.emailId, rows.map(row => row.emailId)),
 				))
@@ -2349,7 +2340,7 @@ const emailService = {
 		while (true) {
 			// 按创建时间清理会误删刚移入回收站的旧邮件，回收站邮件跳过（上游 ee8bc4b；
 			// 回收站过期清理由 trash_time 单独管，见 cleanTrash）
-			const conditions = [lt(email.createTime, cutoff), ne(email.isDel, isDel.DELETE)];
+			const conditions = [lt(email.createTime, cutoff), ne(email.isDel, emailConst.TRASH)];
 			if (excludeUserIds.length) {
 				conditions.push(notInArray(email.userId, excludeUserIds));
 			}

@@ -66,6 +66,7 @@ const dbInit = {
 		await this.v3_37DB(c);
 		await this.v3_38DB(c);
 		await this.v3_39DB(c);
+		await this.v3_40DB(c);
 		await this.initCache(c);
 		await userService.initAdmin(c);
 	},
@@ -785,7 +786,8 @@ const dbInit = {
 
 	async v3_34DB(c) {
 		// 上游 ee8bc4b 回收站：email.trash_time 记录移入回收站的时间（历史邮件为 NULL，
-		// 恢复时清空）。fork 的回收站语义不变（is_del=1），不采用上游的 is_del=2。
+		// 恢复时清空）。回收站语义 is_del=2 由 v3_40DB 迁移（旧库 is_del=1 的回收站
+		// 邮件在那里转 2，保存中墓碑 status=6 保留 1）。
 		try {
 			await c.env.db.prepare(`ALTER TABLE email ADD COLUMN trash_time TEXT;`).run();
 		} catch (e) {
@@ -794,7 +796,7 @@ const dbInit = {
 		}
 		try {
 			// 回收站过期清理按 (is_del, trash_time) 扫描
-			await c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_trash_time ON email(is_del, trash_time) WHERE is_del = 1;`).run();
+			await c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_trash_time ON email(is_del, trash_time) WHERE is_del = 2;`).run();
 		} catch (e) {
 			console.warn(`跳过索引：${e.message}`);
 		}
@@ -880,6 +882,25 @@ const dbInit = {
 			await c.env.db.batch([
 				c.env.db.prepare('DROP INDEX IF EXISTS idx_email_name_nocase'),
 				c.env.db.prepare('DROP INDEX IF EXISTS idx_email_subject_nocase')
+			]);
+		} catch (e) {
+			console.warn(`跳过索引：${e.message}`);
+		}
+	},
+
+	async v3_40DB(c) {
+		// 回收站状态机对齐上游：is_del=2 回收站、1 墓碑（保存中 status=6）、0 正常。
+		// 旧语义下回收站与墓碑同为 1，靠 status 区分：status<>6 的 1 全是回收站，转 2；
+		// status=6 的保存中落库保留 1。trash_time 不动不回填（历史回收站邮件移入时间
+		// 未知，cleanTrash 本就不清 trash_time 为空的）。幂等，可重复跑；更新失败必须
+		// 抛出阻止设置缓存版本推进，下次请求重试，不能带着旧数据把版本标成新版。
+		await c.env.db.prepare(`UPDATE email SET is_del = 2 WHERE is_del = 1 AND status <> 6;`).run();
+		try {
+			// 部分索引条件从 is_del=1 改 2：旧索引同名存在时 CREATE IF NOT EXISTS 不会
+			// 更新条件，必须先删再建
+			await c.env.db.batch([
+				c.env.db.prepare('DROP INDEX IF EXISTS idx_email_trash_time'),
+				c.env.db.prepare('CREATE INDEX IF NOT EXISTS idx_email_trash_time ON email(is_del, trash_time) WHERE is_del = 2')
 			]);
 		} catch (e) {
 			console.warn(`跳过索引：${e.message}`);

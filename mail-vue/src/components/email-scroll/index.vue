@@ -1978,7 +1978,7 @@ function handleUndoToast() {
         for (const it of items) {
           const row = emailList.find(e => e.emailId === it.emailId)
           if (row) {
-            row.isDel = 1
+            row.isDel = 2
             row.isDelContent = t('movedToTrash')
           }
         }
@@ -2229,7 +2229,7 @@ function handleList(list) {
     };
 
     email.statusIcon = statusIconMap[email.status];
-    if (props.type === 'all-email' && email.isDel === 1 && email.statusIcon) {
+    if (props.type === 'all-email' && email.isDel === 2 && email.statusIcon) {
       email.statusIcon.color = 'var(--el-color-info)'
       email.statusIcon.content = t('deletedMailStatus', {status: email.statusIcon.content})
     }

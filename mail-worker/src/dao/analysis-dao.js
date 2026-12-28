@@ -21,8 +21,8 @@ const analysisDao = {
                     SELECT
                         SUM(CASE WHEN type = 0 THEN 1 ELSE 0 END) AS receiveTotal,
                         SUM(CASE WHEN type = 1 THEN 1 ELSE 0 END) AS sendTotal,
-                        SUM(CASE WHEN type = 0 AND is_del = 1 THEN 1 ELSE 0 END) AS delReceiveTotal,
-                        SUM(CASE WHEN type = 1 AND is_del = 1 THEN 1 ELSE 0 END) AS delSendTotal,
+                        SUM(CASE WHEN type = 0 AND is_del = 2 THEN 1 ELSE 0 END) AS delReceiveTotal,
+                        SUM(CASE WHEN type = 1 AND is_del = 2 THEN 1 ELSE 0 END) AS delSendTotal,
                         SUM(CASE WHEN type = 0 AND is_del = 0 THEN 1 ELSE 0 END) AS normalReceiveTotal,
                         SUM(CASE WHEN type = 1 AND is_del = 0 THEN 1 ELSE 0 END) AS normalSendTotal
                     FROM
