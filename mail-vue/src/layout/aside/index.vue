@@ -161,6 +161,23 @@
           <span class="menu-name" style="margin-left: 16px">{{$t('SystemSettings')}}</span>
         </el-menu-item>
       </el-menu>
+      <!-- 管理区下钻：全部邮件/全部附件选中某用户后，他的邮箱出现在这里（像个人区文件夹组），
+           点邮箱切换页面内容；返回用户列表或离开管理页后整组消失 -->
+      <template v-if="adminScopeStore.user">
+        <div class="manage-title">
+          <div class="admin-scope-user" :title="adminScopeStore.user.email">{{ adminScopeStore.user.email }}</div>
+        </div>
+        <el-menu :collapse="false" :collapse-transition="false" style="margin-top: 6px">
+          <el-menu-item v-for="a in adminScopeStore.accounts" :key="a.accountId"
+                        @click="chooseAdminAccount(a)" :index="'admin-account-' + a.accountId"
+                        :class="['folder-sub-item', a.accountId === adminScopeStore.accountId ? 'choose-item' : '']">
+            <Icon icon="fluent:mail-20-regular" width="20" height="20" />
+            <span class="menu-name" style="margin-left: 16px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" :title="a.email">{{ a.email }}</span>
+            <span class="admin-scope-count">{{ adminScopeStore.countType === 'attachment' ? a.attCount : a.emailCount }}</span>
+            <span v-if="adminScopeStore.countType === 'email' && a.unreadCount > 0" class="menu-badge">{{ a.unreadCount > 99 ? '99+' : a.unreadCount }}</span>
+          </el-menu-item>
+        </el-menu>
+      </template>
       <!-- 重命名文件夹弹窗（新建已改成内联输入，不再走弹窗；空名与重名由后端拦，拦截器会弹后端文案）。
            append-to-body 必须加：Element Plus 2.13.1 的 el-dialog 默认不传送到 body
            （appendToBody 是无默认值的 Boolean，缺省 false），对话框会原地渲染在侧边栏 aside
@@ -199,6 +216,7 @@ import {useUiStore} from "@/store/ui.js";
 import {useSidebarStore} from "@/store/sidebar.js";
 import {useAccountStore} from "@/store/account.js";
 import {useFolderStore} from "@/store/folder.js";
+import {useAdminScopeStore} from "@/store/admin-scope.js";
 import {useEmailStore} from "@/store/email.js";
 import {folderAdd, folderRename, folderDelete, folderSort, folderMove} from "@/request/folder.js";
 import {hasPerm} from "@/perm/perm.js";
@@ -208,6 +226,13 @@ const uiStore = useUiStore();
 const sidebarStore = useSidebarStore();
 const accountStore = useAccountStore();
 const folderStore = useFolderStore();
+const adminScopeStore = useAdminScopeStore();
+
+// 管理区下钻在侧栏切换邮箱：页面内容跟着换，手机抽屉顺手关上
+function chooseAdminAccount(a) {
+  adminScopeStore.setAccountId(a.accountId)
+  if (window.innerWidth <= 1024) uiStore.asideShow = false
+}
 const emailStore = useEmailStore();
 const {t} = useI18n();
 const route = useRoute();
@@ -537,6 +562,19 @@ function confirmDeleteFolder(folder) {
   margin-top: 12px;
   padding-left: 20px;
   color: var(--aside-text-color);
+}
+
+.admin-scope-user {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 12px;
+}
+
+.admin-scope-count {
+  font-size: 12px;
+  color: var(--secondary-text-color);
+  margin-left: 8px;
 }
 
 .folder-section {

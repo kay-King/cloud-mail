@@ -55,7 +55,7 @@
         <span class="scope-title scope-title-sub">{{ selectedUser ? selectedUser.email : allLabel }}</span>
         <slot name="sub-actions"></slot>
       </div>
-      <div class="scope-accounts" v-if="selectedUser">
+      <div class="scope-accounts" v-if="selectedUser" v-show="!uiStore.asideShow">
         <button v-for="a in accounts" :key="a.accountId" type="button"
                 class="scope-chip" :class="{active: a.accountId === selectedAccountId}"
                 @click="chooseAccount(a)">
@@ -70,10 +70,12 @@
 </template>
 
 <script setup>
-import {computed, onMounted, ref} from "vue";
+import {computed, onMounted, onUnmounted, ref, watch} from "vue";
 import {useI18n} from "vue-i18n";
 import {Icon} from "@iconify/vue";
 import {adminUsers, adminAccounts} from "@/request/all-email.js";
+import {useAdminScopeStore} from "@/store/admin-scope.js";
+import {useUiStore} from "@/store/ui.js";
 
 const props = defineProps({
   // 计数口径：email 显示邮件数，attachment 显示附件数
@@ -83,6 +85,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['change'])
 const {t} = useI18n()
+const scopeStore = useAdminScopeStore()
+const uiStore = useUiStore()
 
 const level = ref('users')
 const users = ref([])
@@ -128,6 +132,7 @@ function chooseAll() {
   accounts.value = []
   selectedAccountId.value = 0
   level.value = 'scope'
+  scopeStore.clear()
   emit('change', {user: null, accountId: 0})
 }
 
@@ -145,6 +150,8 @@ async function chooseUser(u) {
   // 默认进主邮箱（后端已把主邮箱排最前）；用户可能在加载期间返回列表，过期结果不发
   if (level.value === 'scope' && selectedUser.value?.userId === u.userId && accounts.value.length > 0) {
     selectedAccountId.value = accounts.value[0].accountId
+    // 同步到侧边栏：该用户的邮箱出现在左侧栏里，在那里也能切换
+    scopeStore.setScope({user: u, accounts: accounts.value, accountId: selectedAccountId.value, countType: props.countType})
     emit('change', {user: u, accountId: selectedAccountId.value})
   }
 }
@@ -152,14 +159,25 @@ async function chooseUser(u) {
 function chooseAccount(a) {
   if (a.accountId === selectedAccountId.value) return
   selectedAccountId.value = a.accountId
+  scopeStore.setAccountId(a.accountId)
   emit('change', {user: selectedUser.value, accountId: a.accountId})
 }
+
+// 侧边栏里切换邮箱时，胶囊选中态跟着走
+watch(() => scopeStore.accountId, (id) => {
+  if (selectedUser.value && id && id !== selectedAccountId.value) {
+    selectedAccountId.value = id
+  }
+})
+
+onUnmounted(() => scopeStore.clear())
 
 function backToUsers() {
   level.value = 'users'
   selectedUser.value = null
   accounts.value = []
   selectedAccountId.value = 0
+  scopeStore.clear()
   emit('change', null)
 }
 </script>

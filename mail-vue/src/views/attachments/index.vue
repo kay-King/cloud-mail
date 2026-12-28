@@ -123,6 +123,7 @@ import {Icon} from "@iconify/vue";
 import deleteNotifyDialog from "@/components/delete-notify-dialog/index.vue";
 import attPreviewer from "@/components/att-previewer/index.vue";
 import adminScope from "@/components/admin-scope/index.vue";
+import {useAdminScopeStore} from "@/store/admin-scope.js";
 import Loading from "@/components/loading/index.vue";
 import {attList, attAllList, attStar, attDelete} from "@/request/att.js";
 import {emailInfo} from "@/request/email.js";
@@ -156,6 +157,16 @@ function onScopeChange(next) {
   selected.value = []
   if (next) reload()
 }
+
+// 在左侧边栏里切换该用户的邮箱
+const adminScopeStore = useAdminScopeStore()
+watch(() => adminScopeStore.accountId, (id) => {
+  if (scope.value?.user && id && id !== scope.value.accountId) {
+    scope.value = {...scope.value, accountId: id}
+    selected.value = []
+    reload()
+  }
+})
 
 const tab = ref('all')
 const keyword = ref('')

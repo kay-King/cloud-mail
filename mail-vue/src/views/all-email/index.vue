@@ -87,6 +87,7 @@ import {trimMailSearch} from '@/utils/mail-search.js'
 import {starAdd, starCancel} from "@/request/star.js";
 import emailScroll from "@/components/email-scroll/index.vue"
 import adminScope from "@/components/admin-scope/index.vue"
+import {useAdminScopeStore} from "@/store/admin-scope.js";
 import {defineOptions, reactive, ref, watch, onMounted, onBeforeUnmount, nextTick} from "vue";
 import {useAllEmailStore} from "@/store/all-email.js";
 import {useEmailStore} from "@/store/email.js";
@@ -176,6 +177,15 @@ function onScopeChange(next) {
     nextTick(() => sysEmailScroll.value.refreshList?.())
   }
 }
+
+// 在左侧边栏里切换该用户的邮箱
+const adminScopeStore = useAdminScopeStore()
+watch(() => adminScopeStore.accountId, (id) => {
+  if (scope.value?.user && id && id !== scope.value.accountId) {
+    scope.value = {...scope.value, accountId: id}
+    nextTick(() => sysEmailScroll.value.refreshList?.())
+  }
+})
 
 const clearParams = reactive({
   subject: '',
