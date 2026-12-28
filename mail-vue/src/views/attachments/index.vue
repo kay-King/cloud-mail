@@ -605,6 +605,10 @@ async function jumpToEmail(row) {
   min-height: 0;
 }
 
+.attachments-page.with-accounts .att-content {
+  padding-left: 20px;
+}
+
 @media (max-width: 767px) {
   .attachments-page.with-accounts {
     flex-direction: column;
