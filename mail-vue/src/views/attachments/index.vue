@@ -171,6 +171,7 @@ watch(() => attSearchStore.seq, () => {
   searchStart.value = p.startDate
   searchEnd.value = p.endDate
   if (admin.value && !scope.value) {
+    keepSearchOnScopeChange = true
     adminScopeRef.value?.enterAll()
   } else {
     reload()
@@ -186,9 +187,25 @@ const admin = computed(() => props.admin)
 // 管理区下钻范围：null = 还在用户列表；{user, accountId} = 选中用户/邮箱（accountId 0 = 全部）
 const scope = ref(null)
 
+let keepSearchOnScopeChange = false
+
 function onScopeChange(next) {
   scope.value = next
   selected.value = []
+  // 手动切换用户/邮箱时清掉顶栏搜索条件，避免旧条件把列表过滤空
+  if (!keepSearchOnScopeChange) {
+    keyword.value = ''
+    searchType.value = 'filename'
+    searchStart.value = ''
+    searchEnd.value = ''
+    category.value = 'all'
+    attSearchStore.searchParams.text = ''
+    attSearchStore.searchParams.type = 'filename'
+    attSearchStore.searchParams.category = 'all'
+    attSearchStore.searchParams.startDate = ''
+    attSearchStore.searchParams.endDate = ''
+  }
+  keepSearchOnScopeChange = false
   if (next) reload()
 }
 
