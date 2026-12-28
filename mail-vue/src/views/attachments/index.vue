@@ -1,7 +1,7 @@
 <template>
   <div class="attachments-page" :class="{'with-accounts': admin && scope?.user}" @scroll="onPageScroll">
-    <div class="scope-wrap" :class="{fill: admin && !scope, 'scope-collapsed': scopeCollapsed}" v-if="admin">
-      <admin-scope ref="adminScopeRef" count-type="attachment" :all-label="$t('allAttachments')" @change="onScopeChange" @collapse-change="scopeCollapsed = $event"/>
+    <div class="scope-wrap" :class="{fill: admin && !scope}" v-if="admin" v-show="!scope?.user || !scopeCollapsed">
+      <admin-scope ref="adminScopeRef" count-type="attachment" :all-label="$t('allAttachments')" @change="onScopeChange"/>
     </div>
     <div class="att-content" v-if="!admin || scope">
     <div class="att-header" v-if="!admin">
@@ -50,6 +50,10 @@
       <el-select v-model="category" class="att-filter" :class="{'att-filter-admin': admin}" @change="reload" v-if="!isMobile">
         <el-option v-for="opt in categoryOptions" :key="opt.value" :label="opt.label" :value="opt.value"/>
       </el-select>
+      <el-tooltip v-if="admin && scope?.user && !isMobile" effect="dark" :hide-after="0" :content="$t('toggleAccountPanel')">
+        <Icon class="att-account-toggle" width="16" height="16" icon="akar-icons:dot-grid-fill"
+              @click="toggleScopeCollapsed"/>
+      </el-tooltip>
     </div>
 
     <div class="att-list-wrap">
@@ -182,7 +186,12 @@ const admin = computed(() => props.admin)
 
 // 管理区下钻范围：null = 还在用户列表；{user, accountId} = 选中用户/邮箱（accountId 0 = 全部）
 const scope = ref(null)
-const scopeCollapsed = ref(false)
+const scopeCollapsed = ref(localStorage.getItem('adminScopeCollapsed') === '1')
+
+function toggleScopeCollapsed() {
+  scopeCollapsed.value = !scopeCollapsed.value
+  localStorage.setItem('adminScopeCollapsed', scopeCollapsed.value ? '1' : '0')
+}
 
 let keepSearchOnScopeChange = false
 
@@ -870,7 +879,10 @@ async function jumpToEmail(row) {
   margin-left: 0;
 }
 
-.attachments-page.with-accounts .scope-wrap.scope-collapsed {
-  width: 44px;
+
+.att-account-toggle {
+  cursor: pointer;
+  color: var(--el-text-color-regular);
+  flex-shrink: 0;
 }
 </style>

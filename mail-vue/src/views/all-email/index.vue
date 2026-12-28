@@ -1,7 +1,7 @@
 <template>
   <div class="email-list-box" :class="{'with-accounts': scope?.user}">
-    <div class="scope-wrap" :class="{fill: !scope, 'scope-collapsed': scopeCollapsed}">
-      <admin-scope count-type="email" :all-label="$t('allMail')" @change="onScopeChange" @collapse-change="scopeCollapsed = $event">
+    <div class="scope-wrap" :class="{fill: !scope}" v-show="!scope?.user || !scopeCollapsed">
+      <admin-scope count-type="email" :all-label="$t('allMail')" @change="onScopeChange">
 
       </admin-scope>
     </div>
@@ -17,7 +17,7 @@
                  show-user-info
                  show-status
                  actionLeft="4px"
-                 :show-account-icon="false"
+                 :show-account-icon="!!scope?.user" custom-account-toggle @account-toggle="toggleScopeCollapsed"
                  :time-sort="params.timeSort"
                  :item-height="65"
                  @jump="jumpContent"
@@ -116,7 +116,12 @@ const params = reactive({
 
 // 下钻范围：null = 还在用户列表；{user, accountId} = 选中用户/邮箱（accountId 0 = 全部）
 const scope = ref(null)
-const scopeCollapsed = ref(false)
+const scopeCollapsed = ref(localStorage.getItem('adminScopeCollapsed') === '1')
+
+function toggleScopeCollapsed() {
+  scopeCollapsed.value = !scopeCollapsed.value
+  localStorage.setItem('adminScopeCollapsed', scopeCollapsed.value ? '1' : '0')
+}
 
 function onScopeChange(next) {
   const wasMounted = !!scope.value
@@ -268,9 +273,6 @@ async function pullLatest() {
 }
 
 
-.email-list-box.with-accounts .scope-wrap.scope-collapsed {
-  width: 44px;
-}
 </style>
 <style scoped lang="scss">
 .email-list-box {

@@ -635,6 +635,10 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  customAccountToggle: {
+    type: Boolean,
+    default: false,
+  },
   showUserInfo: {
     type: Boolean,
     default: false
@@ -670,7 +674,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['jump', 'refresh-before', 'refresh-success', 'delete-draft', 'right-search'])
+const emit = defineEmits(['jump', 'refresh-before', 'refresh-success', 'delete-draft', 'right-search', 'account-toggle'])
 
 const {t} = useI18n()
 const settingStore = useSettingStore()
@@ -1138,6 +1142,10 @@ function starChange(email) {
 }
 
 function changeAccountShow() {
+  if (props.customAccountToggle) {
+    emit('account-toggle')
+    return
+  }
   uiStore.accountShow = !uiStore.accountShow;
 }
 
