@@ -52,13 +52,10 @@
     <audit-search
       v-else-if="showAuditSearch"
     />
-    <el-input v-else-if="showAttSearch" v-model="attKeyword" :placeholder="$t('searchAttachments')"
-              clearable class="att-header-search" :class="{ 'account-show': accountPanelShow }"
-              @keyup.enter="submitAttSearch" @clear="submitAttSearch">
-      <template #prefix>
-        <Icon icon="fluent:search-20-regular" width="16" height="16"/>
-      </template>
-    </el-input>
+    <att-search
+      v-else-if="showAttSearch"
+      :class="{ 'account-show': accountPanelShow }"
+    />
     <div class="toolbar">
       <el-dropdown
         ref="userDropdownRef"
@@ -138,7 +135,7 @@ import {setExtend} from "@/utils/day.js"
 import emailSearch from '@/components/email-search/index.vue'
 import allEmailSearch from '@/components/all-email-search/index.vue'
 import auditSearch from '@/components/audit-search/index.vue'
-import {useAttSearchStore} from "@/store/att-search.js";
+import attSearch from '@/components/att-search/index.vue'
 import {useEmailStore} from '@/store/email.js'
 import {useSendStore} from '@/store/send.js'
 import {useFolderStore} from '@/store/folder.js'
@@ -206,12 +203,7 @@ const showAuditSearch = computed(() =>
 const showAttSearch = computed(() =>
   route.meta.name === 'attachments' || route.meta.name === 'all-attachments'
 )
-const attSearchStore = useAttSearchStore()
-const attKeyword = ref('')
 
-function submitAttSearch() {
-  attSearchStore.submit(attKeyword.value.trim())
-}
 
 function isMailboxDetail(mailbox) {
   return route.meta.name === 'content' && route.params.mailbox === mailbox

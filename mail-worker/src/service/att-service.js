@@ -329,7 +329,7 @@ const attService = {
 	// 全部附件页：只列真正附件（type=ATT），内嵌图（EMBED）不算；已删邮件的附件不列
 	async listAll(c, params, userId) {
 
-		let { num, size, keyword, category, star } = params;
+		let { num, size, keyword, searchType, startDate, endDate, category, star } = params;
 
 		size = Number(size);
 		num = Number(num);
@@ -345,9 +345,11 @@ const attService = {
 		];
 
 		if (keyword) {
-			// instr 做纯子串匹配，不用 LIKE，避免 % _ 通配符与 ESCAPE 转义问题
-			conditions.push(sql`instr(lower(${att.filename}), lower(${String(keyword)})) > 0`);
+			conditions.push(attSearchCondition(keyword, searchType));
 		}
+
+		if (startDate) conditions.push(gte(att.createTime, String(startDate)));
+		if (endDate) conditions.push(lte(att.createTime, String(endDate)));
 
 		if (star) {
 			conditions.push(eq(att.isStar, 1));
@@ -375,6 +377,7 @@ const attService = {
 			emailType: email.type,
 		}).from(att)
 			.innerJoin(email, eq(att.emailId, email.emailId))
+			.leftJoin(account, eq(att.accountId, account.accountId))
 			.where(where)
 			.orderBy(desc(att.createTime), desc(att.attId))
 			.limit(size).offset((num - 1) * size).all();
@@ -382,6 +385,7 @@ const attService = {
 		const totalRow = await orm(c).select({ total: sql`COUNT(*)` })
 			.from(att)
 			.innerJoin(email, eq(att.emailId, email.emailId))
+			.leftJoin(account, eq(att.accountId, account.accountId))
 			.where(where).get();
 
 		return { list, total: totalRow ? Number(totalRow.total) : 0 };
@@ -396,7 +400,7 @@ const attService = {
 	// 不要在这里加第二个聚合函数（会破坏该规则），也不要换成子查询 join（改动大、收益小）。
 	async listAllAdmin(c, params, userId) {
 
-		let { num, size, keyword, category, accountId } = params;
+		let { num, size, keyword, searchType, startDate, endDate, category, accountId } = params;
 
 		size = Number(size);
 		num = Number(num);
@@ -415,9 +419,11 @@ const attService = {
 		}
 
 		if (keyword) {
-			// instr 做纯子串匹配，不用 LIKE，避免 % _ 通配符与 ESCAPE 转义问题
-			conditions.push(sql`instr(lower(${att.filename}), lower(${String(keyword)})) > 0`);
+			conditions.push(attSearchCondition(keyword, searchType));
 		}
+
+		if (startDate) conditions.push(gte(att.createTime, String(startDate)));
+		if (endDate) conditions.push(lte(att.createTime, String(endDate)));
 
 		if (category && category !== 'all') {
 			const catCond = categoryCondition(category);
@@ -592,6 +598,19 @@ const CATEGORY_EXTS = {
 	video: ['mp4', 'mkv', 'avi', 'mov', 'wmv', 'flv', 'webm', 'm4v', '3gp'],
 	archive: ['zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz', 'iso'],
 };
+
+// 顶栏附件搜索：按字段子串匹配（instr 纯子串，不用 LIKE）
+function attSearchCondition(keyword, searchType) {
+	const fields = {
+		filename: att.filename,
+		sender: email.name,
+		senderAddress: email.sendEmail,
+		subject: email.subject,
+		account: account.email,
+	};
+	const field = fields[searchType] || att.filename;
+	return sql`instr(lower(${field}), lower(${String(keyword)})) > 0`;
+}
 
 function categoryCondition(category) {
 	if (category === 'other') {

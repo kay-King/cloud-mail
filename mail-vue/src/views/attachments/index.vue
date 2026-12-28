@@ -197,9 +197,17 @@ const uiStore = useUiStore()
 const attSearchStore = useAttSearchStore()
 const adminScopeRef = ref(null)
 
-// 顶栏「搜索附件」提交后：同步关键词；管理区还在用户列表时先进入全部附件再搜
+// 顶栏「搜索附件」面板提交后：同步搜索条件；管理区还在用户列表时先进入全部附件再搜
+const searchType = ref('filename')
+const searchStart = ref('')
+const searchEnd = ref('')
 watch(() => attSearchStore.seq, () => {
-  keyword.value = attSearchStore.keyword
+  const p = attSearchStore.searchParams
+  keyword.value = p.text
+  searchType.value = p.type
+  category.value = p.category
+  searchStart.value = p.startDate
+  searchEnd.value = p.endDate
   if (admin.value && !scope.value) {
     adminScopeRef.value?.enterAll()
   } else {
@@ -331,6 +339,9 @@ function fetchList(append = false) {
     num: params.num,
     size: params.size,
     keyword: keyword.value,
+    searchType: searchType.value,
+    startDate: searchStart.value,
+    endDate: searchEnd.value,
     category: category.value,
     star: tab.value === 'fav' ? 1 : 0,
     accountId: admin.value ? (scope.value?.accountId || 0) : 0,
@@ -371,6 +382,10 @@ function switchTab(next) {
 }
 
 function onSearch() {
+  // 页内搜索框只按文件名搜，清掉顶栏面板留下的类型/日期条件
+  searchType.value = 'filename'
+  searchStart.value = ''
+  searchEnd.value = ''
   reload()
 }
 

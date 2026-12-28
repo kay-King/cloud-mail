@@ -352,6 +352,8 @@ const en = {
     search: 'Search',
     searchMail: 'Search messages',
     searchMailBy: 'Search messages by {field}',
+    searchAttBy: 'Search attachments by {field}',
+    attType: 'File type',
     searchType: 'Search type',
     mailStatus: 'Status',
     searchDateFrom: 'From',

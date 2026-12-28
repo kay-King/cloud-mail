@@ -352,6 +352,8 @@ const zh = {
     search: '搜索',
     searchMail: '搜索邮件',
     searchMailBy: '按{field}搜索邮件',
+    searchAttBy: '按{field}搜索附件',
+    attType: '文件类型',
     searchType: '搜索类型',
     mailStatus: '邮件状态',
     searchDateFrom: '从',
