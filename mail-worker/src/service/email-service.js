@@ -323,6 +323,7 @@ const emailService = {
 				eq(email.subject, base.subject),
 				eq(email.createTime, base.createTime),
 				eq(email.recipient, base.recipient),
+				eq(email.messageId, base.messageId),
 				admin ? undefined : eq(email.userId, userId)
 			))
 			.orderBy(email.type, email.emailId)
@@ -2241,7 +2242,8 @@ const emailService = {
 				WHERE p.send_email = ${email.sendEmail}
 				AND p.subject = ${email.subject}
 				AND p.create_time = ${email.createTime}
-				AND p.recipient = ${email.recipient})`.as('pairCount')
+				AND p.recipient = ${email.recipient}
+				AND p.message_id = ${email.messageId})`.as('pairCount')
 		})
 			.from(email)
 			.leftJoin(user, eq(email.userId, user.userId));
@@ -2405,7 +2407,8 @@ const emailService = {
 				WHERE p.send_email = ${email.sendEmail}
 				AND p.subject = ${email.subject}
 				AND p.create_time = ${email.createTime}
-				AND p.recipient = ${email.recipient})`.as('pairCount')
+				AND p.recipient = ${email.recipient}
+				AND p.message_id = ${email.messageId})`.as('pairCount')
 		}).from(email)
 			.leftJoin(user, eq(email.userId, user.userId))
 			.where(
