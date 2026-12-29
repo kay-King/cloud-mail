@@ -5,6 +5,8 @@ import {emailConst} from "../const/entity-const";
 
 const dbInit = {
 	async init(c) {
+		// 初始配置的 INSERT 需要使用新列名（上游 b8da07f）
+		await this.v2_7DB(c);
 		await this.intDB(c);
 		await this.v1_1DB(c);
 		await this.v1_2DB(c);
@@ -19,7 +21,6 @@ const dbInit = {
 		await this.v2_4DB(c);
 		await this.v2_5DB(c);
 		await this.v2_6DB(c);
-		await this.v2_7DB(c);
 		await this.v2_8DB(c);
 		await this.v2_9DB(c);
 		await this.v3_0DB(c);
@@ -999,7 +1000,7 @@ const dbInit = {
 				WHERE auto_refresh NOT IN (1, 2)
 			`).run();
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 
 		// 上游原版：登录验证码 2 个平铺列（v3_29DB 会打包进 login_verify_config 并删掉这两列）。
@@ -1009,14 +1010,14 @@ const dbInit = {
 				c.env.db.prepare(`ALTER TABLE setting ADD COLUMN login_verify_count INTEGER NOT NULL DEFAULT 1`)
 			]);
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 
 		// 我方新增：Sendkit 发信 token（上游只有 Resend）。
 		try {
 			await c.env.db.prepare(`ALTER TABLE setting ADD COLUMN sendkit_tokens TEXT NOT NULL DEFAULT '{}';`).run();
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 	},
 
@@ -1028,7 +1029,7 @@ const dbInit = {
 		try {
 			await c.env.db.prepare(`ALTER TABLE email ADD COLUMN sender_email TEXT NOT NULL DEFAULT '';`).run();
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 	},
 
@@ -1040,7 +1041,7 @@ const dbInit = {
 				c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_email_create_time ON email(create_time)`)
 			]);
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 
 		try {
@@ -1051,7 +1052,7 @@ const dbInit = {
 				c.env.db.prepare(`ALTER TABLE setting ADD COLUMN webhook_secret TEXT NOT NULL DEFAULT '';`)
 			]);
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 	},
 
@@ -1069,7 +1070,7 @@ const dbInit = {
 				await c.env.db.prepare(`ALTER TABLE setting ADD COLUMN google_switch INTEGER NOT NULL DEFAULT 1;`)
 			]);
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 
 		try {
@@ -1093,7 +1094,7 @@ const dbInit = {
 				c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_oauth_user_id ON oauth(user_id)`)
 			]);
 		} catch (e) {
-			console.warn(`跳过索引：${e.message}`);
+			this.handleMigrationError(e);
 		}
 	},
 
@@ -1101,7 +1102,7 @@ const dbInit = {
 		try {
 			await c.env.db.prepare(`ALTER TABLE setting ADD COLUMN sync_delete INTEGER NOT NULL DEFAULT 0;`).run();
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 	},
 
@@ -1110,7 +1111,7 @@ const dbInit = {
 		try {
 			await c.env.db.prepare("ALTER TABLE email ADD COLUMN code TEXT NOT NULL DEFAULT ''").run();
 		} catch (error) {
-			if (!/duplicate column name/i.test(error.message)) console.warn(error.message);
+			this.handleMigrationError(error);
 		}
 		try {
 			await c.env.db.batch([
@@ -1118,7 +1119,7 @@ const dbInit = {
 				await c.env.db.prepare(`ALTER TABLE setting ADD COLUMN ai_code_filter TEXT NOT NULL DEFAULT '';`)
 			]);
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 
 		try {
@@ -1128,7 +1129,7 @@ const dbInit = {
 				c.env.db.prepare(`ALTER TABLE setting ADD COLUMN black_from TEXT NOT NULL DEFAULT '';`)
 			]);
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 
 	},
@@ -1137,7 +1138,7 @@ const dbInit = {
 		try {
 			await c.env.db.prepare(`UPDATE setting SET auto_refresh = 5 WHERE auto_refresh = 1;`).run();
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 	},
 
@@ -1147,17 +1148,15 @@ const dbInit = {
 				c.env.db.prepare(`ALTER TABLE account ADD COLUMN sort INTEGER NOT NULL DEFAULT 0;`)
 			]);
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 	},
 
 	async v2_7DB(c) {
-		try {
-			await c.env.db.batch([
-				c.env.db.prepare(`ALTER TABLE setting RENAME COLUMN auto_refresh_time TO auto_refresh;`)
-			]);
-		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+		const db = c.env.db;
+		const { results } = await db.prepare('PRAGMA table_info(setting)').all();
+		if (results.some(column => column.name === 'auto_refresh_time')) {
+			await db.prepare('ALTER TABLE setting RENAME COLUMN auto_refresh_time TO auto_refresh').run();
 		}
 	},
 
@@ -1165,7 +1164,7 @@ const dbInit = {
 		try {
 			await c.env.db.prepare(`ALTER TABLE account ADD COLUMN all_receive INTEGER NOT NULL DEFAULT 0;`).run();
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 	},
 
@@ -1174,7 +1173,7 @@ const dbInit = {
 		try {
 			await c.env.db.prepare(`ALTER TABLE setting ADD COLUMN email_prefix_filter text NOT NULL DEFAULT '';`).run();
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 
 		try {
@@ -1183,7 +1182,7 @@ const dbInit = {
 				c.env.db.prepare(`UPDATE email SET unread = 1;`)
 			]);
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 
 	},
@@ -1206,13 +1205,13 @@ const dbInit = {
 				)
 			`).run();
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 
 		try {
 			await c.env.db.prepare(`ALTER TABLE setting ADD COLUMN min_email_prefix INTEGER NOT NULL DEFAULT 1;`).run();
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 
 	},
@@ -1226,13 +1225,13 @@ const dbInit = {
 				c.env.db.prepare(`ALTER TABLE setting ADD COLUMN tg_msg_from TEXT NOT NULL DEFAULT 'only-name';`)
 			]);
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 
 		try {
 			await c.env.db.prepare(`ALTER TABLE setting ADD COLUMN tg_msg_text TEXT NOT NULL DEFAULT 'show';`).run();
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 
 	},
@@ -1248,7 +1247,7 @@ const dbInit = {
 				c.env.db.prepare(`DELETE FROM perm WHERE perm_key = 'setting:clean'`)
 			]);
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 	},
 
@@ -1256,7 +1255,7 @@ const dbInit = {
 		try {
 			await c.env.db.prepare(`ALTER TABLE setting ADD COLUMN login_domain INTEGER NOT NULL DEFAULT 0;`).run();
 		} catch (e) {
-			console.warn(`跳过字段：${e.message}`);
+			this.handleMigrationError(e);
 		}
 	},
 
@@ -1293,7 +1292,7 @@ const dbInit = {
 			try {
 				await c.env.db.prepare(sql).run();
 			} catch (e) {
-				console.warn(`跳过字段：${e.message}`);
+				this.handleMigrationError(e);
 			}
 		});
 
@@ -1987,6 +1986,14 @@ const dbInit = {
 		})
 
 		await c.env.db.batch(queryList);
+	},
+
+	// 上游 b8da07f：重复加列是幂等迁移的正常结果，其余错误抛出、不静默跳过；
+	// 额外忽略 already exists（fork 历史表/索引已存在同理）
+	handleMigrationError(error) {
+		const message = error.cause?.message || error.message;
+		if (/duplicate column name|already exists/i.test(message)) return;
+		throw error;
 	}
 };
 export { dbInit };
