@@ -242,7 +242,7 @@
               <div class="date">
                 <div>{{ formatDetailDate(email.createTime) }}</div>
               </div>
-              <div class="pair-count clickable" v-if="email.pairCount > 1" @click="openPairs">
+              <div class="pair-count clickable" v-if="email.pairCount > 1 && currentMailbox === 'all-mail'" @click="openPairs">
                 <Icon icon="fluent:mail-copy-20-regular" width="16" height="16"/>
                 <span>{{ $t('pairCountTip', {count: email.pairCount}) }}</span>
               </div>
