@@ -2712,7 +2712,7 @@ function renderHighlight(value, field) {
     margin-top: 3px;
     margin-bottom: 0;
     color: var(--email-scroll-content-color);
-    font-size: 12px;
+    font-size: 13px;
     row-gap: 2px;
 
     .user, .account {
