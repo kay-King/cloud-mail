@@ -17,6 +17,11 @@ const detailKey = (id, admin) => admin ? 'admin:' + id : 'mail:' + id
 export const useEmailStore = defineStore('email', {
     state: () => ({
         deleteIds: 0,
+        // 乐观更新（上游 4ebc26d）：操作进行中的邮件先从列表隐藏/先变状态，
+        // 请求失败时清掉标记、行自动回来。只在内存，不持久化
+        pendingRemovals: new Map(),
+        pendingReads: new Map(),
+        pendingMoves: new Map(),
         // 详情页删除的撤销交接：详情页删成功后写 {view, items, ts}，对应列表收到后弹撤销提示条
         pendingUndo: null,
         starScroll: null,

@@ -653,13 +653,13 @@ const moveTargets = computed(() =>
 // （邮件已离开当前视图，留在详情页没有意义，跟删除一样返回）
 const handleMove = (folderId) => {
   if (!email.value?.emailId) return
-  folderMove([email.value.emailId], folderId, email.value.accountId).then(() => {
+  const emailId = email.value.emailId
+  optimisticLeave(emailId, () => folderMove([emailId], folderId, email.value.accountId).then(() => {
     ElMessage({ message: t('moveSuccessMsg'), type: 'success', plain: true })
-    emailStore.pushDeleteIds([email.value.emailId])
+    emailStore.pushDeleteIds([emailId])
     folderStore.refresh()
     sidebarStore.refreshUnread()
-    handleBack()
-  })
+  }))
 }
 
 // 「新建文件夹」入口（上游 ee25962）：建好后把这封移进去并返回列表（跟移动到已有文件夹一致）
@@ -674,6 +674,14 @@ const handleBack = () => {
     return
   }
   router.back()
+}
+
+// 乐观更新（上游 4ebc26d）：详情页操作先返回列表、行先隐藏，请求后台跑；
+// 失败清标记，行在列表里回来（错误提示由 axios 拦截器弹）
+function optimisticLeave(emailId, request) {
+  emailStore.pendingRemovals.set(emailId, 'move')
+  handleBack()
+  Promise.resolve().then(request).finally(() => emailStore.pendingRemovals.delete(emailId))
 }
 
 const handleExport = () => {
@@ -769,17 +777,13 @@ const handleDelete = () => {
 }
 
 const handleRestore = () => {
-  emailRestore([email.value.emailId]).then(() => {
-    ElMessage({
-      message: t('restoreSuccessMsg'),
-      type: 'success',
-      plain: true,
-    })
-    emailStore.pushDeleteIds([email.value.emailId])
+  const emailId = email.value.emailId
+  optimisticLeave(emailId, () => emailRestore([emailId]).then(() => {
+    ElMessage({ message: t('restoreSuccessMsg'), type: 'success', plain: true })
+    emailStore.pushDeleteIds([emailId])
     folderStore.refresh()
     sidebarStore.refreshUnread()
-    handleBack()
-  })
+  }))
 }
 
 // 详情页「恢复到」是否显示：回收站详情 + 收到的 + 当前账号的邮件
@@ -795,39 +799,39 @@ const restoreTargets = computed(() => folderStore.folders.filter(f => !f._pendin
 // 详情页恢复到文件夹：成功后提示 + 归属信号 + 刷新文件夹与侧边栏未读，返回列表
 const handleRestoreTo = (folderId) => {
   if (!email.value?.emailId) return
-  emailRestore([email.value.emailId], folderId).then(() => {
+  const emailId = email.value.emailId
+  optimisticLeave(emailId, () => emailRestore([emailId], folderId).then(() => {
     ElMessage({ message: t('restoreSuccessMsg'), type: 'success', plain: true })
-    emailStore.pushDeleteIds([email.value.emailId])
+    emailStore.pushDeleteIds([emailId])
     folderStore.refresh()
     sidebarStore.refreshUnread()
-    handleBack()
-  })
+  }))
 }
 
 const handleMarkSpam = () => {
-  emailMarkSpam([email.value.emailId]).then(() => {
+  const emailId = email.value.emailId
+  optimisticLeave(emailId, () => emailMarkSpam([emailId]).then(() => {
     ElMessage({
       message: t('markSpamSuccessMsg'),
       type: 'success',
       plain: true,
     })
-    emailStore.pushDeleteIds([email.value.emailId])
+    emailStore.pushDeleteIds([emailId])
     sidebarStore.refreshUnread()
-    handleBack()
-  })
+  }))
 }
 
 const handleUnspam = () => {
-  emailUnmarkSpam([email.value.emailId]).then(() => {
+  const emailId = email.value.emailId
+  optimisticLeave(emailId, () => emailUnmarkSpam([emailId]).then(() => {
     ElMessage({
       message: t('unspamSuccessMsg'),
       type: 'success',
       plain: true,
     })
-    emailStore.pushDeleteIds([email.value.emailId])
+    emailStore.pushDeleteIds([emailId])
     sidebarStore.refreshUnread()
-    handleBack()
-  })
+  }))
 }
 </script>
 <style scoped lang="scss">

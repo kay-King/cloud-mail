@@ -7,7 +7,7 @@
       <el-checkbox
           v-model="checkAll"
           :indeterminate="isIndeterminate"
-          :disabled="!emailList.length || loading"
+          :disabled="!visibleEmails.length || loading"
           @change="handleCheckAllChange"
       >
       </el-checkbox>
@@ -219,7 +219,7 @@
                         :options="{ itemHeight: itemHeight, overscan: 15 }"
                         class="virtual"
                         style="height: 100%"
-                        v-if="!loading && emailList.length > 0"
+                        v-if="!loading && visibleEmails.length > 0"
                         :key="keyCount"
         >
           <template #default="{ data: item, index }" >
@@ -367,7 +367,7 @@
                        :showStatus="showStatus"
                        :showUserInfo="showUserInfo"
                        :type="type"/>
-      <div class="empty" v-if="noLoading && emailList.length === 0 && !loading">
+      <div class="empty" v-if="noLoading && visibleEmails.length === 0 && !loading">
         <el-empty :image-size="isMobile ? 120 : null" :description="$t('noMessagesFound')"/>
       </div>
     </div>
@@ -734,9 +734,18 @@ function openNotifyDialog(emailIds, message, opts = {}) {
   notifyDialog.visible = true
 }
 
+// 乐观删除包装：先隐藏行再发请求，失败清标记行回来（成功后 deleteIds 信号真拼行）
+function optimisticDelete(emailIds, request) {
+  emailIds.forEach(id => emailStore.pendingRemovals.set(id, 'move'))
+  emailList.forEach(item => { if (emailIds.includes(item.emailId)) item.checked = false })
+  return Promise.resolve().then(request).finally(() => {
+    emailIds.forEach(id => emailStore.pendingRemovals.delete(id))
+  })
+}
+
 function onNotifyDialogConfirm(opts) {
   const emailIds = notifyDialog.emailIds
-  props.emailDelete(emailIds, opts).then((deletedIds) => {
+  optimisticDelete(emailIds, () => props.emailDelete(emailIds, opts)).then((deletedIds) => {
     // 成对删除时后端返回实际删掉的全部 id（含副本），列表按它移除
     afterDeleteSuccess(emailIds, deletedIds)
   })
@@ -761,13 +770,24 @@ const loading = ref(false);
 const followLoading = ref(false);
 const noLoading = ref(false);
 const emailList = reactive([])
+// 乐观更新（上游 4ebc26d）：删除/移出进行中的行先隐藏，失败清标记后自动回来；
+// 原列表与分页游标不动。全部邮件删后仍在列表（带回收站角标），不隐藏
+const visibleEmails = computed(() => {
+  const {pendingRemovals, pendingMoves} = emailStore
+  if (props.type === 'draft' || (!pendingRemovals.size && !pendingMoves.size)) return emailList
+  return emailList.filter(item => {
+    if (props.type !== 'all-email' && pendingRemovals.has(item.emailId)) return false
+    const target = pendingMoves.get(item.emailId)
+    return target === undefined || props.type === 'all-email' || target === (props.currentFolderId || 0)
+  })
+})
 const expandList = reactive([])
 const total = ref(0);
 // 顶栏显示的计数：数据全加载完且不在加载中时，直接数当前行数——
 // total 是另外单独维护的数字，恢复邮件后它曾跟列表漂移（列表 17 行、计数 16），
 // 找了一圈没定位到哪一步把它改回去的；显示层直接以行数为准，这类漂移就再也看不见了。
 // 没加载完（还有下一页）或正在加载时仍用服务端总数。
-const displayTotal = computed(() => (noLoading.value && !loading.value) ? emailList.length : total.value);
+const displayTotal = computed(() => (noLoading.value && !loading.value) ? visibleEmails.value.length : Math.max(0, total.value - (emailList.length - visibleEmails.value.length)));
 const checkAll = ref(false);
 const isIndeterminate = ref(false);
 const scroll = ref(null)
@@ -906,7 +926,7 @@ const { arrivedState } = useScroll(scrollbarRef, {
 
 
 const list = computed(() => {
-  return [...emailList, ...expandList]
+  return [...visibleEmails.value, ...expandList]
 })
 
 const itemHeight = computed(() => {
@@ -1162,15 +1182,13 @@ const handleRead = () => {
   if (!requireSelection()) return
   // 只标收到的邮件：发件份的 unread 没意义（上游 ee25962）
   const emailIds = emailList.filter(item => item.checked && item.type === 0).map(item => item.emailId);
-  props.emailRead(emailIds);
-  localRead(emailIds);
+  optimisticRead(emailIds, EmailUnreadEnum.READ, () => props.emailRead(emailIds));
 }
 
 const handleUnread = () => {
   if (!requireSelection()) return
   const emailIds = emailList.filter(item => item.checked && item.type === 0).map(item => item.emailId);
-  props.emailUnread(emailIds);
-  localUnread(emailIds);
+  optimisticRead(emailIds, EmailUnreadEnum.UNREAD, () => props.emailUnread(emailIds));
 }
 
 // 触屏 ⋮ 菜单里的标为垃圾邮件：批量版的 rightSpam（收件箱视图传了 emailSpam 才有这项）
@@ -1215,11 +1233,22 @@ function handleMoveSelected(folderId) {
     ElMessage({message: t('noMovableEmail'), type: 'warning', plain: true})
     return
   }
-  props.emailMove(emailIds, folderId)
+  optimisticMove(emailIds, folderId, () => props.emailMove(emailIds, folderId))
 }
 function rightMove(folderId) {
   if (!props.emailMove) return
-  props.emailMove([rightClickEmail.value.emailId], folderId)
+  optimisticMove([rightClickEmail.value.emailId], folderId,
+    () => props.emailMove([rightClickEmail.value.emailId], folderId))
+}
+
+// 乐观移动（上游 4ebc26d）：先隐藏移出行，失败清标记回来；
+// 成功后视图自己的 emailMove 实现会发 deleteIds 信号真拼行
+function optimisticMove(emailIds, folderId, request) {
+  emailIds.forEach(id => emailStore.pendingMoves.set(id, folderId))
+  emailList.forEach(item => { if (emailIds.includes(item.emailId)) item.checked = false })
+  Promise.resolve().then(request).finally(() => {
+    emailIds.forEach(id => emailStore.pendingMoves.delete(id))
+  })
 }
 
 // 「新建文件夹」入口（上游 ee25962）：打开全局新建弹窗，建好后把邮件直接移进去。
@@ -1347,13 +1376,24 @@ function handleUnstarSelected() {
 }
 
 function emailRead(emailId) {
-  props.emailRead([emailId])
-  localRead([emailId]);
+  optimisticRead([emailId], EmailUnreadEnum.READ, () => props.emailRead([emailId]));
 }
 
 function emailUnread(emailId) {
-  props.emailUnread([emailId])
-  localUnread([emailId]);
+  optimisticRead([emailId], EmailUnreadEnum.UNREAD, () => props.emailUnread([emailId]));
+}
+
+// 乐观标已读/未读（上游 4ebc26d）：先翻本地状态，请求失败翻回来
+function optimisticRead(emailIds, unread, request) {
+  const prev = emailIds.map(id => emailList.find(e => e.emailId === id)?.unread)
+  emailIds.forEach(id => emailStore.pendingReads.set(id, unread))
+  if (unread === EmailUnreadEnum.READ) localRead(emailIds); else localUnread(emailIds)
+  Promise.resolve().then(request).catch(() => {
+    emailIds.forEach((id, i) => {
+      const item = emailList.find(e => e.emailId === id)
+      if (item && prev[i] !== undefined) item.unread = prev[i]
+    })
+  }).finally(() => emailIds.forEach(id => emailStore.pendingReads.delete(id)))
 }
 
 function localRead(emailIds) {
@@ -1464,7 +1504,7 @@ function rightDelete(emailId, { silent = false } = {}) {
       cancelButtonText: t('cancel'),
       type: 'warning'
     }).then(() => {
-      return props.emailDelete([emailId]).then(() => {
+      return optimisticDelete([emailId], () => props.emailDelete([emailId])).then(() => {
         if (!silent) {
           ElMessage({
             message: t('delSuccessMsg'),
@@ -1479,7 +1519,7 @@ function rightDelete(emailId, { silent = false } = {}) {
       }).catch(() => false)
     }).catch(() => false)
   }
-  return props.emailDelete([emailId]).then(() => {
+  return optimisticDelete([emailId], () => props.emailDelete([emailId])).then(() => {
     if (!silent) {
       ElMessage({
         message: t('delSuccessMsg'),
@@ -1549,7 +1589,7 @@ function handleDelete() {
       const index = emailList.findIndex(e => e.emailId === id)
       return { emailId: id, email: index > -1 ? emailList[index] : null, index }
     }) : []
-    props.emailDelete(emailIds).then(() => {
+    optimisticDelete(emailIds, () => props.emailDelete(emailIds)).then(() => {
       afterDeleteSuccess(emailIds, undefined, { silent: toolbarUndo })
       if (toolbarUndo) showUndoToast('delete', undoItems)
     })
