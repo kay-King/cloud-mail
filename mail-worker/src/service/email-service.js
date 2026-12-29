@@ -299,6 +299,15 @@ const emailService = {
 				.get();
 		if (!item) throw new BizError(t('mailNotFound'), 404);
 		item.attList = await attService.selectByEmailIds(c, [emailId]);
+		// 详情带副本数：个人列表不查 pairCount，详情页靠这个显示「共N份」
+		const pairRow = await db.select({ n: count() }).from(email).where(and(
+			eq(email.sendEmail, item.sendEmail),
+			eq(email.subject, item.subject),
+			eq(email.createTime, item.createTime),
+			eq(email.recipient, item.recipient),
+			eq(email.messageId, item.messageId)
+		)).get();
+		item.pairCount = pairRow?.n || 1;
 		return item;
 	},
 
