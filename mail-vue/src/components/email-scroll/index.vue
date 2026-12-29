@@ -2721,7 +2721,7 @@ function renderHighlight(value, field) {
       white-space: nowrap;
       text-overflow: ellipsis;
       transition: all 300ms;
-      line-height: 12px;
+      line-height: 1.6;
       max-width: 300px;
       min-width: 0;
 
@@ -2734,9 +2734,7 @@ function renderHighlight(value, field) {
       }
 
       span:last-child {
-        margin-left: 5px;
-        position: relative;
-        bottom: 5px;
+        margin-left: 0;
       }
     }
   }
