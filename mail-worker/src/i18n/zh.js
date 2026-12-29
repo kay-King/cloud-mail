@@ -1,4 +1,5 @@
 const zh = {
+	autoInitNotice: '项目已实现自动初始化，无需手动操作',
 	invalidTrashCleanDays: '回收站保留天数必须是 0 到 3650 之间的整数',
 	IncorrectPwd: '密码输入错误',
 	addAccountDisabled: '添加邮箱功能已关闭',

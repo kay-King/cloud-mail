@@ -1,4 +1,5 @@
 const en = {
+	autoInitNotice: 'The project initializes automatically. No manual action is required.',
 	invalidTrashCleanDays: 'Trash retention must be a whole number from 0 to 3650 days.',
 	IncorrectPwd: 'Incorrect password',
 	addAccountDisabled: 'Add Email Address feature is disabled',
