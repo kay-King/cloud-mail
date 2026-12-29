@@ -276,7 +276,7 @@
                 <div class="email-sender" :style=" (showStatus ? 'gap: 10px;' : '') + (isUnreadRow(item) ? 'font-weight: bold' : '')">
                   <div class="email-status" v-if="showStatus">
                     <el-tooltip v-if="item.statusIcon" effect="dark" :hide-after="0" :content="item.statusIcon.content">
-                      <span class="status-tag" :style="`color: ${item.statusIcon.color}; border-color: ${item.statusIcon.color}`">{{ item.statusIcon.label }}</span>
+                      <span class="status-tag" :style="`color: ${item.statusIcon.color}`">{{ item.statusIcon.label }}</span>
                     </el-tooltip>
                   </div>
                   <div v-else></div>
@@ -940,7 +940,7 @@ const itemHeight = computed(() => {
     // 三栏模式下行是堆叠式（同窄屏高度），虚拟列表的行高必须同步，否则行会重叠
     const stacked = isMobile.value || threePane.value
     if (props.type === 'all-email') {
-      return stacked ? 118 : 65;
+      return stacked ? 128 : 65;
     } else  {
       return stacked ? 88 : 48;
     }
@@ -2419,7 +2419,7 @@ function renderHighlight(value, field) {
 :deep(.email-row) {
     height: 88px;
     &.all-email {
-      height: 118px;
+      height: 128px;
     }
     .title-column {
       grid-template-columns: 1fr !important;
@@ -2704,7 +2704,7 @@ function renderHighlight(value, field) {
   &.all-email {
     height: 65px;
     @media (max-width: 1366px) {
-      height: 118px;
+      height: 128px;
     }
   }
   .user-info {
@@ -3180,7 +3180,7 @@ ul {
 .pair-row:hover { background: var(--el-fill-color-light); }
 .pair-account { font-size: 14px; }
 .pair-meta { font-size: 12px; color: var(--regular-text-color); margin-top: 2px; }
-.status-tag { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 12px; line-height: 1; border: 1px solid; border-radius: 6px; flex: none; }
+.status-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 18px; font-size: 12px; font-weight: 600; line-height: 1; flex: none; }
 .addr-arrow { opacity: .55; margin-right: 10px; }
 .user-info .account { display: flex; align-items: center; }
 </style>
