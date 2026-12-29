@@ -3183,5 +3183,7 @@ ul {
 .pair-meta { font-size: 12px; color: var(--regular-text-color); margin-top: 2px; }
 .status-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 18px; font-size: 12px; font-weight: 600; line-height: 1; flex: none; }
 .addr-arrow { opacity: .55; margin-right: 10px; }
-.user-info .account { display: flex; align-items: center; }
+.user-info .account { display: flex; align-items: center; min-width: 0; }
+:deep(.email-row.all-email .user-info) { flex-wrap: nowrap; }
+:deep(.email-row.all-email .user-info .user), :deep(.email-row.all-email .user-info .account) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
