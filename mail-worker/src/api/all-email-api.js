@@ -17,6 +17,11 @@ app.get('/allEmail/detail', async (c) => {
 });
 
 // 管理区下钻：用户列表（全部邮件/全部附件共用）
+app.get('/allEmail/pairs', async (c) => {
+	const data = await emailService.pairs(c, c.req.query('emailId'), { admin: true });
+	return c.json(result.ok(data));
+});
+
 app.get('/allEmail/users', async (c) => {
 	const data = await emailService.adminUsers(c);
 	return c.json(result.ok(data));

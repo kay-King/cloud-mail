@@ -302,6 +302,34 @@ const emailService = {
 		return item;
 	},
 
+	// 同一批发送的全部副本（发件份 + 各收件份）：与 pairCount 同一口径。
+	// 管理端看全部；个人端只看自己账号下的副本。
+	async pairs(c, id, { userId, admin = false }) {
+		const emailId = Number(id);
+		if (!Number.isSafeInteger(emailId) || emailId <= 0) throw new BizError(t('mailNotFound'), 404);
+		const db = orm(c);
+		const base = await db.select().from(email).where(eq(email.emailId, emailId)).get();
+		if (!base || (!admin && base.userId !== userId)) throw new BizError(t('mailNotFound'), 404);
+		const rows = await db.select({
+			emailId: email.emailId, accountId: email.accountId, userId: email.userId,
+			accountEmail: account.email, type: email.type, isDel: email.isDel,
+			isSpam: email.isSpam, unread: email.unread, subject: email.subject,
+			sendEmail: email.sendEmail, toEmail: email.toEmail, name: email.name,
+			recipient: email.recipient, createTime: email.createTime, folderId: email.folderId
+		}).from(email)
+			.leftJoin(account, eq(account.accountId, email.accountId))
+			.where(and(
+				eq(email.sendEmail, base.sendEmail),
+				eq(email.subject, base.subject),
+				eq(email.createTime, base.createTime),
+				eq(email.recipient, base.recipient),
+				admin ? undefined : eq(email.userId, userId)
+			))
+			.orderBy(email.type, email.emailId)
+			.all();
+		return rows;
+	},
+
 	// 时间范围先通过窄索引筛出 ID，避免逐行读取大字段之后的 create_time。
 	createTimeCondition({ startDate, endDate, userId }) {
 		if (!startDate && !endDate) return null;

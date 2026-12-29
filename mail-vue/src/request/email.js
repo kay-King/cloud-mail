@@ -5,6 +5,10 @@ export function emailDetail(emailId, admin = false, signal, noMsg = false) {
     return http.get(admin ? '/allEmail/detail' : '/email/detail', {params: {emailId}, signal, noMsg})
 }
 
+export function emailPairs(emailId, admin = false) {
+    return http.get(admin ? '/allEmail/pairs' : '/email/pairs', {params: {emailId}})
+}
+
 export function emailList(accountId, allReceive, emailId, timeSort, size, type, searchParams = {}, del = 0, spam = 0, folderId) {
     const {type: searchType, text, startDate, endDate} = searchParams
     return http.get('/email/list', {params: {accountId, allReceive, emailId, timeSort, size, type, searchType, text, startDate, endDate, del, spam, folderId}})

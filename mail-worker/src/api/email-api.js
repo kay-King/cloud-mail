@@ -31,6 +31,11 @@ app.get('/email/detail', async (c) => {
 	return c.json(result.ok(data));
 });
 
+app.get('/email/pairs', async (c) => {
+	const data = await emailService.pairs(c, c.req.query('emailId'), { userId: userContext.getUserId(c) });
+	return c.json(result.ok(data));
+});
+
 app.get('/email/list', async (c) => {
 	const data = await emailService.list(c, c.req.query(), userContext.getUserId(c));
 	return c.json(result.ok(data));

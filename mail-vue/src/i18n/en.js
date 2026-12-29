@@ -253,6 +253,7 @@ const en = {
     showThisAccount: 'Show this account only',
     hasAttachmentTip: 'Has attachments',
     pairCountTip: 'Total {count} copies',
+    pairListTitle: 'All copies', sentCopy: 'Sent copy', receivedCopy: 'Received copy', inTrash: 'In trash', inSpam: 'In spam', currentCopy: 'Viewing',
     deleteScopeSingle: 'Delete only the selected mail',
     deleteScopePair: 'Also delete the matching sent/received copies',
     hasImageTip: 'Has inline images',

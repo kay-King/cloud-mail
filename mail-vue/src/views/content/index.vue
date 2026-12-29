@@ -242,7 +242,7 @@
               <div class="date">
                 <div>{{ formatDetailDate(email.createTime) }}</div>
               </div>
-              <div class="pair-count" v-if="email.pairCount > 1">
+              <div class="pair-count clickable" v-if="email.pairCount > 1" @click="openPairs">
                 <Icon icon="fluent:mail-copy-20-regular" width="16" height="16"/>
                 <span>{{ $t('pairCountTip', {count: email.pairCount}) }}</span>
               </div>
@@ -286,6 +286,17 @@
         </div>
       </div>
     </el-scrollbar>
+    <el-dialog v-model="pairsVisible" :title="$t('pairListTitle')" width="min(480px, 92vw)" append-to-body>
+      <div v-loading="pairsLoading" class="pair-list">
+        <div v-for="row in pairRows" :key="row.emailId" class="pair-row" :class="{current: row.emailId === email.emailId}" @click="openPair(row)">
+          <Icon :icon="row.type === 1 ? 'fluent:send-20-regular' : 'fluent:mail-inbox-20-regular'" width="18" height="18"/>
+          <div class="pair-main">
+            <div class="pair-account">{{ row.accountEmail || row.toEmail }}</div>
+            <div class="pair-meta">{{ row.type === 1 ? $t('sentCopy') : $t('receivedCopy') }}<template v-if="row.isDel === 2"> · {{ $t('inTrash') }}</template><template v-if="row.isSpam"> · {{ $t('inSpam') }}</template><template v-if="row.emailId === email.emailId"> · {{ $t('currentCopy') }}</template></div>
+          </div>
+        </div>
+      </div>
+    </el-dialog>
     <delete-notify-dialog v-model="notifyDialog.visible" :message="notifyDialog.message"
                           :show-notify="notifyDialog.showNotify" :has-pair="notifyDialog.hasPair"
                           @confirm="onNotifyDialogConfirm"/>
@@ -300,7 +311,7 @@ import deleteNotifyDialog from "@/components/delete-notify-dialog/index.vue"
 import {computed, reactive, ref, watch, onMounted, onUnmounted, nextTick} from "vue";
 import {useRouter, useRoute} from 'vue-router'
 import {ElMessage, ElMessageBox} from 'element-plus'
-import {emailDelete, emailRead, emailUnread, emailRestore, emailPhysicsDelete, emailExport, downloadExport, emailMarkSpam, emailUnmarkSpam} from "@/request/email.js";
+import {emailDelete, emailRead, emailUnread, emailRestore, emailPhysicsDelete, emailExport, downloadExport, emailMarkSpam, emailUnmarkSpam, emailPairs} from "@/request/email.js";
 import {contactAdd, contactSuggest} from "@/request/contact.js";
 import {avatarLetter} from "@/utils/avatar.js";
 import {Icon} from "@iconify/vue";
@@ -367,6 +378,26 @@ const senderWrapped = ref(false)
 let senderResizeObserver = null
 
 const previewerRef = ref(null)
+
+// 副本列表：点「共N份」列出同批全部副本，点哪份看哪份
+const pairsVisible = ref(false)
+const pairsLoading = ref(false)
+const pairRows = ref([])
+async function openPairs() {
+  pairsVisible.value = true
+  pairsLoading.value = true
+  try {
+    pairRows.value = await emailPairs(email.value.emailId, currentMailbox.value === 'all-mail')
+  } finally {
+    pairsLoading.value = false
+  }
+}
+function openPair(row) {
+  pairsVisible.value = false
+  if (row.emailId === email.value.emailId) return
+  emailStore.contentData.email = {...row, pairCount: pairRows.value.length}
+  loadCurrentDetail()
+}
 
 
 const summary = computed(() => emailStore.contentData.email)
@@ -1065,6 +1096,8 @@ const handleUnspam = () => {
         color: var(--regular-text-color);
         margin-bottom: 6px;
       }
+      .pair-count.clickable { cursor: pointer; }
+      .pair-count.clickable:hover { color: var(--el-color-primary); }
 
       .email-msg {
         max-width: 400px;
@@ -1176,4 +1209,10 @@ const handleUnspam = () => {
 }
 
 
+.pair-list { min-height: 60px; }
+.pair-row { display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-radius: 8px; cursor: pointer; }
+.pair-row:hover { background: var(--el-fill-color-light); }
+.pair-row.current { background: var(--el-color-primary-light-9); }
+.pair-account { font-size: 14px; }
+.pair-meta { font-size: 12px; color: var(--regular-text-color); margin-top: 2px; }
 </style>
