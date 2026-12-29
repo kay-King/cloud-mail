@@ -938,7 +938,7 @@ const itemHeight = computed(() => {
     // 三栏模式下行是堆叠式（同窄屏高度），虚拟列表的行高必须同步，否则行会重叠
     const stacked = isMobile.value || threePane.value
     if (props.type === 'all-email') {
-      return stacked ? 134 : 65;
+      return stacked ? 142 : 65;
     } else  {
       return stacked ? 88 : 48;
     }
@@ -2417,7 +2417,7 @@ function renderHighlight(value, field) {
 :deep(.email-row) {
     height: 88px;
     &.all-email {
-      height: 134px;
+      height: 142px;
     }
     .title-column {
       grid-template-columns: 1fr !important;
@@ -2702,7 +2702,7 @@ function renderHighlight(value, field) {
   &.all-email {
     height: 65px;
     @media (max-width: 1366px) {
-      height: 134px;
+      height: 142px;
     }
   }
   .user-info {
@@ -3181,6 +3181,7 @@ ul {
 .status-tag { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 13px; font-weight: 600; line-height: 1; border: 1.5px solid currentColor; border-radius: 5px; flex: none; }
 .addr-arrow { opacity: .55; margin-right: 10px; }
 .addr-label { opacity: .75; margin-right: 6px; }
+:deep(.email-row.all-email .title) { line-height: 1.4; }
 .user-info .account { display: flex; align-items: center; min-width: 0; }
 :deep(.email-row.all-email .user-info) { flex-wrap: nowrap; }
 :deep(.email-row.all-email .user-info .user), :deep(.email-row.all-email .user-info .account) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
