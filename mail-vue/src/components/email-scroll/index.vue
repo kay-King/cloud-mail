@@ -2421,11 +2421,11 @@ function renderHighlight(value, field) {
     }
     .title-column {
       grid-template-columns: 1fr !important;
-      gap: 4px !important;
+      gap: 3px !important;
     }
     .title {
       grid-template-columns: 1fr;
-      gap: 4px;
+      gap: 3px;
       padding-right: 15px;
       .email-sender {
         .email-status {
@@ -2709,7 +2709,7 @@ function renderHighlight(value, field) {
     display: flex;
     flex-wrap: wrap;
     column-gap: 10px;
-    margin-top: 3px;
+    margin-top: 0;
     margin-bottom: 0;
     color: var(--email-scroll-content-color);
     font-size: 13px;
@@ -2808,7 +2808,7 @@ function renderHighlight(value, field) {
   .title-column {
     @media (max-width: 1366px) {
       grid-template-columns: 1fr !important;
-      gap: 4px !important;
+      gap: 3px !important;
     }
   }
 
@@ -2821,7 +2821,7 @@ function renderHighlight(value, field) {
     }
     @media (max-width: 1366px) {
       grid-template-columns: 1fr;
-      gap: 4px;
+      gap: 3px;
     }
 
     .email-sender {
@@ -3180,6 +3180,7 @@ ul {
 .addr-arrow { opacity: .55; margin-right: 10px; }
 .addr-label { opacity: .75; margin-right: 6px; }
 :deep(.email-row.all-email .title) { line-height: 1.5; }
+:deep(.email-row.all-email .email-text) { gap: 3px; }
 .user-info .account { display: flex; align-items: center; min-width: 0; }
 :deep(.email-row.all-email .user-info) { flex-wrap: nowrap; }
 :deep(.email-row.all-email .user-info .user), :deep(.email-row.all-email .user-info .account) { min-width: 0; white-space: nowrap; line-height: 1.6; }
