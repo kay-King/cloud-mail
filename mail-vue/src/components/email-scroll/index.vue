@@ -276,7 +276,7 @@
                 <div class="email-sender" :style=" (showStatus ? 'gap: 10px;' : '') + (isUnreadRow(item) ? 'font-weight: bold' : '')">
                   <div class="email-status" v-if="showStatus">
                     <el-tooltip v-if="item.statusIcon" effect="dark" :hide-after="0" :content="item.statusIcon.content">
-                      <span class="status-tag" :style="`color: ${item.statusIcon.color}`">{{ item.statusIcon.label }}</span>
+                      <span class="status-tag" :style="`color: ${item.statusIcon.color}; background: ${item.statusIcon.bg}`">{{ item.statusIcon.label }}</span>
                     </el-tooltip>
                   </div>
                   <div v-else></div>
@@ -2282,14 +2282,14 @@ function handleList(list) {
     email.avatarBrand = av.brand;
     email.avatarBrandDomain = av.brandDomain;
     const statusIconMap = {
-      0: { label: t('receivedTag'), color: '#51C76B', content: t('received') },
-      1: { label: t('sentTag'), color: 'var(--el-color-primary)', content: t('sent') },
-      2: { label: t('sentTag'), color: 'var(--el-color-primary)', content: t('delivered') },
-      3: { label: t('bouncedTag'), color: '#F56C6C', content: t('bounced') },
-      8: { label: t('bouncedTag'), color: '#F56C6C', content: t('bounced') },
-      4: { label: t('complainedTag'), color: '#FBBD08', content: t('complained') },
-      5: { label: t('delayedTag'), color: '#FBBD08', content: t('delayed') },
-      7: { label: t('noRecipientTag'), color: '#FBBD08', content: t('noRecipient') },
+      0: { label: t('receivedTag'), color: '#2E7D32', bg: '#E4F3E6', content: t('received') },
+      1: { label: t('sentTag'), color: '#1D5FD6', bg: '#E3EDFD', content: t('sent') },
+      2: { label: t('sentTag'), color: '#1D5FD6', bg: '#E3EDFD', content: t('delivered') },
+      3: { label: t('bouncedTag'), color: '#C62828', bg: '#FBE7E7', content: t('bounced') },
+      8: { label: t('bouncedTag'), color: '#C62828', bg: '#FBE7E7', content: t('bounced') },
+      4: { label: t('complainedTag'), color: '#9A6B00', bg: '#FBF0D3', content: t('complained') },
+      5: { label: t('delayedTag'), color: '#9A6B00', bg: '#FBF0D3', content: t('delayed') },
+      7: { label: t('noRecipientTag'), color: '#9A6B00', bg: '#FBF0D3', content: t('noRecipient') },
     };
 
     email.statusIcon = statusIconMap[email.status];
@@ -3178,7 +3178,7 @@ ul {
 .pair-row:hover { background: var(--el-fill-color-light); }
 .pair-account { font-size: 14px; }
 .pair-meta { font-size: 12px; color: var(--regular-text-color); margin-top: 2px; }
-.status-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 18px; font-size: 12px; font-weight: 600; line-height: 1; flex: none; }
+.status-tag { display: inline-flex; align-items: center; justify-content: center; padding: 2px 8px; height: 20px; font-size: 12px; font-weight: 600; line-height: 1; border-radius: 999px; flex: none; }
 .addr-arrow { opacity: .55; margin-right: 10px; }
 .addr-label { opacity: .75; margin-right: 6px; }
 .user-info .account { display: flex; align-items: center; min-width: 0; }
