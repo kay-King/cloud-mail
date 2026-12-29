@@ -1137,6 +1137,25 @@ const emailService = {
 		});
 	},
 
+	// 上游 d6e12fe：一次解析全部收件地址的最近发件人名（分开发送也只查一次）
+	async latestSenderNames(c, addresses) {
+		const db = orm(c);
+		const address = sql`r.value`;
+		const latest = db.select({ name: email.name })
+			.from(email)
+			.where(and(
+				eq(sql`${email.sendEmail} COLLATE NOCASE`, address),
+				eq(email.type, emailConst.type.RECEIVE),
+				eq(email.isDel, isDel.NORMAL)
+			))
+			.orderBy(desc(email.emailId))
+			.limit(1);
+
+		const rows = await db.select({ address, name: sql`${latest}` })
+			.from(sql`json_each(${JSON.stringify(addresses)}) AS r`).all();
+		return new Map(rows.map(({ address, name }) => [address, name?.trim() || emailUtils.getName(address)]));
+	},
+
 	// 各渠道共用的发件记录保存：恢复正文图片 URL、保存附件并更新发送计数。
 	async saveSentEmail(c, params) {
 		const toRecipient = address => ({ address, name: params.recipientNames?.get(address) || '' });
