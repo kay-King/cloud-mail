@@ -319,7 +319,6 @@
                       <span v-html="item.senderEmailHtml"></span>
                     </div>
                     <div class="account">
-                      <span class="addr-arrow">→</span>
                       <span class="addr-label">{{ $t('recipient') }}</span>
                       <span v-html="item.recipientEmailHtml"></span>
                     </div>
