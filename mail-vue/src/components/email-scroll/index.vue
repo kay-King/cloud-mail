@@ -315,15 +315,13 @@
                   </div>
                   <div class="user-info" v-if="showUserInfo">
                     <div class="user">
-                      <el-tooltip effect="dark" :hide-after="0" :content="$t('sender')">
-                        <span v-html="item.senderEmailHtml"></span>
-                      </el-tooltip>
+                      <span class="addr-label">{{ $t('sender') }}</span>
+                      <span v-html="item.senderEmailHtml"></span>
                     </div>
                     <div class="account">
                       <span class="addr-arrow">→</span>
-                      <el-tooltip effect="dark" :hide-after="0" :content="$t('recipient')">
-                        <span v-html="item.recipientEmailHtml"></span>
-                      </el-tooltip>
+                      <span class="addr-label">{{ $t('recipient') }}</span>
+                      <span v-html="item.recipientEmailHtml"></span>
                     </div>
                   </div>
                 </div>
@@ -3183,6 +3181,7 @@ ul {
 .pair-meta { font-size: 12px; color: var(--regular-text-color); margin-top: 2px; }
 .status-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 18px; font-size: 12px; font-weight: 600; line-height: 1; flex: none; }
 .addr-arrow { opacity: .55; margin-right: 10px; }
+.addr-label { opacity: .75; margin-right: 6px; }
 .user-info .account { display: flex; align-items: center; min-width: 0; }
 :deep(.email-row.all-email .user-info) { flex-wrap: nowrap; }
 :deep(.email-row.all-email .user-info .user), :deep(.email-row.all-email .user-info .account) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
