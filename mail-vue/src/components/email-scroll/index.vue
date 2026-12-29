@@ -727,6 +727,7 @@ function involvesOtherUser(emailIds) {
 
 // 选中的邮件里是否有带副本的（全部邮件列表才有 pairCount）
 function hasPairIds(emailIds) {
+  if (props.type === 'all-email') return true
   return emailIds.some(id => {
     const item = emailList.find(e => e.emailId === id)
     return item && item.pairCount > 1
