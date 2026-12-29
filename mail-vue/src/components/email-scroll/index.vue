@@ -938,7 +938,7 @@ const itemHeight = computed(() => {
     // 三栏模式下行是堆叠式（同窄屏高度），虚拟列表的行高必须同步，否则行会重叠
     const stacked = isMobile.value || threePane.value
     if (props.type === 'all-email') {
-      return stacked ? 150 : 65;
+      return stacked ? 138 : 65;
     } else  {
       return stacked ? 88 : 48;
     }
@@ -2417,7 +2417,7 @@ function renderHighlight(value, field) {
 :deep(.email-row) {
     height: 88px;
     &.all-email {
-      height: 150px;
+      height: 138px;
     }
     .title-column {
       grid-template-columns: 1fr !important;
@@ -2702,7 +2702,7 @@ function renderHighlight(value, field) {
   &.all-email {
     height: 65px;
     @media (max-width: 1366px) {
-      height: 150px;
+      height: 138px;
     }
   }
   .user-info {
@@ -2845,8 +2845,8 @@ function renderHighlight(value, field) {
         font-weight: 600;
         /* 电脑端（鼠标设备）名字恢复之前样式，不加大加粗；未读时继承外层 bold */
         @media (pointer: fine) {
-          font-size: 16px;
-          font-weight: 600;
+          font-size: 15px;
+          font-weight: 500;
         }
 
         > span:last-child {
@@ -2946,7 +2946,7 @@ function renderHighlight(value, field) {
         white-space: nowrap;
         text-overflow: ellipsis;
         min-width: 0;
-        font-size: 15.5px;
+        font-size: 14px;
         font-weight: 500;
         color: var(--el-text-color-primary);
       }
@@ -3181,8 +3181,8 @@ ul {
 .status-tag { display: inline-flex; align-items: center; justify-content: center; padding: 2px 7px; height: 19px; font-size: 11px; font-weight: 600; line-height: 1; border-radius: 999px; flex: none; }
 .addr-arrow { opacity: .55; margin-right: 10px; }
 .addr-label { opacity: .75; margin-right: 6px; }
-:deep(.email-row.all-email .title) { line-height: 1.4; }
+:deep(.email-row.all-email .title) { line-height: 1.5; }
 .user-info .account { display: flex; align-items: center; min-width: 0; }
 :deep(.email-row.all-email .user-info) { flex-wrap: nowrap; }
-:deep(.email-row.all-email .user-info .user), :deep(.email-row.all-email .user-info .account) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:deep(.email-row.all-email .user-info .user), :deep(.email-row.all-email .user-info .account) { min-width: 0; white-space: nowrap; line-height: 1.6; }
 </style>
