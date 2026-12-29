@@ -495,7 +495,7 @@
           <el-dropdown-item v-if="props.type === 'all-email'" @click="handleSearch('user', rightClickEmail.userEmail)">
             <template #default>
               <div class="right-dropdown-item">
-                <Icon icon="fluent:search-20-regular" width="20" height="20" />
+                <Icon icon="fluent:person-20-regular" width="20" height="20" />
                 <span>{{t('searchUser')}}</span>
               </div>
             </template>
@@ -503,7 +503,7 @@
           <el-dropdown-item v-if="props.type === 'all-email' " @click="handleSearch('account', rightClickEmail.type === 0 ? rightClickEmail.toEmail : rightClickEmail.sendEmail)">
             <template #default>
               <div class="right-dropdown-item">
-                <Icon icon="fluent:search-20-regular" width="20" height="20" />
+                <Icon icon="fluent:mail-20-regular" width="20" height="20" />
                 <span>{{t('searchEmail')}}</span>
               </div>
             </template>
@@ -512,7 +512,7 @@
                             @click="handleSearch('subject', rightClickEmail.subject)">
             <template #default>
               <div class="right-dropdown-item">
-                <Icon icon="fluent:search-20-regular" width="20" height="20" />
+                <Icon icon="fluent:text-20-regular" width="20" height="20" />
                 <span>{{t('searchSubject')}}</span>
               </div>
             </template>
@@ -520,7 +520,7 @@
           <el-dropdown-item v-if="props.type === 'all-email' " @click="handleSearch('name', rightClickEmail.name)">
             <template #default>
               <div class="right-dropdown-item">
-                <Icon icon="fluent:search-20-regular" width="20" height="20" />
+                <Icon icon="fluent:mention-20-regular" width="20" height="20" />
                 <span>{{t('searchSender')}}</span>
               </div>
             </template>
