@@ -315,20 +315,15 @@
                   </div>
                   <div class="user-info" v-if="showUserInfo">
                     <div class="user">
-                      <span>
-                        <el-tooltip effect="dark" :hide-after="0" :content="$t('sender')">
-                          <Icon icon="fluent:person-20-regular" width="20" height="20"/>
-                        </el-tooltip>
-                      </span>
-                      <span v-html="item.senderEmailHtml"></span>
+                      <el-tooltip effect="dark" :hide-after="0" :content="$t('sender')">
+                        <span v-html="item.senderEmailHtml"></span>
+                      </el-tooltip>
                     </div>
+                    <span class="addr-arrow">→</span>
                     <div class="account">
-                      <span>
-                        <el-tooltip effect="dark" :hide-after="0" :content="$t('recipient')">
-                          <Icon icon="fluent:mail-20-regular" width="20" height="20"/>
-                        </el-tooltip>
-                      </span>
-                      <span v-html="item.recipientEmailHtml"></span>
+                      <el-tooltip effect="dark" :hide-after="0" :content="$t('recipient')">
+                        <span v-html="item.recipientEmailHtml"></span>
+                      </el-tooltip>
                     </div>
                   </div>
                 </div>
@@ -3186,4 +3181,5 @@ ul {
 .pair-account { font-size: 14px; }
 .pair-meta { font-size: 12px; color: var(--regular-text-color); margin-top: 2px; }
 .status-tag { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 12px; line-height: 1; border: 1px solid; border-radius: 6px; flex: none; }
+.addr-arrow { opacity: .55; }
 </style>
