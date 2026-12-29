@@ -2845,8 +2845,8 @@ function renderHighlight(value, field) {
         font-weight: 600;
         /* 电脑端（鼠标设备）名字恢复之前样式，不加大加粗；未读时继承外层 bold */
         @media (pointer: fine) {
-          font-size: inherit;
-          font-weight: inherit;
+          font-size: 16px;
+          font-weight: 600;
         }
 
         > span:last-child {
