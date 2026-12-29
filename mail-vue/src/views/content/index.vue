@@ -232,7 +232,12 @@
                   </div>
                 </el-popover>
               </div>
-              <div class="receive"><span class="source">{{$t('recipient')}}</span><span class="receive-email">{{  formateReceive(email.recipient) }}</span></div>
+              <div class="receive">
+                <span class="source">{{$t('recipient')}}</span>
+                <span class="receive-email">
+                  <template v-for="(item, index) in toRecipients" :key="index">{{ index ? ', ' : '' }}<span v-if="item.name" class="recipient-name">{{ item.name + ' ' }}</span>{{ item.address }}</template>
+                </span>
+              </div>
               <div class="receive" v-if="ccText"><span class="source">{{$t('cc')}}</span><span class="receive-email">{{ ccText }}</span></div>
               <div class="date">
                 <div>{{ formatDetailDate(email.createTime) }}</div>
@@ -289,6 +294,7 @@
 </template>
 <script setup>
 import {hasPerm} from "@/perm/perm.js";
+import {recipients} from "@/utils/mail-recipients.js";
 import ShadowHtml from '@/components/shadow-html/index.vue'
 import deleteNotifyDialog from "@/components/delete-notify-dialog/index.vue"
 import {computed, reactive, ref, watch, onMounted, onUnmounted, nextTick} from "vue";
@@ -400,7 +406,16 @@ onMounted(async () => {
   }
 })
 
-const ccText = computed(() => formateReceive(email.value.cc))
+function displayName(name, address) {
+  const label = name?.trim() || ''
+  const prefix = address?.trim().split('@')[0]
+  return label.toLowerCase() === prefix?.toLowerCase() ? '' : label
+}
+const toRecipients = computed(() => recipients(email.value || {}).map(({name, address}) => ({
+  name: displayName(name, address),
+  address
+})))
+const ccText = computed(() => recipients({recipient: email.value.cc}).map(item => item.address).join(', '))
 
 const sentViaEmail = computed(() => {
   const raw = String(email.value.senderEmail || '').trim()
@@ -593,12 +608,6 @@ function formatImage(content) {
 
 function isImage(filename) {
   return isImageFilename(filename)
-}
-
-function formateReceive(recipient) {
-  if (!recipient) return ''
-  recipient = JSON.parse(recipient)
-  return recipient.map(item => item.address).join(', ')
 }
 
 function changeStar() {
@@ -1045,7 +1054,7 @@ const handleUnspam = () => {
         margin-bottom: 15px;
       }
       .date {
-        color: var(--regular-text-color);
+        color: #5e5e5e;
         margin-bottom: 6px;
       }
 
@@ -1078,7 +1087,7 @@ const handleUnspam = () => {
 
       .send {
         .send-name {
-          color: var(--regular-text-color);
+          color: #5e5e5e;
           display: flex;
           flex-wrap: wrap;
           align-items: center;
@@ -1113,13 +1122,19 @@ const handleUnspam = () => {
         }
       }
 
+      .send-name-title,
+      .recipient-name {
+        color: var(--el-text-color-primary);
+        font-weight: normal;
+      }
+
       .receive {
         .receive-email {
           max-width: 700px;
           word-break: break-word;
         }
-        span:nth-child(2) {
-          color: var(--regular-text-color);
+        > span:nth-child(2) {
+          color: #5e5e5e;
         }
       }
 
@@ -1133,6 +1148,7 @@ const handleUnspam = () => {
         font-weight: bold;
         text-align: left;
       }
+
     }
   }
 }

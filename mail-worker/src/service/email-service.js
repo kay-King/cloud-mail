@@ -905,13 +905,14 @@ const emailService = {
 		}
 
 		// sendParams 用于渠道请求，saveParams 保留保存记录所需的账号、权限和附件数据。
+		const recipientNames = await this.latestSenderNames(c, [...receiveEmail, ...ccEmail, ...bccEmail]);
 		const context = {
 			separate, allInternal, useCloudflareEmail, resendToken, sendkitToken, brevoToken, mailjetConfig: mailjetPair, sendParams,
 			skipForward: params.skipForward === true,
 			saveParams: {
 				accountId, userId, name, subject, text, html,
 				sendEmail: accountRow.email,
-				ccEmail, bccEmail,
+				ccEmail, bccEmail, recipientNames,
 				messageId: emailRow.messageId,
 				sendType, useCloudflareEmail, roleRow, r2Domain,
 				imageDataList, attachments
@@ -1138,6 +1139,7 @@ const emailService = {
 
 	// 各渠道共用的发件记录保存：恢复正文图片 URL、保存附件并更新发送计数。
 	async saveSentEmail(c, params) {
+		const toRecipient = address => ({ address, name: params.recipientNames?.get(address) || '' });
 		const {
 			accountId, userId, name, subject, text, html, sendEmail, receiveEmail,
 			ccEmail = [], bccEmail = [],
@@ -1158,9 +1160,9 @@ const emailService = {
 			// 发件份直接已读：unread 只对收到的邮件有意义（上游 ee25962）
 			unread: emailConst.unread.READ,
 			resendEmailId: providerId,
-			recipient: JSON.stringify(receiveEmail.map(address => ({ address, name: '' }))),
-			cc: JSON.stringify(ccEmail.map(address => ({ address, name: '' }))),
-			bcc: JSON.stringify(bccEmail.map(address => ({ address, name: '' })))
+			recipient: JSON.stringify(receiveEmail.map(toRecipient)),
+			cc: JSON.stringify(ccEmail.map(toRecipient)),
+			bcc: JSON.stringify(bccEmail.map(toRecipient))
 		};
 		if (sendType === 'reply') {
 			emailData.inReplyTo = messageId;

@@ -593,6 +593,7 @@ import {avatarLetter} from "@/utils/avatar.js";
 import {useUserStore} from "@/store/user.js";
 import {useUiStore} from "@/store/ui.js";
 import {useSettingStore} from "@/store/setting.js";
+import {recipientNames} from "@/utils/mail-recipients.js";
 import {useSidebarStore} from "@/store/sidebar.js";
 import {useFolderStore} from "@/store/folder.js";
 import {useAccountStore} from "@/store/account.js";
@@ -2281,7 +2282,10 @@ function handleList(list) {
 const highlightField = computed(() => props.searchParams.text?.trim() ? props.searchParams.type : '')
 
 function applyHighlight(email) {
-  email.nameHtml = renderHighlight(email.name, 'sender');
+  // 已发送列表显示收件人名（上游 d6e12fe），其余显示发件人名
+  email.nameHtml = props.type === 'send'
+    ? renderHighlight(recipientNames(email), 'recipientName')
+    : renderHighlight(email.name, 'sender');
   email.subjectHtml = renderHighlight(email.subject, 'subject');
   email.listHtml = renderHighlight(props.type === 'draft' ? email.text : email.summary, 'content');
   email.senderEmailHtml = renderHighlight(email.sendEmail, 'senderAddress');
