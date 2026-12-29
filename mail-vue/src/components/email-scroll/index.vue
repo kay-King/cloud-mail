@@ -276,7 +276,7 @@
                 <div class="email-sender" :style=" (showStatus ? 'gap: 10px;' : '') + (isUnreadRow(item) ? 'font-weight: bold' : '')">
                   <div class="email-status" v-if="showStatus">
                     <el-tooltip v-if="item.statusIcon" effect="dark" :hide-after="0" :content="item.statusIcon.content">
-                      <span class="status-tag" :style="`color: ${item.statusIcon.color}; background: ${item.statusIcon.bg}`">{{ item.statusIcon.label }}</span>
+                      <span class="status-tag" :style="`color: ${item.statusIcon.color}`">{{ item.statusIcon.label }}</span>
                     </el-tooltip>
                   </div>
                   <div v-else></div>
@@ -3178,7 +3178,7 @@ ul {
 .pair-row:hover { background: var(--el-fill-color-light); }
 .pair-account { font-size: 14px; }
 .pair-meta { font-size: 12px; color: var(--regular-text-color); margin-top: 2px; }
-.status-tag { display: inline-flex; align-items: center; justify-content: center; padding: 2px 8px; height: 20px; font-size: 12px; font-weight: 600; line-height: 1; border-radius: 999px; flex: none; }
+.status-tag { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 13px; font-weight: 600; line-height: 1; border: 1.5px solid currentColor; border-radius: 5px; flex: none; }
 .addr-arrow { opacity: .55; margin-right: 10px; }
 .addr-label { opacity: .75; margin-right: 6px; }
 .user-info .account { display: flex; align-items: center; min-width: 0; }
