@@ -3178,7 +3178,7 @@ ul {
 .pair-row:hover { background: var(--el-fill-color-light); }
 .pair-account { font-size: 14px; }
 .pair-meta { font-size: 12px; color: var(--regular-text-color); margin-top: 2px; }
-.status-tag { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 13px; font-weight: 600; line-height: 1; border: 1.5px solid currentColor; border-radius: 5px; flex: none; }
+.status-tag { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; font-size: 11px; font-weight: 600; line-height: 1; border: 1.5px solid currentColor; border-radius: 5px; flex: none; }
 .addr-arrow { opacity: .55; margin-right: 10px; }
 .addr-label { opacity: .75; margin-right: 6px; }
 :deep(.email-row.all-email .title) { line-height: 1.4; }
