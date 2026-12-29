@@ -3,8 +3,8 @@
     <div class="del-notify-dialog">
       <p class="del-notify-message">{{ message }}</p>
       <el-radio-group v-if="hasPair" v-model="scope" class="del-scope-group">
-        <el-radio-button value="single">{{ $t('deleteScopeSingle') }}</el-radio-button>
-        <el-radio-button value="pair">{{ $t('deleteScopePair') }}</el-radio-button>
+        <el-radio value="single">{{ $t('deleteScopeSingle') }}</el-radio>
+        <el-radio value="pair">{{ $t('deleteScopePair') }}</el-radio>
       </el-radio-group>
       <el-checkbox v-if="showNotify" v-model="notify">{{ $t('notifyUser') }}</el-checkbox>
       <el-input v-if="showNotify && notify" v-model="reason" type="textarea" :rows="2" :maxlength="200"
@@ -87,6 +87,8 @@ function onConfirm() {
 
 .del-scope-group {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }
 </style>
