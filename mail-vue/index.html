@@ -199,10 +199,15 @@
       }
       Promise.all(jobs).then(function () { location.reload(); });
     }
+    // 主文件/样式加载失败（旧缓存给了已不存在的文件）立刻自救，不等超时
+    window.addEventListener('error', function (e) {
+      var t = e.target;
+      if (!window.__APP_BOOTED__ && t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) rescue();
+    }, true);
     setTimeout(function () {
       if (window.__APP_BOOTED__) return;
       rescue();
-    }, 25000);
+    }, 10000);
     setTimeout(function () {
       if (window.__APP_MOUNTED__) return;
       rescue();

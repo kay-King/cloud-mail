@@ -51,7 +51,16 @@ export default defineConfig(({mode}) => {
                             options: {
                                 cacheName: 'cloud-mail-assets',
                                 expiration: {maxEntries: 200, maxAgeSeconds: 365 * 24 * 3600},
-                                cacheableResponse: {statuses: [0, 200]}
+                                cacheableResponse: {statuses: [0, 200]},
+                                plugins: [{
+                                    // 旧 chunk 已不存在时服务器返回首页 HTML（200），
+                                    // 这种响应绝不能进缓存，否则浏览器永远拿它当 JS 执行失败、
+                                    // 卡启动屏，清缓存才能好（2026-12-29 用户实测）
+                                    cacheWillUpdate: async ({response}) => {
+                                        const type = response.headers.get('content-type') || '';
+                                        return type.includes('text/html') ? null : response;
+                                    }
+                                }]
                             }
                         },
                         {
