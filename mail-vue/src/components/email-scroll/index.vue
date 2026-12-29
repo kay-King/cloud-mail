@@ -938,7 +938,7 @@ const itemHeight = computed(() => {
     // 三栏模式下行是堆叠式（同窄屏高度），虚拟列表的行高必须同步，否则行会重叠
     const stacked = isMobile.value || threePane.value
     if (props.type === 'all-email') {
-      return stacked ? 142 : 65;
+      return stacked ? 150 : 65;
     } else  {
       return stacked ? 88 : 48;
     }
@@ -2417,7 +2417,7 @@ function renderHighlight(value, field) {
 :deep(.email-row) {
     height: 88px;
     &.all-email {
-      height: 142px;
+      height: 150px;
     }
     .title-column {
       grid-template-columns: 1fr !important;
@@ -2702,7 +2702,7 @@ function renderHighlight(value, field) {
   &.all-email {
     height: 65px;
     @media (max-width: 1366px) {
-      height: 142px;
+      height: 150px;
     }
   }
   .user-info {
@@ -2946,7 +2946,7 @@ function renderHighlight(value, field) {
         white-space: nowrap;
         text-overflow: ellipsis;
         min-width: 0;
-        font-size: 14px;
+        font-size: 15.5px;
         font-weight: 500;
         color: var(--el-text-color-primary);
       }
