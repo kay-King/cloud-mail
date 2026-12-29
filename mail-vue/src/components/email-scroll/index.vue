@@ -319,8 +319,8 @@
                         <span v-html="item.senderEmailHtml"></span>
                       </el-tooltip>
                     </div>
-                    <span class="addr-arrow">→</span>
                     <div class="account">
+                      <span class="addr-arrow">→</span>
                       <el-tooltip effect="dark" :hide-after="0" :content="$t('recipient')">
                         <span v-html="item.recipientEmailHtml"></span>
                       </el-tooltip>
@@ -3181,5 +3181,6 @@ ul {
 .pair-account { font-size: 14px; }
 .pair-meta { font-size: 12px; color: var(--regular-text-color); margin-top: 2px; }
 .status-tag { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 12px; line-height: 1; border: 1px solid; border-radius: 6px; flex: none; }
-.addr-arrow { opacity: .55; }
+.addr-arrow { opacity: .55; margin-right: 10px; }
+.user-info .account { display: flex; align-items: center; }
 </style>
