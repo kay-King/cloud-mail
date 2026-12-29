@@ -253,6 +253,7 @@ const zh = {
     showThisAccount: '只显示本账号的邮件',
     hasAttachmentTip: '有附件',
     pairCountTip: '共 {count} 份',
+    receivedTag: '收', sentTag: '发', bouncedTag: '退', complainedTag: '诉', delayedTag: '延', noRecipientTag: '无',
     pairListTitle: '全部副本', sentCopy: '发件份', receivedCopy: '收件份', inTrash: '在回收站', inSpam: '在垃圾邮件', currentCopy: '正在看',
     deleteScopeSingle: '仅删除选中的邮件',
     deleteScopePair: '同时删除对应的发件/收件副本',

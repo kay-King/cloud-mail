@@ -276,7 +276,7 @@
                 <div class="email-sender" :style=" (showStatus ? 'gap: 10px;' : '') + (isUnreadRow(item) ? 'font-weight: bold' : '')">
                   <div class="email-status" v-if="showStatus">
                     <el-tooltip v-if="item.statusIcon" effect="dark" :hide-after="0" :content="item.statusIcon.content">
-                      <Icon :icon="item.statusIcon.icon" :style="`color: ${item.statusIcon.color}`" width="20" height="20"/>
+                      <span class="status-tag" :style="`color: ${item.statusIcon.color}; border-color: ${item.statusIcon.color}`">{{ item.statusIcon.label }}</span>
                     </el-tooltip>
                   </div>
                   <div v-else></div>
@@ -308,7 +308,7 @@
                         <Icon v-if="item.hasInlineImage" icon="fluent:image-20-regular" width="16" height="16" class="attachment-icon"/>
                       </el-tooltip>
                       <el-tooltip effect="dark" :hide-after="0" :content="$t('pairCountTip', {count: item.pairCount})">
-                        <Icon v-if="item.pairCount > 1" icon="fluent:mail-copy-20-regular" width="16" height="16" class="attachment-icon"/>
+                        <Icon v-if="item.pairCount > 1" icon="fluent:mail-copy-20-regular" width="16" height="16" class="attachment-icon pair-icon" @click.stop="openPairs(item)"/>
                       </el-tooltip>
                     </span>
                     <span class="email-content" v-html="item.listHtml"></span>
@@ -565,6 +565,17 @@
         </el-dropdown-menu>
       </template>
     </el-dropdown>
+    <el-dialog v-model="pairsVisible" :title="$t('pairListTitle')" width="min(480px, 92vw)" append-to-body>
+      <div v-loading="pairsLoading" class="pair-list">
+        <div v-for="row in pairRows" :key="row.emailId" class="pair-row" @click="openPair(row)">
+          <Icon :icon="row.type === 1 ? 'fluent:send-20-regular' : 'fluent:mail-inbox-20-regular'" width="18" height="18"/>
+          <div class="pair-main">
+            <div class="pair-account">{{ row.accountEmail || row.toEmail }}</div>
+            <div class="pair-meta">{{ row.type === 1 ? $t('sentCopy') : $t('receivedCopy') }}<template v-if="row.isDel === 2"> · {{ $t('inTrash') }}</template><template v-if="row.isSpam"> · {{ $t('inSpam') }}</template></div>
+          </div>
+        </div>
+      </div>
+    </el-dialog>
     <delete-notify-dialog v-model="notifyDialog.visible" :message="notifyDialog.message"
                           :show-notify="notifyDialog.showNotify" :has-pair="notifyDialog.hasPair"
                           @confirm="onNotifyDialogConfirm"/>
@@ -587,7 +598,7 @@ import deleteNotifyDialog from "@/components/delete-notify-dialog/index.vue"
 import {computed, onActivated, onDeactivated, reactive, ref, watch, nextTick, onMounted, onUnmounted, useSlots } from "vue";
 import {useEmailStore} from "@/store/email.js";
 import {useMailDetail} from '@/composables/useMailDetail.js'
-import {emailExport, downloadExport, emailRestore} from "@/request/email.js";
+import {emailExport, downloadExport, emailRestore, emailPairs} from "@/request/email.js";
 import {contactAdd, contactSuggest} from "@/request/contact.js";
 import {avatarLetter} from "@/utils/avatar.js";
 import {useUserStore} from "@/store/user.js";
@@ -1728,6 +1739,24 @@ watch(() => accountStore.currentAccountId, cancelPrefetch, {flush: 'sync'})
 onDeactivated(cancelPrefetch)
 onUnmounted(cancelPrefetch)
 
+// 列表副本图标：点开同批副本列表，点行打开那份（管理区）
+const pairsVisible = ref(false)
+const pairsLoading = ref(false)
+const pairRows = ref([])
+async function openPairs(item) {
+  pairsVisible.value = true
+  pairsLoading.value = true
+  try {
+    pairRows.value = await emailPairs(item.emailId, true)
+  } finally {
+    pairsLoading.value = false
+  }
+}
+function openPair(row) {
+  pairsVisible.value = false
+  emit('jump', {...row, pairCount: pairRows.value.length})
+}
+
 function jumpDetails(email) {
   cancelPrefetch()
 
@@ -2260,14 +2289,14 @@ function handleList(list) {
     email.avatarBrand = av.brand;
     email.avatarBrandDomain = av.brandDomain;
     const statusIconMap = {
-      0: { icon: 'ic:round-mark-email-read', color: '#51C76B', content: t('received') },
-      1: { icon: 'bi:send-arrow-up-fill',  color: 'var(--el-color-primary)', content: t('sent') },
-      2: { icon: 'bi:send-check-fill',     color: 'var(--el-color-primary)', content: t('delivered') },
-      3: { icon: 'bi:send-x-fill',         color: '#F56C6C', content: t('bounced') },
-      8: { icon: 'bi:send-x-fill',         color: '#F56C6C', content: t('bounced') },
-      4: { icon: 'bi:send-exclamation-fill', color: '#FBBD08', content: t('complained') },
-      5: { icon: 'bi:send-arrow-up-fill',  color: '#FBBD08', content: t('delayed') },
-      7: { icon: 'ic:round-mark-email-read', color: '#FBBD08', content: t('noRecipient') },
+      0: { label: t('receivedTag'), color: '#51C76B', content: t('received') },
+      1: { label: t('sentTag'), color: 'var(--el-color-primary)', content: t('sent') },
+      2: { label: t('sentTag'), color: 'var(--el-color-primary)', content: t('delivered') },
+      3: { label: t('bouncedTag'), color: '#F56C6C', content: t('bounced') },
+      8: { label: t('bouncedTag'), color: '#F56C6C', content: t('bounced') },
+      4: { label: t('complainedTag'), color: '#FBBD08', content: t('complained') },
+      5: { label: t('delayedTag'), color: '#FBBD08', content: t('delayed') },
+      7: { label: t('noRecipientTag'), color: '#FBBD08', content: t('noRecipient') },
     };
 
     email.statusIcon = statusIconMap[email.status];
@@ -3150,4 +3179,11 @@ ul {
   margin: 0;
 }
 
+.pair-icon { cursor: pointer; }
+.pair-list { min-height: 60px; }
+.pair-row { display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-radius: 8px; cursor: pointer; }
+.pair-row:hover { background: var(--el-fill-color-light); }
+.pair-account { font-size: 14px; }
+.pair-meta { font-size: 12px; color: var(--regular-text-color); margin-top: 2px; }
+.status-tag { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 12px; line-height: 1; border: 1px solid; border-radius: 6px; flex: none; }
 </style>
