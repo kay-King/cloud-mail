@@ -6,7 +6,11 @@
         <el-radio value="single">{{ $t('deleteScopeSingle') }}</el-radio>
         <el-radio value="pair">{{ $t('deleteScopePair') }}</el-radio>
       </el-radio-group>
-      <el-checkbox v-if="showWithEmail" v-model="withEmail">{{ $t('deleteWithEmail') }}</el-checkbox>
+      <el-radio-group v-if="showWithEmail" v-model="withEmail" class="del-scope-group">
+        <el-radio :value="0">{{ $t('deleteAttOnly') }}</el-radio>
+        <el-radio :value="1">{{ $t('deleteWithEmail') }}</el-radio>
+        <el-radio :value="2">{{ $t('deleteWithEmailForever') }}</el-radio>
+      </el-radio-group>
       <el-checkbox v-if="showNotify" v-model="notify">{{ $t('notifyUser') }}</el-checkbox>
       <el-input v-if="showNotify && notify" v-model="reason" type="textarea" :rows="2" :maxlength="200"
                 :placeholder="$t('deleteReason')" class="del-notify-reason"/>
@@ -37,7 +41,7 @@ const visible = ref(props.modelValue)
 const notify = ref(true)
 const reason = ref('')
 const scope = ref('single')
-const withEmail = ref(false)
+const withEmail = ref(0)
 
 watch(() => props.modelValue, (val) => {
   visible.value = val
@@ -45,7 +49,7 @@ watch(() => props.modelValue, (val) => {
     notify.value = true
     reason.value = ''
     scope.value = 'single'
-    withEmail.value = false
+    withEmail.value = 0
   }
 })
 watch(visible, (val) => {
@@ -56,7 +60,7 @@ function onClosed() {
   notify.value = true
   reason.value = ''
   scope.value = 'single'
-  withEmail.value = false
+  withEmail.value = 0
 }
 
 function onCancel() {
@@ -70,7 +74,7 @@ function onConfirm() {
     notify: props.showNotify ? notify.value : false,
     reason: reason.value.trim(),
     pair: props.hasPair && scope.value === 'pair',
-    withEmail: props.showWithEmail ? withEmail.value : false
+    withEmail: props.showWithEmail ? withEmail.value : 0
   })
 }
 </script>

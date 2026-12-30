@@ -64,7 +64,7 @@ app.delete('/att/delete', async (c) => {
 	const query = c.req.query();
 	const notify = query.notify === '1';
 	const reason = (query.reason || '').slice(0, 200);
-	const { deleted, rows } = await attService.deleteByIds(c, (query.attIds || '').split(','), userId, isAdmin, query.allCopies === '1', query.withEmail === '1');
+	const { deleted, rows } = await attService.deleteByIds(c, (query.attIds || '').split(','), userId, isAdmin, query.allCopies === '1', query.withEmail === '2' ? 2 : query.withEmail === '1');
 	if (notify && rows.length > 0 && await adminNotifyService.isEnabled(c)) {
 		await adminNotifyService.notifyAttDeleted(c, rows, reason);
 	}

@@ -18,7 +18,7 @@ export function attDelete(attIds, opts = {}) {
         url += '&allCopies=1'
     }
     if (opts.withEmail) {
-        url += '&withEmail=1'
+        url += '&withEmail=' + (opts.withEmail === 2 ? '2' : '1')
     }
     if (opts.notify) {
         url += '&notify=1&reason=' + encodeURIComponent(opts.reason || '')

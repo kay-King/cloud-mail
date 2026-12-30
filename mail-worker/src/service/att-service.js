@@ -514,8 +514,15 @@ const attService = {
 		if (withEmail) {
 			const emailIds = [...new Set(rows.map(r => r.emailId))];
 			for (let i = 0; i < emailIds.length; i += 50) {
-				await orm(c).update(email).set({ isDel: 2, trashTime: sql`CURRENT_TIMESTAMP` })
-					.where(inArray(email.emailId, emailIds.slice(i, i + 50))).run();
+				const chunk = emailIds.slice(i, i + 50);
+				if (withEmail === 2) {
+					// 彻底删除：邮件行和它剩下的附件行一起删
+					await orm(c).delete(att).where(inArray(att.emailId, chunk)).run();
+					await orm(c).delete(email).where(inArray(email.emailId, chunk)).run();
+				} else {
+					await orm(c).update(email).set({ isDel: 2, trashTime: sql`CURRENT_TIMESTAMP` })
+						.where(inArray(email.emailId, chunk)).run();
+				}
 			}
 		}
 		return { deleted: delIds.length, rows };
