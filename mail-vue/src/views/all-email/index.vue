@@ -353,12 +353,18 @@ async function pullLatest() {
 }
 
 @media (max-width: 767px) {
-  .email-list-box.with-accounts {
-    flex-direction: column;
-  }
-
   .email-list-box.with-accounts .scope-wrap {
-    width: auto;
+    position: fixed;
+    left: 0;
+    top: 60px;
+    bottom: 0;
+    width: 78vw;
+    max-width: 320px;
+    z-index: 60;
+    background: var(--el-bg-color);
+    box-shadow: 2px 0 16px rgba(0, 0, 0, 0.18);
+    display: flex;
+    flex-direction: column;
   }
 }
 

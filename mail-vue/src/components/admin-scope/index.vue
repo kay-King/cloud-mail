@@ -421,33 +421,13 @@ function backToUsers() {
     padding: 0 8px 16px;
   }
 
-  /* 手机：卡片列变横排滑动，内容在下面 */
+  /* 手机：卡片列在左侧抽屉里竖排（同个人收件箱账号列） */
   .account-column {
-    height: auto;
-    border-right: 0;
-    border-bottom: 1px solid var(--el-border-color);
+    height: 100%;
   }
 
   .account-head {
-    height: 38px;
-  }
-
-  .account-cards {
-    display: flex;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    padding: 10px 2px 2px;
-  }
-
-  .account-cards::-webkit-scrollbar {
-    display: none;
-  }
-
-  .account-item {
-    flex: 0 0 210px;
-    margin-left: 8px;
-    margin-right: 0;
+    height: 43px;
   }
 }
 

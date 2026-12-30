@@ -690,11 +690,17 @@ async function jumpToEmail(row) {
     align-items: stretch;
   }
 
-  .attachments-page.with-accounts .scope-wrap {
-    width: auto;
-    margin: -12px -12px 4px;
-    position: static;
-    height: auto;
+.scope-wrap:not(.fill) {
+    position: fixed;
+    left: 0;
+    top: 60px;
+    bottom: 0;
+    width: 78vw;
+    max-width: 320px;
+    z-index: 60;
+    margin: 0;
+    background: var(--el-bg-color);
+    box-shadow: 2px 0 16px rgba(0, 0, 0, 0.18);
   }
 }
 
