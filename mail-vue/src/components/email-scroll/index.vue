@@ -2518,7 +2518,6 @@ function renderHighlight(value, field) {
   cursor: col-resize;
   z-index: 5;
 }
-.pane-divider:hover, .pane-divider.dragging { background: var(--el-color-primary-light-7); }
 .reading-pane {
   height: 100%;
   overflow: hidden;
