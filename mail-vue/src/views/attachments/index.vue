@@ -580,7 +580,19 @@ async function jumpToEmail(row) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 14px;
+  position: sticky;
+  top: -16px;
+  z-index: 21;
+  margin: -16px -20px 0;
+  padding: 16px 20px 8px;
+  background: var(--el-bg-color);
+}
+.attachments-page:has(.att-header) .att-actions {
+  margin-top: 0;
+  top: 40px;
+}
+.attachments-page:has(.att-header) .att-actions::before {
+  display: none;
 }
 
 .att-tabs {
