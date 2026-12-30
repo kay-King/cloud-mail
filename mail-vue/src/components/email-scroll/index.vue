@@ -366,7 +366,7 @@
     </div>
     <!-- 三栏阅读：列表右边直接看正文；只在邮件列表路由下渲染，离开列表路由时卸载，避免与整页详情重复挂载 -->
     <div class="reading-pane" v-if="threePane && isListRoute">
-      <div class="pane-divider" @pointerdown="startDividerDrag"></div>
+      <div class="pane-divider" :class="{dragging: dividerDragging}" @pointerdown="startDividerDrag"></div>
       <!-- 三栏下两个切换按钮放阅读栏右上角（跟列表模式下位于窗口右上角一致）；
            绝对定位叠在正文工具栏行里（那行右侧是空的），没选中邮件时也还在 -->
       <div class="reading-pane-toggles">
@@ -698,13 +698,20 @@ const route = useRoute()
 const threePane = computed(() => uiStore.isThreePane && props.type !== 'draft')
 const containerRef = ref(null)
 const listWidth = ref(Math.min(720, Math.max(300, Number(localStorage.getItem('threePaneListWidth')) || 380)))
+const dividerDragging = ref(false)
 function startDividerDrag(e) {
   e.preventDefault()
+  dividerDragging.value = true
+  document.body.style.userSelect = 'none'
+  document.body.style.cursor = 'col-resize'
   const rect = containerRef.value.getBoundingClientRect()
   const move = ev => {
     listWidth.value = Math.min(rect.width * 0.7, Math.max(300, ev.clientX - rect.left))
   }
   const up = () => {
+    dividerDragging.value = false
+    document.body.style.userSelect = ''
+    document.body.style.cursor = ''
     localStorage.setItem('threePaneListWidth', String(Math.round(listWidth.value)))
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)
@@ -2511,7 +2518,7 @@ function renderHighlight(value, field) {
   cursor: col-resize;
   z-index: 5;
 }
-.pane-divider:hover { background: var(--el-color-primary-light-7); }
+.pane-divider:hover, .pane-divider.dragging { background: var(--el-color-primary-light-7); }
 .reading-pane {
   height: 100%;
   overflow: hidden;
