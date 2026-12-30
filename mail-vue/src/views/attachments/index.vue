@@ -686,11 +686,11 @@ async function jumpToEmail(row) {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin: -16px -20px 12px;
   position: sticky;
-  top: 0;
+  top: -16px;
   z-index: 20;
-  padding: 8px 0;
+  padding: 16px 20px 8px;
   background: var(--el-bg-color);
 }
 
