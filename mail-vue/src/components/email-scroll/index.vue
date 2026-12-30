@@ -703,7 +703,7 @@ function startDividerDrag(e) {
   e.preventDefault()
   dividerDragging.value = true
   document.body.style.userSelect = 'none'
-  document.body.style.cursor = 'col-resize'
+  document.body.classList.add('pane-dragging')
   const rect = containerRef.value.getBoundingClientRect()
   const move = ev => {
     listWidth.value = Math.min(rect.width * 0.7, Math.max(300, ev.clientX - rect.left))
@@ -711,7 +711,7 @@ function startDividerDrag(e) {
   const up = () => {
     dividerDragging.value = false
     document.body.style.userSelect = ''
-    document.body.style.cursor = ''
+    document.body.classList.remove('pane-dragging')
     localStorage.setItem('threePaneListWidth', String(Math.round(listWidth.value)))
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)
@@ -2509,6 +2509,11 @@ function renderHighlight(value, field) {
   min-width: 0;
 }
 
+:global(body.pane-dragging), :global(body.pane-dragging) * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+:global(body.pane-dragging) iframe { pointer-events: none; }
 .pane-divider {
   position: absolute;
   left: -4px;
