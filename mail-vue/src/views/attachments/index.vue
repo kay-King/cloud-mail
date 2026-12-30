@@ -318,10 +318,10 @@ function cardSub(row) {
   return [row.subject, who].filter(Boolean).join(' | ')
 }
 
-function fetchList(append = false) {
+function fetchList(append = false, silent = false) {
   if (append) {
     loadingMore.value = true
-  } else {
+  } else if (!silent) {
     loading.value = true
     noMore.value = false
   }
@@ -359,11 +359,11 @@ function onPageScroll(e) {
   }
 }
 
-function reload() {
+function reload(silent = false) {
   params.num = 1
   // 搜索/切分类后列表整体替换，旧勾选可能残留已不在列表里的行，先清空（与 switchTab 一致）
   selected.value = []
-  fetchList()
+  fetchList(false, silent)
 }
 
 function switchTab(next) {
@@ -384,7 +384,7 @@ function onSearch() {
   searchType.value = 'filename'
   searchStart.value = ''
   searchEnd.value = ''
-  reload()
+  reload(true)
 }
 
 function onSelectionChange(rows) {
