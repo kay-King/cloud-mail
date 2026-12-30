@@ -553,6 +553,10 @@ function openAdd() {
 }
 
 .header-actions {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--el-bg-color);
   padding: 8px 10px;
   display: flex;
   gap: 8px;

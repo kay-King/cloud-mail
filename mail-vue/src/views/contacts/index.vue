@@ -216,8 +216,14 @@ function writeTo(row) {
   display: flex;
   gap: 12px;
   align-items: center;
-  margin-bottom: 12px;
   flex-wrap: wrap;
+  position: sticky;
+  top: -16px;
+  z-index: 20;
+  margin: -16px -20px 12px;
+  padding: 16px 20px 8px;
+  background: var(--el-bg-color);
+  box-shadow: var(--header-actions-border);
 }
 
 /* 标题已在顶栏显示，这里只留计数（共 N 位），不再重复「通讯录」 */
