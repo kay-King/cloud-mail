@@ -690,9 +690,18 @@ async function jumpToEmail(row) {
   position: sticky;
   top: -16px;
   z-index: 20;
-  padding: 24px 20px 8px;
+  padding: 8px 20px;
   background: var(--el-bg-color);
   box-shadow: var(--header-actions-border);
+}
+.att-actions::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -16px;
+  height: 16px;
+  background: var(--el-bg-color);
 }
 
 .att-actions .toolbar-btn.disabled {
