@@ -679,15 +679,25 @@ async function jumpToEmail(row) {
 .att-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 8px 0;
+  background: var(--el-bg-color);
 }
 
 .att-actions .el-button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
 }
+.att-actions .el-input__wrapper { height: 30px; }
+.att-actions .el-select__wrapper { min-height: 30px; }
 
 .att-filter {
   width: 130px;
