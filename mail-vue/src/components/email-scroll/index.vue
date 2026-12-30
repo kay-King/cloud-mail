@@ -938,7 +938,7 @@ const itemHeight = computed(() => {
     // 三栏模式下行是堆叠式（同窄屏高度），虚拟列表的行高必须同步，否则行会重叠
     const stacked = isMobile.value || threePane.value
     if (props.type === 'all-email') {
-      return stacked ? 114 : 65;
+      return innerWidth < 600 ? 136 : stacked ? 114 : 65;
     } else  {
       return stacked ? 88 : 48;
     }
@@ -3184,4 +3184,11 @@ ul {
 .user-info .account { display: flex; align-items: center; min-width: 0; }
 :deep(.email-row.all-email .user-info) { flex-wrap: nowrap; }
 :deep(.email-row.all-email .user-info .user), :deep(.email-row.all-email .user-info .account) { min-width: 0; white-space: nowrap; line-height: 1.6; }
+@media (max-width: 599px) {
+  :deep(.email-row.all-email) { height: 136px; }
+  :deep(.email-row.all-email .user-info) { flex-direction: column; flex-wrap: nowrap; row-gap: 0; }
+  :deep(.email-row.all-email .user-info .user), :deep(.email-row.all-email .user-info .account) {
+    overflow: hidden; text-overflow: ellipsis;
+  }
+}
 </style>
