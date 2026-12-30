@@ -667,6 +667,10 @@ async function jumpToEmail(row) {
 .attachments-page.with-accounts .att-content {
   padding-left: 20px;
 }
+.attachments-page.with-accounts .att-actions {
+  min-height: 43px;
+  box-sizing: border-box;
+}
 
 @media (max-width: 767px) {
   .attachments-page.with-accounts {
