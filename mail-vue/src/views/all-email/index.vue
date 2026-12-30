@@ -126,11 +126,11 @@ const params = reactive({
 
 // 下钻范围：null = 还在用户列表；{user, accountId} = 选中用户/邮箱（accountId 0 = 全部）
 const scope = ref(null)
-const scopeCollapsed = ref(localStorage.getItem('adminScopeCollapsed') === null ? window.innerWidth <= 767 : localStorage.getItem('adminScopeCollapsed') === '1')
+const scopeCollapsed = ref(window.innerWidth <= 767 ? localStorage.getItem('adminScopeCollapsedMobile') !== '0' : localStorage.getItem('adminScopeCollapsed') === '1')
 
 function toggleScopeCollapsed() {
   scopeCollapsed.value = !scopeCollapsed.value
-  localStorage.setItem('adminScopeCollapsed', scopeCollapsed.value ? '1' : '0')
+  localStorage.setItem(window.innerWidth <= 767 ? 'adminScopeCollapsedMobile' : 'adminScopeCollapsed', scopeCollapsed.value ? '1' : '0')
 }
 
 function onScopeChange(next) {
