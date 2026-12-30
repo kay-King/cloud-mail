@@ -1,5 +1,5 @@
 <template>
-  <div class="email-container" :class="{ 'three-pane': threePane }">
+  <div class="email-container" ref="containerRef" :class="{ 'three-pane': threePane }" :style="threePane ? { '--list-w': listWidth + 'px' } : null">
     <div class="list-col">
     <div class="header-actions">
       <!-- 全选框一直显示（触屏与电脑端一样）：点它就能全选，不用先长按进选择模式；
@@ -366,6 +366,7 @@
     </div>
     <!-- 三栏阅读：列表右边直接看正文；只在邮件列表路由下渲染，离开列表路由时卸载，避免与整页详情重复挂载 -->
     <div class="reading-pane" v-if="threePane && isListRoute">
+      <div class="pane-divider" @pointerdown="startDividerDrag"></div>
       <!-- 三栏下两个切换按钮放阅读栏右上角（跟列表模式下位于窗口右上角一致）；
            绝对定位叠在正文工具栏行里（那行右侧是空的），没选中邮件时也还在 -->
       <div class="reading-pane-toggles">
@@ -695,6 +696,22 @@ const route = useRoute()
 
 // 三栏阅读：有鼠标或视口够宽 + 开关打开 + 非草稿视图；草稿点开是编辑器，没有正文可看
 const threePane = computed(() => uiStore.isThreePane && props.type !== 'draft')
+const containerRef = ref(null)
+const listWidth = ref(Math.min(720, Math.max(300, Number(localStorage.getItem('threePaneListWidth')) || 380)))
+function startDividerDrag(e) {
+  e.preventDefault()
+  const rect = containerRef.value.getBoundingClientRect()
+  const move = ev => {
+    listWidth.value = Math.min(rect.width * 0.7, Math.max(300, ev.clientX - rect.left))
+  }
+  const up = () => {
+    localStorage.setItem('threePaneListWidth', String(Math.round(listWidth.value)))
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+}
 // 只在邮件列表路由下渲染阅读窗：去整页详情/通讯录等页面时卸载，避免与整页详情重复挂载
 const isListRoute = computed(() => ['email', 'send', 'star', 'all-email', 'trash', 'spam', 'folder'].includes(route.name))
 
@@ -2408,7 +2425,7 @@ function renderHighlight(value, field) {
 
 /* 三栏阅读：列表固定 380px（窄窗口不超过 45%），正文占剩余宽度 */
 .email-container.three-pane {
-  grid-template-columns: min(380px, 45%) minmax(0, 1fr);
+  grid-template-columns: min(var(--list-w, 380px), 70%) minmax(0, 1fr);
 }
 
 /* 三栏阅读：列表只有 380px 宽，行改用堆叠式（同窄屏布局），主题/摘要/日期不再被截断；
@@ -2485,6 +2502,16 @@ function renderHighlight(value, field) {
   min-width: 0;
 }
 
+.pane-divider {
+  position: absolute;
+  left: -4px;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  z-index: 5;
+}
+.pane-divider:hover { background: var(--el-color-primary-light-7); }
 .reading-pane {
   height: 100%;
   overflow: hidden;
