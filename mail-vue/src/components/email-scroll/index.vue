@@ -2514,6 +2514,13 @@ function renderHighlight(value, field) {
   user-select: none !important;
 }
 :global(body.pane-dragging) iframe { pointer-events: none; }
+:global(body.pane-dragging)::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  cursor: col-resize;
+}
 .pane-divider {
   position: absolute;
   left: -4px;
