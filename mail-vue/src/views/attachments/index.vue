@@ -11,7 +11,7 @@
         <span class="att-tab" :class="{active: tab === 'fav'}" @click="switchTab('fav')">{{ $t('favoriteAttachments') }}</span>
       </div>
       <el-input v-model="keyword" :placeholder="$t('searchAttachments')" clearable class="att-search" :class="{'att-search-admin': admin}"
-                @keyup.enter="onSearch" @clear="onSearch">
+                @keyup.enter="onSearch" @clear="onSearch" @input="onKeywordInput">
         <template #prefix>
           <Icon icon="fluent:search-20-regular" width="16" height="16"/>
         </template>
@@ -42,7 +42,7 @@
       </el-button>
 
       <el-input v-if="admin && !isMobile" v-model="keyword" :placeholder="$t('searchAttachments')" clearable
-                class="att-search att-search-admin" @keyup.enter="onSearch" @clear="onSearch">
+                class="att-search att-search-admin" @keyup.enter="onSearch" @clear="onSearch" @input="onKeywordInput">
         <template #prefix>
           <Icon icon="fluent:search-20-regular" width="16" height="16"/>
         </template>
@@ -371,6 +371,12 @@ function switchTab(next) {
   tab.value = next
   selected.value = []
   reload()
+}
+
+let keywordTimer = null
+function onKeywordInput() {
+  clearTimeout(keywordTimer)
+  keywordTimer = setTimeout(onSearch, 300)
 }
 
 function onSearch() {
