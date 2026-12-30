@@ -412,3 +412,17 @@ svg.icon-spam-badge g path:last-child {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* 三栏分界线拖动中：全页光标锁定 + 全屏遮罩，防止压到邮件行/正文时光标闪烁 */
+body.pane-dragging, body.pane-dragging * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+body.pane-dragging iframe { pointer-events: none; }
+body.pane-dragging::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  cursor: col-resize;
+}
