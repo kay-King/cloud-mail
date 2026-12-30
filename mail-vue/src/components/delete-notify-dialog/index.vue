@@ -6,6 +6,7 @@
         <el-radio value="single">{{ $t('deleteScopeSingle') }}</el-radio>
         <el-radio value="pair">{{ $t('deleteScopePair') }}</el-radio>
       </el-radio-group>
+      <el-checkbox v-if="showWithEmail" v-model="withEmail">{{ $t('deleteWithEmail') }}</el-checkbox>
       <el-checkbox v-if="showNotify" v-model="notify">{{ $t('notifyUser') }}</el-checkbox>
       <el-input v-if="showNotify && notify" v-model="reason" type="textarea" :rows="2" :maxlength="200"
                 :placeholder="$t('deleteReason')" class="del-notify-reason"/>
@@ -26,7 +27,9 @@ const props = defineProps({
   // 是否显示“通知用户”勾选：仅删自己的邮件或通知开关关闭时不显示
   showNotify: {type: Boolean, default: true},
   // 选中的邮件里是否有带副本的：有才显示删除范围二选一
-  hasPair: {type: Boolean, default: false}
+  hasPair: {type: Boolean, default: false},
+  // 是否显示“同时删除邮件”勾选（附件删除时）
+  showWithEmail: {type: Boolean, default: false}
 })
 const emit = defineEmits(['update:modelValue', 'confirm', 'cancel'])
 
@@ -34,6 +37,7 @@ const visible = ref(props.modelValue)
 const notify = ref(true)
 const reason = ref('')
 const scope = ref('single')
+const withEmail = ref(false)
 
 watch(() => props.modelValue, (val) => {
   visible.value = val
@@ -41,6 +45,7 @@ watch(() => props.modelValue, (val) => {
     notify.value = true
     reason.value = ''
     scope.value = 'single'
+    withEmail.value = false
   }
 })
 watch(visible, (val) => {
@@ -51,6 +56,7 @@ function onClosed() {
   notify.value = true
   reason.value = ''
   scope.value = 'single'
+  withEmail.value = false
 }
 
 function onCancel() {
@@ -63,7 +69,8 @@ function onConfirm() {
   emit('confirm', {
     notify: props.showNotify ? notify.value : false,
     reason: reason.value.trim(),
-    pair: props.hasPair && scope.value === 'pair'
+    pair: props.hasPair && scope.value === 'pair',
+    withEmail: props.showWithEmail ? withEmail.value : false
   })
 }
 </script>

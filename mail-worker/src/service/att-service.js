@@ -462,7 +462,7 @@ const attService = {
 
 // 单独删除附件：只删 ATT 行（内嵌图不删）；文件对象等最后一个引用删掉时才删
 // deleteAllCopies（仅管理员在全部附件里用）：按存储文件删，同一 key 的全部引用行一起删
-	async deleteByIds(c, attIds, userId, isAdmin, deleteAllCopies = false) {
+	async deleteByIds(c, attIds, userId, isAdmin, deleteAllCopies = false, withEmail = false) {
 
 		let ids = attIds.map(Number).filter(n => !isNaN(n));
 		if (ids.length === 0) return 0;
@@ -488,6 +488,7 @@ const attService = {
 			accountId: att.accountId,
 			filename: att.filename,
 			size: att.size,
+			emailId: att.emailId,
 			subject: email.subject,
 		}).from(att)
 			.innerJoin(email, eq(att.emailId, email.emailId))
@@ -508,6 +509,13 @@ const attService = {
 				await this.batchDelete(c, orphanKeys);
 			} catch (e) {
 				console.error('删除附件文件失败：', e);
+			}
+		}
+		if (withEmail) {
+			const emailIds = [...new Set(rows.map(r => r.emailId))];
+			for (let i = 0; i < emailIds.length; i += 50) {
+				await orm(c).update(email).set({ isDel: 2, trashTime: sql`CURRENT_TIMESTAMP` })
+					.where(inArray(email.emailId, emailIds.slice(i, i + 50))).run();
 			}
 		}
 		return { deleted: delIds.length, rows };

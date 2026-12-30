@@ -67,7 +67,7 @@
            :style="!loaded ? 'background: transparent' : ''">
         <Loading/>
       </div>
-      <el-table :data="list" @selection-change="onSelectionChange"
+      <el-table :data="list" @selection-change="onSelectionChange" @row-contextmenu="onRowContextMenu"
                 :empty-text="loaded ? $t('noAttachments') : ' '" class="att-table" v-if="!isMobile">
         <el-table-column type="selection" width="40"/>
         <el-table-column :label="$t('fileName')" :min-width="isMobile ? 150 : 240">
@@ -106,7 +106,7 @@
       <div class="att-cards" v-else>
         <div v-if="list.length === 0 && !loading" class="att-empty">{{ $t('noAttachments') }}</div>
         <div class="att-card" :class="{selected: isSelected(row)}" v-for="row in list" :key="row.attId"
-             @click="previewAttachment(row)">
+             @click="previewAttachment(row)" @contextmenu="onCardContextMenu($event, row)">
           <div class="card-icon" :class="{checked: isSelected(row)}" @click.stop="toggleSelect(row)">
             <Icon v-if="!isSelected(row)" v-bind="getIconByName(row.filename)"/>
             <Icon v-else icon="fluent:checkmark-20-regular" width="22" height="22" color="#fff"/>
@@ -126,7 +126,15 @@
     </div>
     </div>
     <delete-notify-dialog v-model="notifyDialog.visible" :message="notifyDialog.message"
+                          :show-notify="notifyDialog.showNotify" show-with-email
                           @confirm="onNotifyDialogConfirm"/>
+    <div v-if="ctxMenu.visible" class="att-ctx-menu" :style="{left: ctxMenu.x + 'px', top: ctxMenu.y + 'px'}"
+         @click.stop>
+      <div class="att-ctx-item" @click="ctxAction('preview')">{{ $t('preview') }}</div>
+      <div class="att-ctx-item" @click="ctxAction('download')">{{ $t('download') }}</div>
+      <div class="att-ctx-item" v-if="!admin" @click="ctxAction('star')">{{ ctxMenu.row?.isStar ? $t('unFavorite') : $t('favorite') }}</div>
+      <div class="att-ctx-item danger" @click="ctxAction('delete')">{{ $t('deleted') }}</div>
+    </div>
     <att-previewer ref="previewerRef" @star-toggled="onPreviewerStarToggled"/>
 
   </div>
@@ -266,11 +274,15 @@ function switchCategory(value) {
 }
 
 onMounted(() => {
+  document.addEventListener('click', hideCtxMenu)
+  document.addEventListener('scroll', hideCtxMenu, true)
   if (!admin.value) fetchList()
   window.addEventListener('resize', handleResize)
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('click', hideCtxMenu)
+  document.removeEventListener('scroll', hideCtxMenu, true)
   window.removeEventListener('resize', handleResize)
 })
 
@@ -441,44 +453,62 @@ async function starSelected() {
 }
 
 function deleteSelected() {
+  openDeleteDialog(selected.value)
+}
+
+function openDeleteDialog(rows) {
+  if (!rows.length) return
+  deleteRows.value = rows
+  let showNotify = false
   if (admin.value) {
     const v = settingStore.settings.adminDelNotify
     const enabled = v === undefined || v === null || v !== 0
-    // 全部附件已按存储文件去重：一行可能对应多个用户的引用行，
-    // 用后端算好的 hasOtherOwner 判断是否删到别人的附件（不能只看代表行的所属邮箱）
-    const other = selected.value.some(row => row.hasOtherOwner === 1)
-    if (enabled && other) {
-      notifyDialog.message = t('deleteAttConfirm')
-      notifyDialog.visible = true
-      return
-    }
+    const other = rows.some(row => row.hasOtherOwner === 1)
+    showNotify = enabled && other
   }
-  ElMessageBox.confirm(t('deleteAttConfirm'), {
-    confirmButtonText: t('confirm'),
-    cancelButtonText: t('cancel'),
-    type: 'warning'
-  }).then(async () => {
-    const ids = selected.value.map(row => row.attId)
-    await attDelete(ids, {allCopies: admin.value})
-    ElMessage({message: t('delSuccessMsg'), type: 'success', plain: true})
-    selected.value = []
-    fetchList()
-  }).catch(() => {
-  })
+  notifyDialog.showNotify = showNotify
+  notifyDialog.message = t('deleteAttConfirm')
+  notifyDialog.visible = true
 }
+
+const deleteRows = ref([])
 
 // 管理员删除通知弹窗：仅全部附件页、开关开启、且删到别人的附件时出现
 const notifyDialog = reactive({
   visible: false,
   message: '',
+  showNotify: false,
 })
 
 async function onNotifyDialogConfirm(opts) {
-  const ids = selected.value.map(row => row.attId)
+  const ids = deleteRows.value.map(row => row.attId)
   await attDelete(ids, {...opts, allCopies: admin.value})
   ElMessage({message: t('delSuccessMsg'), type: 'success', plain: true})
   selected.value = []
+  deleteRows.value = []
   fetchList()
+}
+
+// 右键菜单
+const ctxMenu = reactive({visible: false, x: 0, y: 0, row: null})
+function showCtxMenu(e, row) {
+  e.preventDefault()
+  ctxMenu.row = row
+  ctxMenu.x = Math.min(e.clientX, window.innerWidth - 170)
+  ctxMenu.y = Math.min(e.clientY, window.innerHeight - 190)
+  ctxMenu.visible = true
+}
+function onRowContextMenu(row, column, e) { showCtxMenu(e, row) }
+function onCardContextMenu(e, row) { showCtxMenu(e, row) }
+function hideCtxMenu() { ctxMenu.visible = false }
+function ctxAction(action) {
+  const row = ctxMenu.row
+  hideCtxMenu()
+  if (!row) return
+  if (action === 'preview') previewAttachment(row)
+  else if (action === 'download') downloadOne(row)
+  else if (action === 'star') toggleStar(row)
+  else if (action === 'delete') openDeleteDialog([row])
 }
 
 async function sendSelected() {
@@ -902,4 +932,24 @@ async function jumpToEmail(row) {
 .att-sort {
   width: 110px;
 }
+
+.att-ctx-menu {
+  position: fixed;
+  z-index: 3000;
+  min-width: 150px;
+  padding: 6px;
+  background: var(--el-bg-color-overlay);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 10px;
+  box-shadow: var(--el-box-shadow-light);
+}
+.att-ctx-item {
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--el-text-color-primary);
+}
+.att-ctx-item:hover { background: var(--el-fill-color-light); }
+.att-ctx-item.danger { color: var(--el-color-danger); }
 </style>
