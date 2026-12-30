@@ -61,7 +61,7 @@
       <el-select v-model="category" class="att-filter" :class="{'att-filter-admin': admin}" @change="reload" v-if="!isMobile">
         <el-option v-for="opt in categoryOptions" :key="opt.value" :label="opt.label" :value="opt.value"/>
       </el-select>
-      <el-tooltip v-if="admin && scope && !isMobile" effect="dark" :hide-after="0" :content="$t('toggleAccountPanel')">
+      <el-tooltip v-if="admin && scope" effect="dark" :hide-after="0" :content="$t('toggleAccountPanel')">
         <Icon class="att-account-toggle" width="16" height="16" icon="akar-icons:dot-grid-fill"
               @click="toggleScopeCollapsed"/>
       </el-tooltip>
@@ -205,7 +205,7 @@ const admin = computed(() => props.admin)
 
 // 管理区下钻范围：null = 还在用户列表；{user, accountId} = 选中用户/邮箱（accountId 0 = 全部）
 const scope = ref(null)
-const scopeCollapsed = ref(localStorage.getItem('adminScopeCollapsed') === '1')
+const scopeCollapsed = ref(localStorage.getItem('adminScopeCollapsed') === null ? window.innerWidth <= 767 : localStorage.getItem('adminScopeCollapsed') === '1')
 
 function toggleScopeCollapsed() {
   scopeCollapsed.value = !scopeCollapsed.value
