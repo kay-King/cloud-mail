@@ -24,22 +24,28 @@
     </div>
 
     <div class="att-actions" v-if="!isMobile || selected.length > 0">
-      <el-button :disabled="selected.length === 0" @click="downloadSelected">
-        <Icon icon="fluent:arrow-download-20-regular" width="20" height="20"/>
+      <span class="toolbar-btn" @click="reload()">
+        <Icon icon="fluent:arrow-clockwise-20-regular" width="16" height="16"/>
+        {{ $t('refresh') }}
+      </span>
+      <span class="toolbar-btn" :class="{disabled: selected.length === 0}" @click="selected.length && downloadSelected()">
+        <Icon icon="fluent:arrow-download-20-regular" width="16" height="16"/>
         {{ $t('download') }}
-      </el-button>
-      <el-button :disabled="selected.length === 0" :loading="sending" @click="sendSelected" v-if="!admin">
-        <Icon icon="fluent:send-20-regular" width="20" height="20"/>
+      </span>
+      <span class="toolbar-btn" :class="{disabled: selected.length === 0 || sending}" v-if="!admin"
+            @click="selected.length && !sending && sendSelected()">
+        <Icon icon="fluent:send-20-regular" width="16" height="16"/>
         {{ $t('send') }}
-      </el-button>
-      <el-button :disabled="selected.length === 0" @click="starSelected" v-if="!admin">
-        <Icon icon="fluent:star-20-regular" width="20" height="20"/>
+      </span>
+      <span class="toolbar-btn" :class="{disabled: selected.length === 0}" v-if="!admin"
+            @click="selected.length && starSelected()">
+        <Icon icon="fluent:star-20-regular" width="16" height="16"/>
         {{ tab === 'fav' ? $t('unFavorite') : $t('favorite') }}
-      </el-button>
-      <el-button :disabled="selected.length === 0" @click="deleteSelected">
-        <Icon class="icon-huge" icon="hugeicons:delete-02" width="20" height="20"/>
+      </span>
+      <span class="toolbar-btn" :class="{disabled: selected.length === 0}" @click="selected.length && deleteSelected()">
+        <Icon icon="hugeicons:delete-02" width="16" height="16"/>
         {{ $t('deleted') }}
-      </el-button>
+      </span>
 
       <el-input v-if="admin && !isMobile" v-model="keyword" :placeholder="$t('searchAttachments')" clearable
                 class="att-search att-search-admin" @keyup.enter="onSearch" @clear="onSearch" @input="onKeywordInput">
@@ -688,13 +694,9 @@ async function jumpToEmail(row) {
   background: var(--el-bg-color);
 }
 
-.att-actions .el-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 30px;
-  padding: 0 12px;
-  font-size: 13px;
+.att-actions .toolbar-btn.disabled {
+  opacity: 0.45;
+  pointer-events: none;
 }
 .att-actions .el-input__wrapper { height: 30px; }
 .att-actions .el-select__wrapper { min-height: 30px; }
