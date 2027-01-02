@@ -35,16 +35,7 @@ export async function email(message, env, ctx) {
 			return;
 		}
 
-		const reader = message.raw.getReader();
-		let content = '';
-
-		while (true) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			content += new TextDecoder().decode(value);
-		}
-
-		const email = await PostalMime.parse(content);
+		const email = await PostalMime.parse(message.raw);
 
 
 		// 黑名单命中不再直接拒收，改为进垃圾箱（拒收会丢信、误伤找不回来；进垃圾箱还能在里面翻出来）
