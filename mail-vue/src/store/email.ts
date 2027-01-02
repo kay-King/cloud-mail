@@ -112,8 +112,9 @@ export const useEmailStore = defineStore('email', {
                 setSearchParams(params: SearchParams) { searches[key] = {...(searches[key] ?? empty), ...params} as Required<SearchParams> }
             }
         },
-        async loadFolders() {
-            const folders = await folderList()
+        async loadFolders(accountId?: number) {
+            if (!accountId) return
+            const folders = await folderList(accountId)
             this.folders = folders
             this.foldersLoaded = true
         },

@@ -193,7 +193,7 @@
                 <el-popover
                     placement="bottom-start"
                     :width="300"
-                    :trigger="['hover', 'click']"
+                    :trigger="uiStore.finePointer && uiStore.wideViewport ? ['hover', 'click'] : 'click'"
                     :show-after="300"
                     @show="onSenderCardShow"
                 >

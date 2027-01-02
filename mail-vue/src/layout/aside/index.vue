@@ -384,7 +384,7 @@ async function saveFolderEditor() {
       await folderRename(editor.id, name)
       editor.open = false
       folderStore.refresh()
-      emailStore.loadFolders().catch(() => {})
+      emailStore.loadFolders(accountStore.currentAccountId).catch(() => {})
       editor.onDone?.()
       return
     }
@@ -399,7 +399,7 @@ async function saveFolderEditor() {
     editor.open = false
     if (!foldersExpanded.value) foldersExpanded.value = true
     folderStore.refresh()
-    emailStore.loadFolders().catch(() => {})
+    emailStore.loadFolders(accountStore.currentAccountId).catch(() => {})
     sidebarStore.refreshUnread()
     editor.onDone?.()
   } catch {

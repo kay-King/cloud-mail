@@ -34,7 +34,9 @@ async function loadUserWithRetry(
   userStore: ReturnType<typeof useUserStore>,
 ): Promise<UserInfoVo | null> {
   try {
-    return await loginUserInfo();
+    const user = await loginUserInfo();
+    userStore.loadFailed = false;
+    return user;
   } catch (e) {
     const err = e as { code?: number; response?: { status?: number } };
     if (err?.code === 401 || err?.response?.status === 401) {
@@ -45,7 +47,9 @@ async function loadUserWithRetry(
   }
   await new Promise((resolve) => setTimeout(resolve, 1500));
   try {
-    return await loginUserInfo();
+    const user = await loginUserInfo();
+    userStore.loadFailed = false;
+    return user;
   } catch (e) {
     console.error("用户信息重试失败", e);
     userStore.loadFailed = true;
@@ -109,11 +113,12 @@ export async function initUser() {
   const userStore = useUserStore();
   emailStore.folders = [];
   emailStore.foldersLoaded = false;
-  const [user] = await Promise.all([
-    loadUserWithRetry(userStore),
-    emailStore.loadFolders().catch((error) => console.error(error)),
-  ]);
+  const user = await loadUserWithRetry(userStore);
   if (user) {
     applyUser(user, localStorage.getItem("token"));
+    // 文件夹接口必填 accountId：等用户信息就绪后再拉，并行抢跑会弹「请求参数无效 (accountId)」
+    await emailStore
+      .loadFolders(user.account.accountId)
+      .catch((error) => console.error(error));
   }
 }
