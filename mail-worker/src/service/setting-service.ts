@@ -50,6 +50,31 @@ function safeJsonParse(value: unknown, column: string): SettingData {
 	}
 }
 
+
+// 存储类打包组（attStorage/backupConfig）合并守卫（fork 防护，2027-01-02 加强）：
+// 空串/null/纯空白/脱敏值一律不覆盖已有非空值。真要换存储改 attStorageType/backupType，
+// 不靠清空字段。此前守卫只拦 ''，且合并基线只读 KV 缓存——缓存一旦为空或过期，
+// 守卫无值可保，set() 写回 D1 就把配置真清了（attStorage 两次被清即此路径）。
+export function mergeStorageConfig(existing: SettingData, incoming: unknown): SettingData {
+	const merged: SettingData = { ...(existing && typeof existing === 'object' ? existing : {}) };
+	if (incoming && typeof incoming === 'object') {
+		for (const [k, v] of Object.entries(incoming as SettingData)) {
+			if (typeof v === 'string' && v.includes('******')) continue;
+			const empty = v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
+			if (empty && merged[k]) continue;
+			merged[k] = v;
+		}
+	}
+	return merged;
+}
+
+function storageConfigHasValue(cfg: unknown): boolean {
+	if (!cfg || typeof cfg !== 'object') return false;
+	return Object.entries(cfg as SettingData).some(([k, v]) =>
+		!['attStorageType', 'backupType', 'forcePathStyle', 'backupForcePathStyle', 'autoBackup'].includes(k)
+		&& typeof v === 'string' && v.trim() !== '');
+}
+
 const settingService = {
 
 	async refresh(): Promise<SettingData> {
@@ -63,6 +88,14 @@ const settingService = {
 		const settingRow: SettingData = { ...row };
 		for (const col of JSON_COLUMNS) {
 			settingRow[col] = safeJsonParse(settingRow[col], col);
+		}
+		// 存储配置自愈（fork 防护）：D1 里 attStorage/backupConfig 已空、KV 缓存里还有值时，
+		// 以缓存为准写回 D1，避免 refresh 把缓存里仅存的配置也冲掉。
+		for (const col of ['attStorage', 'backupConfig'] as const) {
+			if (!storageConfigHasValue(settingRow[col]) && storageConfigHasValue(cached?.[col])) {
+				settingRow[col] = mergeStorageConfig(cached?.[col], settingRow[col]);
+				await db().update(setting).set({ [col]: JSON.stringify(settingRow[col]) }).run();
+			}
 		}
 		settingRow.r2Domain = '';
 		settingRow.version = constant.SETTING_VERSION;
@@ -530,6 +563,10 @@ const settingService = {
 			throw new BizError(t('invalidTrashCleanDays'));
 		}
 		const settingData = await this.query();
+		// 存储组合并基线以 D1 为准（fork 防护）：KV 缓存可能为空/过期，只读缓存会把配置清掉。
+		const dbRow = await db().select().from(setting).get();
+		const dbAttStorage = safeJsonParse(dbRow?.attStorage, 'attStorage');
+		const dbBackupConfig = safeJsonParse(dbRow?.backupConfig, 'backupConfig');
 		// 只调整弹窗样式时，避免将管理员当前语言的译文写成自定义公告（上游，适配打包组）。
 		if (params.noticeConfig && isDefaultNotice(this.noticeConfig(settingData).noticeContent)
 			&& params.noticeConfig.noticeContent === t('defaultNotice')) {
@@ -576,29 +613,8 @@ const settingService = {
 		if (params.globalForward && typeof params.globalForward === 'object') {
 			globalForward = { ...globalForward, ...params.globalForward };
 		}
-		let backupConfig = { ...(settingData.backupConfig || {}) };
-		if (params.backupConfig && typeof params.backupConfig === 'object') {
-			for (const [k, v] of Object.entries(params.backupConfig)) {
-				// 带 ****** 的是前端回显的脱敏值，不是真实密钥，跳过不覆盖
-				if (typeof v === 'string' && v.includes('******')) continue;
-				// 空串不覆盖已有配置：表单没回填就保存会把已配好的存储清空
-				// （2026-12-11 前后 attStorage 就这样被清掉，旧附件全部打不开）
-				if (v === '' && backupConfig[k]) continue;
-				backupConfig[k] = v;
-			}
-		}
-		let attStorage = { ...(settingData.attStorage || {}) };
-		if (params.attStorage && typeof params.attStorage === 'object') {
-			for (const [k, v] of Object.entries(params.attStorage)) {
-				// 带 ****** 的是前端回显的脱敏值，不是真实密钥，跳过不覆盖
-				if (typeof v === 'string' && v.includes('******')) continue;
-				// 空串不覆盖已有配置：表单没回填就保存会把已配好的存储清空
-				// （2026-12-11 前后 attStorage 就这样被清掉，旧附件全部打不开；
-				// 真要换存储改 attStorageType 即可，不需要清空字段）
-				if (v === '' && attStorage[k]) continue;
-				attStorage[k] = v;
-			}
-		}
+		let backupConfig = mergeStorageConfig(mergeStorageConfig(settingData.backupConfig, dbBackupConfig), params.backupConfig);
+		let attStorage = mergeStorageConfig(mergeStorageConfig(settingData.attStorage, dbAttStorage), params.attStorage);
 		let oauthConfig = { ...(settingData.oauthConfig || {}) };
 		if (params.oauthConfig && typeof params.oauthConfig === 'object') {
 			for (const [k, v] of Object.entries(params.oauthConfig)) {

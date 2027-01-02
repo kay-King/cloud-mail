@@ -2,7 +2,7 @@
 //   node mail-worker/scripts/check-setting-groups.mjs
 //
 // 背景：设置打包后，同一批设置字段散在三处手写清单里——
-//   ① helper 读值（setting-service.js 里各 XxxConfig() 的 pick('字段')，
+//   ① helper 读值（setting-service.ts 里各 XxxConfig() 的 pick('字段')，
 //      以及 notifyFlags 组的单键 helper notifyFlag(setting, '字段')）；
 //   ② set() 的 delete 清单（打包进 JSON 后要从 params 里删掉的平铺字段）；
 //   ③ refresh() 的 JSON_COLUMNS（要解析的打包列）。
@@ -14,13 +14,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const svcPath = join(root, 'src/service/setting-service.js');
+const svcPath = join(root, 'src/service/setting-service.ts');
 const src = readFileSync(svcPath, 'utf8');
 
 // ---- ① helper 字段：pick('字段') + notifyFlag(setting, '字段') ----
 // pick 只出现在 helper 区（settingService 开始到 async get 之前）；
 // notifyFlag 的调用方散在各 service 里，全 src 扫描。
-const helperRegion = src.split('async get(c)')[0];
+const helperRegion = src.split('async get()')[0];
 const helperFields = new Set(
   [...helperRegion.matchAll(/pick\('([A-Za-z0-9_]+)'/g)].map(m => m[1])
 );
@@ -28,7 +28,7 @@ function walk(dir) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     if (e.isDirectory()) walk(p);
-    else if (e.name.endsWith('.js')) {
+    else if (e.name.endsWith('.ts')) {
       const text = readFileSync(p, 'utf8');
       for (const m of text.matchAll(/notifyFlag\([^,]+,\s*'([A-Za-z0-9_]+)'\)/g)) {
         helperFields.add(m[1]);
