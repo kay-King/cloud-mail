@@ -5,12 +5,13 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+import type { Editor } from '../../../public/tinymce/tinymce'
 import {ref, onMounted, onBeforeUnmount, watch, nextTick, shallowRef, defineEmits, computed} from 'vue';
 import loading from "@/components/loading/index.vue";
 import {useI18n} from 'vue-i18n'
-import {useUiStore} from '@/store/ui.js'
-import {useSettingStore} from '@/store/setting.js'
+import {useUiStore} from '@/store/ui'
+import {useSettingStore} from '@/store/setting'
 
 defineExpose({
   clearEditor,
@@ -35,13 +36,13 @@ const props = defineProps({
 
 const {locale} = useI18n()
 const emit = defineEmits(['change','focus']);
-const editor = shallowRef(null);
+const editor = shallowRef<Editor | null>(null);
 const isInitialized = ref(false);
-const readyCallbacks = [];
+const readyCallbacks: (() => void)[] = [];
 
 // 编辑器初始化完成后执行回调；已就绪则立即执行（用于 backReply 抓取等
 // 必须读到规范化后内容的场景）
-function whenReady(cb) {
+function whenReady(cb: () => void) {
   if (isInitialized.value) cb()
   else readyCallbacks.push(cb)
 }
@@ -86,14 +87,14 @@ function clearEditor() {
   }
 }
 
-let tinymceScriptPromise = null
+let tinymceScriptPromise: Promise<void> | null = null
 function loadTinyMCE() {
   if (window.tinymce) return Promise.resolve()
   if (!tinymceScriptPromise) {
-    tinymceScriptPromise = new Promise((resolve, reject) => {
+    tinymceScriptPromise = new Promise<void>((resolve, reject) => {
       const script = document.createElement('script');
       script.src = '/tinymce/tinymce.min.js';
-      script.onload = resolve;
+      script.onload = () => resolve();
       script.onerror = reject;
       document.head.appendChild(script);
     })
@@ -138,7 +139,7 @@ function toolbarForWidth() {
 
 function initEditor() {
   showLoading.value = true
-  window.tinymce.init({
+  window.tinymce?.init({
     selector: `#${props.editorId}`,
     statusbar: false,
     height: "100%",
@@ -177,7 +178,7 @@ function initEditor() {
       for (const [name, d] of Object.entries(fluentIcons)) {
         ed.ui.registry.addIcon(name, `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 20 20"><path fill="currentColor" d="${d}"/></svg>`);
       }
-      const cmdBtn = (name, text, icon, cmd) => ed.ui.registry.addButton(name, {
+      const cmdBtn = (name: string, text: string, icon: string, cmd: string) => ed.ui.registry.addButton(name, {
         text, icon, tooltip: text, onAction: () => ed.execCommand(cmd)
       });
       cmdBtn('linktext', '链接', 'fluent-link', 'mceLink');
@@ -189,7 +190,7 @@ function initEditor() {
         ed.setContent(props.defValue);
         isInitialized.value = true;
         showLoading.value = false;
-        while (readyCallbacks.length) readyCallbacks.shift()();
+        while (readyCallbacks.length) readyCallbacks.shift()?.();
       });
       ed.on('input change', () => {
         const content = ed.getContent();
@@ -212,12 +213,14 @@ function initEditor() {
       input.setAttribute('type', 'file');
       input.setAttribute('accept', 'image/*');
 
-      input.addEventListener('change', async (e) => {
-        let file = e.target.files[0];
+      input.addEventListener('change', () => {
+        const file = input.files?.[0];
+        if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
           const id = 'blobid' + (new Date()).getTime();
-          const blobCache = tinymce.activeEditor.editorUpload.blobCache;
+          const blobCache = editor.value?.editorUpload.blobCache;
+          if (!blobCache || typeof reader.result !== "string") return;
           const base64 = reader.result.split(',')[1];
           const blobInfo = blobCache.create(id, file, base64);
           blobCache.add(blobInfo);
@@ -256,7 +259,7 @@ function closeTopDialog() {
     if (ed.windowManager && typeof ed.windowManager.close === 'function') {
       ed.windowManager.close()
     } else {
-      const btn = dialog.querySelector('.tox-dialog__header button')
+      const btn = dialog.querySelector<HTMLElement>('.tox-dialog__header button')
       if (btn) btn.click()
     }
     return true

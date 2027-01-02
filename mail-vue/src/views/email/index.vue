@@ -19,19 +19,22 @@
   </emailScroll>
 </template>
 
-<script setup>
-import {useAccountStore} from "@/store/account.js";
-import {useEmailStore} from "@/store/email.js";
-import {useUiStore} from "@/store/ui.js";
-import {useSidebarStore} from "@/store/sidebar.js";
+<script setup lang="ts">
+import { emailConst, timeSortConst } from '@entity-const'
+import type {MailScroll} from '@/store/email'
+import type {EmailRow} from '@/types/email'
+import {useAccountStore} from "@/store/account";
+import {useEmailStore} from "@/store/email";
+import {useUiStore} from "@/store/ui";
+import {useSidebarStore} from "@/store/sidebar";
 import emailScroll from "@/components/email-scroll/index.vue"
-import {emailList, emailDelete, emailMarkSpam} from "@/request/email.js";
-import {useListHandlers, useMoveEmails} from "@/composables/useListHandlers.js";
-import {defineOptions, onMounted, ref, watch} from "vue";
+import {emailList, emailDelete, emailMarkSpam} from "@/request/email";
+import {useListHandlers, useMoveEmails} from "@/composables/useListHandlers";
+import {defineOptions, onBeforeUnmount, onMounted, ref, watch} from "vue";
 import {ElMessage} from "element-plus";
 import {useI18n} from "vue-i18n";
-import router from "@/router/index.js";
-import { retryInboxWsNow } from "@/websocket/inbox-sync.js";
+import router from "@/router/index";
+import { retryInboxWsNow } from "@/websocket/inbox-sync";
 
 defineOptions({
   name: 'email'
@@ -42,21 +45,23 @@ const uiStore = useUiStore();
 const accountStore = useAccountStore();
 const sidebarStore = useSidebarStore();
 const {t} = useI18n()
-const scroll = ref({})
+const scroll = ref<MailScroll | null>(null)
 
 onMounted(() => {
-  emailStore.emailScroll = scroll;
+  emailStore.emailScroll = scroll.value;
+})
+onBeforeUnmount(() => {
+  emailStore.emailScroll = null
 })
 
-
 watch(() => accountStore.currentAccountId, () => {
-  scroll.value.refreshList();
+  scroll.value?.refreshList();
 })
 
 watch(
   () => emailStore.searchParams,
   () => {
-    scroll.value.refreshList()
+    scroll.value?.refreshList()
   },
   {deep: true}
 )
@@ -66,7 +71,7 @@ function onRefreshSuccess() {
   retryInboxWsNow()
 }
 
-function jumpContent(email) {
+function jumpContent(email: EmailRow) {
   emailStore.contentData.email = { ...email }
   emailStore.contentData.delType = 'logic'
   emailStore.contentData.showUnread = true
@@ -77,7 +82,7 @@ function jumpContent(email) {
   router.push({name: 'content', params: {mailbox: 'inbox'}})
 }
 
-function markSpamEmails(emailIds) {
+function markSpamEmails(emailIds: number[]) {
   return emailMarkSpam(emailIds).then(() => {
     ElMessage({
       message: t('markSpamSuccessMsg'),
@@ -95,23 +100,21 @@ const {handleListRead, handleListUnread, handleStarAdd, handleStarCancel} = useL
 const {moveEmails} = useMoveEmails()
 
 
-function addStar(email) {
+
+function addStar(email: EmailRow) {
   emailStore.starScroll?.addItem(email)
 }
 
-function cancelStar(email) {
+function cancelStar(email: EmailRow) {
   emailStore.starScroll?.deleteEmail([email.emailId])
 }
 
-function getEmailList(emailId, size) {
+function getEmailList(emailId: number, size: number) {
   const accountId =  accountStore.currentAccountId;
-  const allReceive = accountStore.currentAccount.allReceive;
-  return emailList(accountId, allReceive, emailId, 0, size, 0, emailStore.searchParams).then(data => {
-    if (data.latestEmail) {
-      data.latestEmail.reqAccountId = accountId;
-      data.latestEmail.allReceive = allReceive;
-    }
-    return data;
+  const allReceive = accountStore.currentAccount?.allReceive;
+  return emailList({accountId, allReceive, emailId, timeSort: timeSortConst.DESC, size, type: emailConst.type.RECEIVE}, emailStore.searchParams).then(data => {
+    if (!data.latestEmail) return data
+    return {...data, latestEmail: {...data.latestEmail, reqAccountId: accountId, allReceive}}
   })
 }
 

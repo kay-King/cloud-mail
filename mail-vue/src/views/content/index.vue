@@ -85,7 +85,7 @@
         <Icon :icon="email.isStar ? 'fluent-color:star-16' : 'fluent:star-20-regular'" width="16" height="16"/>
         <span>{{ email.isStar ? $t('unstar') : $t('starIt') }}</span>
       </button>
-      <button v-if="uiStore.finePointer && ['logic', 'spam'].includes(emailStore.contentData.delType) && email.unread === EmailUnreadEnum.READ" class="toolbar-btn" @click="handleMarkUnread">
+      <button v-if="uiStore.finePointer && (['logic', 'spam'] as (string | null)[]).includes(emailStore.contentData.delType) && email.unread === emailConst.unread.READ" class="toolbar-btn" @click="handleMarkUnread">
         <Icon icon="fluent:mail-unread-20-regular" width="16" height="16"/>
         <span>{{ $t('markAsUnread') }}</span>
       </button>
@@ -108,7 +108,7 @@
         <Icon class="icon" icon="fluent:more-vertical-20-regular" width="20" height="20" />
         <template #dropdown>
           <el-dropdown-menu>
-            <el-dropdown-item v-if="['logic', 'spam'].includes(emailStore.contentData.delType) && email.unread === EmailUnreadEnum.READ" @click="handleMarkUnread">
+            <el-dropdown-item v-if="(['logic', 'spam'] as (string | null)[]).includes(emailStore.contentData.delType) && email.unread === emailConst.unread.READ" @click="handleMarkUnread">
               <div class="more-menu-item">
                 <Icon icon="fluent:mail-unread-20-regular" width="20" height="20" />
                 <span>{{ $t('markAsUnread') }}</span>
@@ -242,20 +242,20 @@
               <div class="date">
                 <div>{{ formatDetailDate(email.createTime) }}</div>
               </div>
-              <div class="pair-count clickable" v-if="email.pairCount > 1 && currentMailbox === 'all-mail'" @click="openPairs">
+              <div class="pair-count clickable" v-if="(email.pairCount ?? 0) > 1 && currentMailbox === 'all-mail'" @click="openPairs">
                 <Icon icon="fluent:mail-copy-20-regular" width="16" height="16"/>
                 <span>{{ $t('pairCountTip', {count: email.pairCount}) }}</span>
               </div>
             </div>
-            <el-alert v-if="email.status === 3" :closable="false" :title="toMessage(email.message)" class="email-msg" type="error" show-icon />
-            <el-alert v-if="email.status === 4" :closable="false" :title="$t('complained')" class="email-msg" type="warning" show-icon />
-            <el-alert v-if="email.status === 5" :closable="false" :title="$t('delayed')" class="email-msg" type="warning" show-icon />
+            <el-alert v-if="email.status === emailConst.status.BOUNCED" :closable="false" :title="toMessage(email.message)" class="email-msg" type="error" show-icon />
+            <el-alert v-if="email.status === emailConst.status.COMPLAINED" :closable="false" :title="$t('complained')" class="email-msg" type="warning" show-icon />
+            <el-alert v-if="email.status === emailConst.status.DELAYED" :closable="false" :title="$t('delayed')" class="email-msg" type="warning" show-icon />
           </div>
           <el-scrollbar v-if="email.content || email.text" class="htm-scrollbar" :class="!email.attList?.length ? 'bottom-distance' : ''">
             <ShadowHtml class="shadow-html" :html="formatImage(email.content)" v-if="email.content" />
             <pre v-else class="email-text" >{{email.text}}</pre>
           </el-scrollbar>
-          <div class="att" v-if="email.attList?.length > 0">
+          <div class="att" v-if="email.attList?.length">
             <div class="att-title">
               <span>{{$t('attachments')}}</span>
               <span>{{$t('attCount',{total: email.attList.length})}}</span>
@@ -263,16 +263,16 @@
             <div class="att-box">
 
               <div class="att-item" v-for="att in email.attList" :key="att.attId">
-                <div class="att-icon" @click="previewerRef.open(email.attList, att)">
-                  <Icon v-bind="getIconByName(att.filename)" />
+                <div class="att-icon" @click="previewerRef?.open(email.attList, att)">
+                  <Icon v-bind="getIconByName(att.filename ?? '')" />
                 </div>
-                <div class="att-name" @click="previewerRef.open(email.attList, att)">
+                <div class="att-name" @click="previewerRef?.open(email.attList, att)">
                   {{ att.filename }}
                 </div>
-                <div class="att-size">{{ formatBytes(att.size) }}</div>
+                <div class="att-size">{{ formatBytes(att.size ?? 0) }}</div>
                 <div class="opt-icon att-icon">
                   <el-tooltip effect="dark" :content="$t('view')">
-                    <Icon v-if="isImage(att.filename)" icon="fluent:eye-20-regular" width="20" height="20" @click="previewerRef.open(email.attList, att)"/>
+                    <Icon v-if="isImage(att.filename ?? '')" icon="fluent:eye-20-regular" width="20" height="20" @click="previewerRef?.open(email.attList, att)"/>
                   </el-tooltip>
                   <el-tooltip effect="dark" :content="$t('download')">
                     <a :href="cvtR2Url(att.key)" download>
@@ -303,36 +303,57 @@
     <att-previewer ref="previewerRef"/>
   </div>
 </template>
-<script setup>
-import {hasPerm} from "@/perm/perm.js";
-import {recipients} from "@/utils/mail-recipients.js";
+<script setup lang="ts">
+import { emailConst } from '@entity-const'
+import type { EmailDetailVo } from '@entity/vo/email'
+import type { EmailRow } from '@/types/email'
+import type { AllEmailDeleteOptions } from '@/request/all-email'
+import {hasPerm} from "@/perm/perm";
+import {recipients} from "@/utils/mail-recipients";
 import ShadowHtml from '@/components/shadow-html/index.vue'
 import deleteNotifyDialog from "@/components/delete-notify-dialog/index.vue"
 import {computed, reactive, ref, watch, onMounted, onUnmounted, nextTick} from "vue";
 import {useRouter, useRoute} from 'vue-router'
 import {ElMessage, ElMessageBox} from 'element-plus'
-import {emailDelete, emailRead, emailUnread, emailRestore, emailPhysicsDelete, emailExport, downloadExport, emailMarkSpam, emailUnmarkSpam, emailPairs} from "@/request/email.js";
-import {contactAdd, contactSuggest} from "@/request/contact.js";
-import {avatarLetter} from "@/utils/avatar.js";
+import {emailDelete, emailRead, emailUnread, emailRestore, emailPhysicsDelete, emailExport, downloadExport, emailMarkSpam, emailUnmarkSpam, emailPairs} from "@/request/email";
+import {contactAdd, contactSuggest} from "@/request/contact";
+import {avatarLetter} from "@/utils/avatar";
 import {Icon} from "@iconify/vue";
-import {useEmailStore} from "@/store/email.js";
-import {useSidebarStore} from "@/store/sidebar.js";
-import {useFolderStore} from "@/store/folder.js";
-import {folderMove} from "@/request/folder.js";
-import {useUserStore} from "@/store/user.js";
-import {useAccountStore} from "@/store/account.js";
-import {formatDetailDate} from "@/utils/day.js";
-import {starAdd, starCancel} from "@/request/star.js";
-import {formatBytes} from "@/utils/file-utils.js";
-import {isImageFilename} from "@/utils/preview-types.js";
-import {cvtR2Url,toOssDomain} from "@/utils/convert.js";
-import {getIconByName} from "@/utils/icon-utils.js";
+import {useEmailStore} from "@/store/email";
+import {useSidebarStore} from "@/store/sidebar";
+import {useFolderStore} from "@/store/folder";
+import {folderMove} from "@/request/folder";
+import {useUserStore} from "@/store/user";
+import {useAccountStore} from "@/store/account";
+import {formatDetailDate} from "@/utils/day";
+import {starAdd, starCancel} from "@/request/star";
+import {formatBytes} from "@/utils/file-utils";
+import {isImageFilename} from "@/utils/preview-types";
+import {cvtR2Url,toOssDomain} from "@/utils/convert";
+import {getIconByName} from "@/utils/icon-utils";
 import attPreviewer from "@/components/att-previewer/index.vue";
-import {useSettingStore} from "@/store/setting.js";
-import {allEmailDelete} from "@/request/all-email.js";
-import {useUiStore} from "@/store/ui.js";
+import {useSettingStore} from "@/store/setting";
+import {allEmailDelete} from "@/request/all-email";
+import {useUiStore} from "@/store/ui";
+
+// 详情行 = 列表摘要 + 详情接口字段（副本数/管理员视角邮箱等 fork 字段）
+type DetailEmail = EmailRow & {
+  pairCount?: number
+  senderEmail?: string
+  cc?: string
+  message?: string
+  folderId?: number
+}
+interface PairRow {
+  emailId: number
+  type?: number
+  accountEmail?: string
+  toEmail?: string
+  isDel?: number
+  isSpam?: number
+  [key: string]: unknown
+}
 import {useI18n} from "vue-i18n";
-import {EmailUnreadEnum} from "@/enums/email-enum.js";
 const { t } = useI18n()
 
 // pane 模式：嵌在三栏阅读的右边看正文，返回/删除等操作只清掉当前选中，不跳路由
@@ -361,8 +382,8 @@ const notifyDialog = reactive({
   hasPair: false,
 })
 
-function onNotifyDialogConfirm(opts) {
-  allEmailDelete(email.value.emailId, opts).then((deletedIds) => {
+function onNotifyDialogConfirm(opts: AllEmailDeleteOptions) {
+  allEmailDelete([email.value.emailId], opts).then((deletedIds) => {
     ElMessage({
       message: t('delSuccessMsg'),
       type: 'success',
@@ -373,29 +394,29 @@ function onNotifyDialogConfirm(opts) {
   })
   handleBack()
 }
-const sendNameRef = ref(null)
+const sendNameRef = ref<HTMLElement | null>(null)
 const senderWrapped = ref(false)
-let senderResizeObserver = null
+let senderResizeObserver: ResizeObserver | null = null
 
-const previewerRef = ref(null)
+const previewerRef = ref<InstanceType<typeof attPreviewer> | null>(null)
 
 // 副本列表：点「共N份」列出同批全部副本，点哪份看哪份
 const pairsVisible = ref(false)
 const pairsLoading = ref(false)
-const pairRows = ref([])
+const pairRows = ref<PairRow[]>([])
 async function openPairs() {
   pairsVisible.value = true
   pairsLoading.value = true
   try {
-    pairRows.value = await emailPairs(email.value.emailId, currentMailbox.value === 'all-mail')
+    pairRows.value = await emailPairs(email.value.emailId, currentMailbox.value === 'all-mail') as PairRow[]
   } finally {
     pairsLoading.value = false
   }
 }
-function openPair(row) {
+function openPair(row: PairRow) {
   pairsVisible.value = false
   if (row.emailId === email.value.emailId) return
-  emailStore.contentData.email = {...row, pairCount: pairRows.value.length}
+  emailStore.contentData.email = {...row, pairCount: pairRows.value.length} as EmailRow
   loadCurrentDetail()
 }
 
@@ -406,11 +427,11 @@ const summary = computed(() => emailStore.contentData.email)
 // 不给正文接口加 HTTP 缓存头，关掉网页不留正文（用户规矩）。
 // isStar 不在详情接口里（星标是关联表），从摘要带过来；unread 以摘要的本地状态为准，
 // 避免刚标的已读/未读被详情的旧值盖回去。
-const email = ref(mergeDetail(route.meta.detail))
-function mergeDetail(detail) {
-  const base = summary.value || {}
-  if (!detail) return {...base, emailId: base.emailId || 0, content: '', text: '', attList: [], recipient: base.recipient || '[]'}
-  return {...detail, isStar: base.isStar ?? detail.isStar ?? 0, unread: base.unread ?? detail.unread}
+const email = ref<DetailEmail>(mergeDetail(null))
+function mergeDetail(detail: EmailDetailVo | null): DetailEmail {
+  const base = (summary.value || {}) as DetailEmail
+  if (!detail) return {...base, emailId: base.emailId || 0, content: '', text: '', attList: [], recipient: base.recipient || '[]'} as DetailEmail
+  return {...base, ...detail, isStar: base.isStar ?? (detail as DetailEmail).isStar ?? 0, unread: base.unread ?? detail.unread} as DetailEmail
 }
 async function loadCurrentDetail() {
   const id = summary.value?.emailId
@@ -437,23 +458,23 @@ onMounted(async () => {
   }
 })
 
-function displayName(name, address) {
+function displayName(name?: string | null, address?: string | null) {
   const label = name?.trim() || ''
   const prefix = address?.trim().split('@')[0]
   return label.toLowerCase() === prefix?.toLowerCase() ? '' : label
 }
-const toRecipients = computed(() => recipients(email.value || {}).map(({name, address}) => ({
+const toRecipients = computed(() => recipients(email.value ?? {}).map(({name, address}) => ({
   name: displayName(name, address),
   address
 })))
-const ccText = computed(() => recipients({recipient: email.value.cc}).map(item => item.address).join(', '))
+const ccText = computed(() => recipients({recipient: email.value.cc ?? ''}).map(item => item.address).join(', '))
 
 const sentViaEmail = computed(() => {
   const raw = String(email.value.senderEmail || '').trim()
   if (!raw) return ''
   const matched = raw.match(/<([^>]+)>/)
   const address = (matched ? matched[1] : raw).trim()
-  if (!address || address.toLowerCase() === String(email.value.sendEmail || '').trim().toLowerCase()) return ''
+  if (!address || address.toLowerCase() === String(email.value?.sendEmail || '').trim().toLowerCase()) return ''
   return address
 })
 
@@ -511,7 +532,7 @@ let readRequesting = false
 // 切换查看的邮件或详情页卸载时清除
 let userMarkedUnread = false
 
-function contentWidth(el) {
+function contentWidth(el: Element) {
   const range = document.createRange()
   range.selectNodeContents(el)
   const width = range.getBoundingClientRect().width
@@ -539,15 +560,15 @@ function updateSenderWrap() {
 function tryMarkRead() {
   if (!emailStore.contentData.showUnread || readRequesting || userMarkedUnread) return
   const current = email.value
-  if (!current?.emailId || current.unread !== EmailUnreadEnum.UNREAD) return
+  if (!current?.emailId || current.unread !== emailConst.unread.UNREAD) return
 
   // 点开即标已读，不等详情数据：详情靠完整列表预取，慢网上可能十几秒才到、
   // 失败了更是一直不到，等它就导致点开看了还是未读；点开本身就是已读的意思
 
   readRequesting = true
   const emailId = current.emailId
-  current.unread = EmailUnreadEnum.READ
-  emailStore.updateCachedEmail(emailId, {unread: EmailUnreadEnum.READ})
+  current.unread = emailConst.unread.READ
+  emailStore.updateCachedEmail(emailId, {unread: emailConst.unread.READ})
   emailStore.markListRead(emailId)
   emailRead([emailId]).finally(() => {
     readRequesting = false
@@ -559,12 +580,12 @@ function tryMarkRead() {
 // 详情页标为未读：tryMarkRead 的反向操作，本地状态先改回未读，成功后刷新侧边栏未读数
 const handleMarkUnread = () => {
   const current = email.value
-  if (!current?.emailId || current.unread !== EmailUnreadEnum.READ) return
+  if (!current?.emailId || current.unread !== emailConst.unread.READ) return
   const emailId = current.emailId
   // 先置标志：详情数据晚到触发的 tryMarkRead 监听会跳过，不再把这封标回已读
   userMarkedUnread = true
-  current.unread = EmailUnreadEnum.UNREAD
-  emailStore.updateCachedEmail(emailId, {unread: EmailUnreadEnum.UNREAD})
+  current.unread = emailConst.unread.UNREAD
+  emailStore.updateCachedEmail(emailId, {unread: emailConst.unread.UNREAD})
   emailStore.markListUnread(emailId)
   emailUnread([emailId]).then(() => {
     sidebarStore.refreshUnread()
@@ -603,15 +624,15 @@ onUnmounted(() => {
   senderResizeObserver?.disconnect()
 })
 
-function handleKeyDown(event) {
+function handleKeyDown(event: KeyboardEvent) {
   if (event.key !== 'Escape') return;
   // 预览器开着时 Esc 只关预览，不触发返回（预览器自己的 Esc 监听随后会关闭面板）
   if (previewerRef.value?.isOpen?.()) return;
   if (document.querySelector('.el-message-box')) return;
-  const writeBox = document.querySelector('.write-box');
+  const writeBox = document.querySelector<HTMLElement>('.write-box');
   if (writeBox && writeBox.offsetParent !== null) return;
   // 右键菜单（下拉菜单）打开时，Esc 只关菜单本身，不清空正文选择
-  for (const menu of document.querySelectorAll('.el-dropdown-menu')) {
+  for (const menu of document.querySelectorAll<HTMLElement>('.el-dropdown-menu')) {
     if (menu.offsetParent !== null) return;
   }
   handleBack();
@@ -619,25 +640,25 @@ function handleKeyDown(event) {
 
 async function openReply() {
   await loadCurrentDetail()
-  uiStore.writerRef.openReply(email.value)
+  uiStore.writerRef?.openReply(email.value)
 }
 
 async function openForward() {
   await loadCurrentDetail()
-  uiStore.writerRef.openForward(email.value)
+  uiStore.writerRef?.openForward(email.value)
 }
 
-function toMessage(message) {
+function toMessage(message?: string | null) {
   return  message ? JSON.parse(message).message : '';
 }
 
-function formatImage(content) {
+function formatImage(content: string) {
   content = content || '';
   const domain = settingStore.settings.r2Domain;
   return content.replace(/{{domain}}/g, toOssDomain(domain) + '/');
 }
 
-function isImage(filename) {
+function isImage(filename: string) {
   return isImageFilename(filename)
 }
 
@@ -673,8 +694,8 @@ function changeStar() {
 // 三栏阅读栏里路由还停在列表页（/folder/:id 等），mailbox 看上次列表路由
 // （lastListRoute 由 router afterEach 维护：email=收件箱、folder、all-email）
 const currentMailbox = computed(() => {
-  if (route.meta.name === 'content') return route.params.mailbox
-  return { email: 'inbox', folder: 'folder', 'all-email': 'all-mail' }[emailStore.lastListRoute]
+  if (route.meta.name === 'content') return String(route.params.mailbox ?? '')
+  return ({ email: 'inbox', folder: 'folder', 'all-email': 'all-mail' } as Record<string, string>)[emailStore.lastListRoute ?? ''] ?? ''
 })
 
 // 详情页「移动到」是否显示：收件箱/文件夹/全部邮件详情 + 收到的 + 当前账号的邮件
@@ -691,10 +712,10 @@ const moveTargets = computed(() =>
 
 // 详情页移动：成功后提示 + 归属信号 + 刷新文件夹与侧边栏未读，返回列表
 // （邮件已离开当前视图，留在详情页没有意义，跟删除一样返回）
-const handleMove = (folderId) => {
+const handleMove = (folderId: number) => {
   if (!email.value?.emailId) return
   const emailId = email.value.emailId
-  optimisticLeave(emailId, () => folderMove([emailId], folderId, email.value.accountId).then(() => {
+  optimisticLeave(emailId, () => folderMove([emailId], folderId, email.value.accountId ?? accountStore.currentAccountId).then(() => {
     ElMessage({ message: t('moveSuccessMsg'), type: 'success', plain: true })
     emailStore.pushDeleteIds([emailId])
     folderStore.refresh()
@@ -705,7 +726,7 @@ const handleMove = (folderId) => {
 // 「新建文件夹」入口（上游 ee25962）：建好后把这封移进去并返回列表（跟移动到已有文件夹一致）
 const createFolderForEmail = () => {
   if (!email.value?.emailId) return
-  uiStore.openFolderEditor([email.value.emailId], email.value.accountId, handleBack)
+  uiStore.openFolderEditor([email.value.emailId], email.value.accountId ?? accountStore.currentAccountId, handleBack)
 }
 
 const handleBack = () => {
@@ -718,7 +739,7 @@ const handleBack = () => {
 
 // 乐观更新（上游 4ebc26d）：详情页操作先返回列表、行先隐藏，请求后台跑；
 // 失败清标记，行在列表里回来（错误提示由 axios 拦截器弹）
-function optimisticLeave(emailId, request) {
+function optimisticLeave(emailId: number, request: () => Promise<unknown>) {
   emailStore.pendingRemovals.set(emailId, 'move')
   handleBack()
   Promise.resolve().then(request).finally(() => emailStore.pendingRemovals.delete(emailId))
@@ -739,9 +760,9 @@ const handleExport = () => {
 // 且地址栏 mailbox 与上次列表路由一致（附件页/往来邮件点进来的详情不算）
 function getDetailUndoTarget() {
   if (uiStore.finePointer) return null
-  const mailboxView = { inbox: 'email', sent: 'send', starred: 'star', spam: 'spam', folder: 'folder' }[route.params.mailbox]
+  const mailboxView = ({ inbox: 'email', sent: 'send', starred: 'star', spam: 'spam', folder: 'folder' } as Record<string, string>)[String(route.params.mailbox)]
   if (!mailboxView || emailStore.lastListRoute !== mailboxView) return null
-  const scroll = { email: emailStore.emailScroll, send: emailStore.sendScroll, star: emailStore.starScroll, spam: emailStore.spamScroll, folder: emailStore.folderScroll }[mailboxView]
+  const scroll = ({ email: emailStore.emailScroll, send: emailStore.sendScroll, star: emailStore.starScroll, spam: emailStore.spamScroll, folder: emailStore.folderScroll } as Record<string, typeof emailStore.emailScroll>)[mailboxView]
   const list = scroll?.emailList
   if (!list?.length) return null
   const index = list.findIndex(e => e.emailId === email.value?.emailId)
@@ -754,10 +775,10 @@ const handleDelete = () => {
   if (delType !== 'logic' && delType !== 'trash' && delType !== 'spam') {
     const v = settingStore.settings.adminDelNotify
     const enabled = v === undefined || v === null || v !== 0
-    const myEmail = (userStore.user.email || '').toLowerCase()
-    const other = email.value.userEmail && email.value.userEmail.toLowerCase() !== myEmail
+    const myEmail = (userStore.user?.email || '').toLowerCase()
+    const other = !!email.value.userEmail && email.value.userEmail.toLowerCase() !== myEmail
     const showNotify = enabled && other
-    const hasPair = email.value.pairCount > 1
+    const hasPair = (email.value.pairCount ?? 0) > 1
     if (showNotify || hasPair) {
       notifyDialog.message = t('delEmailConfirm')
       notifyDialog.showNotify = showNotify
@@ -775,7 +796,7 @@ const handleDelete = () => {
       // 触屏详情页删除加撤销：删之前先把撤销目标取下来（成功后行已拼掉、取不到），
       // 成功后写进 store 交给列表弹撤销条，代替成功提示
       const undoTarget = getDetailUndoTarget()
-      emailDelete(email.value.emailId).then(() => {
+      emailDelete([email.value.emailId]).then(() => {
         if (undoTarget) {
           emailStore.pendingUndo = { view: undoTarget.view, items: [undoTarget.item], ts: Date.now() }
         } else {
@@ -790,7 +811,7 @@ const handleDelete = () => {
       })
     } else if (emailStore.contentData.delType === 'trash') {
 
-      emailPhysicsDelete(email.value.emailId).then(() => {
+      emailPhysicsDelete([email.value.emailId]).then(() => {
         ElMessage({
           message: t('delSuccessMsg'),
           type: 'success',
@@ -801,7 +822,7 @@ const handleDelete = () => {
       })
     } else  {
 
-      allEmailDelete(email.value.emailId).then(() => {
+      allEmailDelete([email.value.emailId]).then(() => {
         ElMessage({
           message: t('delSuccessMsg'),
           type: 'success',
@@ -837,7 +858,7 @@ const canRestoreTo = computed(() =>
 const restoreTargets = computed(() => folderStore.folders.filter(f => !f._pending))
 
 // 详情页恢复到文件夹：成功后提示 + 归属信号 + 刷新文件夹与侧边栏未读，返回列表
-const handleRestoreTo = (folderId) => {
+const handleRestoreTo = (folderId: number) => {
   if (!email.value?.emailId) return
   const emailId = email.value.emailId
   optimisticLeave(emailId, () => emailRestore([emailId], folderId).then(() => {

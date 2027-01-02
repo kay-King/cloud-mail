@@ -21,19 +21,19 @@
   <writer ref="writerRef" />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import Aside from '@/layout/aside/index.vue'
 import Header from '@/layout/header/index.vue'
 import Main from '@/layout/main/index.vue'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
-import {useUiStore} from "@/store/ui.js";
-import {useUserStore} from "@/store/user.js";
-import i18n from "@/i18n/index.js";
+import {useUiStore} from "@/store/ui";
+import {useUserStore} from "@/store/user";
+import i18n from "@/i18n/index";
 import writer from '@/layout/write/index.vue'
 
 const uiStore = useUiStore();
 const userStore = useUserStore();
-const writerRef = ref({})
+const writerRef = ref<InstanceType<typeof writer> | null>(null)
 const isMobile = ref(window.innerWidth < 1025)
 // 侧边栏只在跨过 1024 断点时才动：进窄屏抽屉模式先收起别盖屏，回宽屏恢复手动状态
 //（没手动过按宽度默认展开）；同一模式内拉宽拉窄不碰手动收起/展开
@@ -48,7 +48,7 @@ const handleResize = () => {
 }
 
 onMounted(() => {
-  uiStore.writerRef = writerRef
+  uiStore.writerRef = writerRef.value
 
   // 侧边栏初始状态：窄屏收起、宽屏按手动状态（持久化已恢复）
   uiStore.initAside()
@@ -74,6 +74,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize)
+  uiStore.writerRef = null
 })
 </script>
 

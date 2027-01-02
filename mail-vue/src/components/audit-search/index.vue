@@ -69,23 +69,23 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {Icon} from '@iconify/vue'
 import {useI18n} from 'vue-i18n'
-import {useAuditStore} from '@/store/audit.js'
-import {AUDIT_ACTION_OPTIONS, auditActionLabelKey} from '@/utils/audit-actions.js'
+import {useAuditStore} from '@/store/audit'
+import {AUDIT_ACTION_OPTIONS, auditActionLabelKey} from '@/utils/audit-actions'
 
 const {t} = useI18n()
 const emit = defineEmits(['search', 'reset'])
 const route = useRoute()
 const auditStore = useAuditStore()
 let alignFrame = 0
-let listObserver = null
+let listObserver: ResizeObserver | null = null
 
-const searchRef = ref(null)
-const inputRef = ref(null)
+const searchRef = ref<HTMLElement | null>(null)
+const inputRef = ref<HTMLInputElement | null>(null)
 const operatorEmail = ref('')
 const actionType = ref('')
 const startDate = ref('')
@@ -94,7 +94,7 @@ const visible = ref(false)
 
 const savedSearchSummary = computed(() => {
   const params = auditStore.searchParams
-  const parts = []
+  const parts: string[] = []
   if (params.userEmail?.trim()) {
     parts.push(params.userEmail.trim())
   }
@@ -137,7 +137,7 @@ function focusInputOnDesktop() {
   }
 }
 
-function disableEndDate(date) {
+function disableEndDate(date: Date) {
   if (!startDate.value) return false
 
   const start = new Date(`${startDate.value}T00:00:00`)
@@ -157,14 +157,14 @@ function restoreSavedSearch() {
   endDate.value = params.endDate || ''
 }
 
-function handleDocumentKeydown(event) {
+function handleDocumentKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && visible.value) {
     closeSearch()
   }
 }
 
-function handleDocumentClick(event) {
-  const target = event.target
+function handleDocumentClick(event: MouseEvent) {
+  const target = event.target as HTMLElement | null
   // 下拉框与日期选择器的浮层都挂在 body 下，不在搜索框内，点它们不能算点外面
   const isPopup = target?.closest?.(
     '.el-picker__popper, .el-picker-panel, .el-select__popper, .el-select-dropdown'

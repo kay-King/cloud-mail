@@ -13,14 +13,14 @@
               <div class="setting-item">
                 <div><span>{{ $t('websiteReg') }}</span></div>
                 <div>
-                  <el-switch @change="change" :before-change="beforeChange" :active-value="0" :inactive-value="1"
+                  <el-switch @change="change" :before-change="beforeChange" :active-value="settingConst.register.OPEN" :inactive-value="settingConst.register.CLOSE"
                              v-model="setting.register"/>
                 </div>
               </div>
               <div class="setting-item">
                 <div><span>{{ $t('loginDomain') }}</span></div>
                 <div>
-                  <el-switch @change="change" :before-change="beforeChange" :active-value="1" :inactive-value="0"
+                  <el-switch @change="change" :before-change="beforeChange" :active-value="settingConst.loginDomain.HIDE" :inactive-value="settingConst.loginDomain.SHOW"
                              v-model="setting.loginDomain"/>
                 </div>
               </div>
@@ -45,7 +45,7 @@
               <div class="setting-item">
                 <div><span>{{ $t('addAccount') }}</span></div>
                 <div>
-                  <el-switch @change="change" :before-change="beforeChange" :active-value="0" :inactive-value="1"
+                  <el-switch @change="change" :before-change="beforeChange" :active-value="settingConst.addEmail.OPEN" :inactive-value="settingConst.addEmail.CLOSE"
                              v-model="setting.addEmail"/>
                 </div>
               </div>
@@ -57,7 +57,7 @@
                   </el-tooltip>
                 </div>
                 <div>
-                  <el-switch @change="change" :before-change="beforeChange" :active-value="0" :inactive-value="1"
+                  <el-switch @change="change" :before-change="beforeChange" :active-value="settingConst.manyEmail.OPEN" :inactive-value="settingConst.manyEmail.CLOSE"
                              v-model="setting.manyEmail"/>
                 </div>
               </div>
@@ -69,7 +69,7 @@
                   </el-tooltip>
                 </div>
                 <div>
-                  <el-switch @change="change" :before-change="beforeChange" :active-value="0" :inactive-value="1"
+                  <el-switch @change="change" :before-change="beforeChange" :active-value="settingConst.syncDelete.OPEN" :inactive-value="settingConst.syncDelete.CLOSE"
                              v-model="setting.syncDelete"/>
                 </div>
               </div>
@@ -144,7 +144,7 @@
               <div class="setting-item">
                 <div><span>{{ $t('receiveEmail') }}</span></div>
                 <div>
-                  <el-switch @change="change" :before-change="beforeChange" :active-value="0" :inactive-value="1"
+                  <el-switch @change="change" :before-change="beforeChange" :active-value="settingConst.receive.OPEN" :inactive-value="settingConst.receive.CLOSE"
                              v-model="setting.receive"/>
                 </div>
               </div>
@@ -156,14 +156,14 @@
                   </el-tooltip>
                 </div>
                 <div>
-                  <el-switch @change="change" :before-change="beforeChange" :active-value="2" :inactive-value="1"
+                  <el-switch @change="change" :before-change="beforeChange" :active-value="settingConst.autoRefresh.OPEN" :inactive-value="settingConst.autoRefresh.CLOSE"
                              v-model="setting.autoRefresh"/>
                 </div>
               </div>
               <div class="setting-item">
                 <div><span>{{ $t('sendEmail') }}</span></div>
                 <div>
-                  <el-switch @change="change" :before-change="beforeChange" :active-value="0" :inactive-value="1"
+                  <el-switch @change="change" :before-change="beforeChange" :active-value="settingConst.send.OPEN" :inactive-value="settingConst.send.CLOSE"
                              v-model="setting.send"/>
                 </div>
               </div>
@@ -175,7 +175,7 @@
                   </el-tooltip>
                 </div>
                 <div>
-                  <el-switch @change="change" :before-change="beforeChange" :active-value="0" :inactive-value="1"
+                  <el-switch @change="change" :before-change="beforeChange" :active-value="settingConst.noRecipient.OPEN" :inactive-value="settingConst.noRecipient.CLOSE"
                              v-model="setting.noRecipient"/>
                 </div>
               </div>
@@ -252,7 +252,7 @@
                 </div>
                 <div class="forward">
                   <span>{{ (setting.autoCleanConfig?.trashCleanDays ?? 30) > 0 ? $t('autoCleanRetain', { days: setting.autoCleanConfig?.trashCleanDays ?? 30 }) : $t('disabled') }}</span>
-                  <el-button class="opt-button" style="margin-top: 0" @click="openTrashClean" size="small"
+                  <el-button class="opt-button" style="margin-top: 0" @click="openTrashClean" :aria-label="$t('trashClean')" size="small"
                              type="primary">
                     <Icon icon="fluent:settings-20-regular" width="16" height="16"/>
                   </el-button>
@@ -266,7 +266,7 @@
                   </el-tooltip>
                 </div>
                 <div class="forward">
-                  <span>{{ (setting.autoCleanConfig?.autoCleanDays ?? setting.autoCleanDays) > 0 ? $t('autoCleanRetain', { days: setting.autoCleanConfig?.autoCleanDays ?? setting.autoCleanDays }) : $t('disabled') }}</span>
+                  <span>{{ ((setting.autoCleanConfig?.autoCleanDays ?? setting.autoCleanDays) ?? 0) > 0 ? $t('autoCleanRetain', { days: setting.autoCleanConfig?.autoCleanDays ?? setting.autoCleanDays }) : $t('disabled') }}</span>
                   <el-button class="opt-button" style="margin-top: 0" @click="openAutoClean" size="small"
                              type="primary">
                     <Icon icon="fluent:settings-20-regular" width="16" height="16"/>
@@ -281,7 +281,7 @@
                   </el-tooltip>
                 </div>
                 <div class="forward">
-                  <span>{{ (setting.autoCleanConfig?.auditCleanDays ?? setting.auditCleanDays) > 0 ? $t('autoCleanRetain', { days: setting.autoCleanConfig?.auditCleanDays ?? setting.auditCleanDays }) : $t('disabled') }}</span>
+                  <span>{{ ((setting.autoCleanConfig?.auditCleanDays ?? setting.auditCleanDays) ?? 0) > 0 ? $t('autoCleanRetain', { days: setting.autoCleanConfig?.auditCleanDays ?? setting.auditCleanDays }) : $t('disabled') }}</span>
                   <el-button class="opt-button" style="margin-top: 0" @click="openAuditClean" size="small"
                              type="primary">
                     <Icon icon="fluent:settings-20-regular" width="16" height="16"/>
@@ -297,7 +297,7 @@
               <div class="setting-item">
                 <div><span>{{ $t('tgBot') }}</span></div>
                 <div class="forward">
-                  <span>{{ (setting.tgConfig?.tgBotStatus ?? setting.tgBotStatus) === 0 ? $t('enabled') : $t('disabled') }}</span>
+                  <span>{{ (setting.tgConfig?.tgBotStatus ?? setting.tgBotStatus) === settingConst.tgBotStatus.OPEN ? $t('enabled') : $t('disabled') }}</span>
                   <el-button class="opt-button" size="small" type="primary" @click="openTgSetting">
                     <Icon icon="fluent:settings-20-regular" width="18" height="18"/>
                   </el-button>
@@ -306,7 +306,7 @@
               <div class="setting-item">
                 <div><span>{{ $t('webhook') }}</span></div>
                 <div class="forward">
-                  <span>{{ (setting.webhookConfig?.webhookStatus ?? setting.webhookStatus) === 0 ? $t('enabled') : $t('disabled') }}</span>
+                  <span>{{ (setting.webhookConfig?.webhookStatus ?? setting.webhookStatus) === settingConst.webhookStatus.OPEN ? $t('enabled') : $t('disabled') }}</span>
                   <el-button class="opt-button" size="small" type="primary" @click="openWebhookSetting">
                     <Icon icon="fluent:settings-20-regular" width="18" height="18"/>
                   </el-button>
@@ -412,7 +412,7 @@
                 </div>
                 <div>
                   <el-switch @change="change" :active-value="1" :inactive-value="0"
-                             v-model="setting.notifyFlags.forwardFailNotify"/>
+                             v-model="setting.notifyFlags!.forwardFailNotify"/>
                 </div>
               </div>
               <div class="setting-item">
@@ -424,7 +424,7 @@
                 </div>
                 <div>
                   <el-switch @change="change" :active-value="1" :inactive-value="0"
-                             v-model="setting.notifyFlags.backupFailNotify"/>
+                             v-model="setting.notifyFlags!.backupFailNotify"/>
                 </div>
               </div>
               <div class="setting-item">
@@ -436,7 +436,7 @@
                 </div>
                 <div>
                   <el-switch @change="change" :active-value="1" :inactive-value="0"
-                             v-model="setting.notifyFlags.adminDelNotify"/>
+                             v-model="setting.notifyFlags!.adminDelNotify"/>
                 </div>
               </div>
             </div>
@@ -455,7 +455,7 @@
                 </div>
                 <div>
                   <el-switch @change="change" :active-value="1" :inactive-value="0"
-                             v-model="setting.backupConfig.autoBackup"/>
+                             v-model="setting.backupConfig!.autoBackup"/>
                 </div>
               </div>
               <div class="setting-item" v-if="setting.backupConfig?.autoBackup === 1">
@@ -513,13 +513,13 @@
                   <el-select
                       @change="change"
                       :style="`width: ${ locale === 'en' ? 100 : 80 }px;`"
-                      v-model="setting.verifyConfig.registerVerify"
+                      v-model="setting.verifyConfig!.registerVerify"
                       placeholder="Select"
                       class="bot-verify-select"
                   >
-                    <el-option key="1" :value="0" :label="$t('enable')"/>
-                    <el-option key="1" :value="1" :label="$t('disable')"/>
-                    <el-option key="1" :value="2" :label="$t('rulesVerify')"/>
+                    <el-option :value="verifyMode.OPEN" :label="$t('enable')"/>
+                    <el-option :value="verifyMode.CLOSE" :label="$t('disable')"/>
+                    <el-option :value="verifyMode.COUNT" :label="$t('rulesVerify')"/>
                   </el-select>
                 </div>
               </div>
@@ -532,13 +532,13 @@
                   <el-select
                       @change="change"
                       :style="`width: ${ locale === 'en' ? 100 : 80 }px;`"
-                      v-model="setting.loginVerifyConfig.loginVerify"
+                      v-model="setting.loginVerifyConfig!.loginVerify"
                       placeholder="Select"
                       class="bot-verify-select"
                   >
-                    <el-option key="1" :value="0" :label="$t('enable')"/>
-                    <el-option key="1" :value="1" :label="$t('disable')"/>
-                    <el-option key="1" :value="2" :label="$t('rulesVerify')"/>
+                    <el-option :value="verifyMode.OPEN" :label="$t('enable')"/>
+                    <el-option :value="verifyMode.CLOSE" :label="$t('disable')"/>
+                    <el-option :value="verifyMode.COUNT" :label="$t('rulesVerify')"/>
                   </el-select>
                 </div>
               </div>
@@ -551,13 +551,13 @@
                   <el-select
                       @change="change"
                       :style="`width: ${ locale === 'en' ? 100 : 80 }px;`"
-                      v-model="setting.verifyConfig.addEmailVerify"
+                      v-model="setting.verifyConfig!.addEmailVerify"
                       placeholder="Select"
                       class="bot-verify-select"
                   >
-                    <el-option key="1" :value="0" :label="$t('enable')"/>
-                    <el-option key="1" :value="1" :label="$t('disable')"/>
-                    <el-option key="1" :value="2" :label="$t('rulesVerify')"/>
+                    <el-option :value="verifyMode.OPEN" :label="$t('enable')"/>
+                    <el-option :value="verifyMode.CLOSE" :label="$t('disable')"/>
+                    <el-option :value="verifyMode.COUNT" :label="$t('rulesVerify')"/>
                   </el-select>
                 </div>
               </div>
@@ -588,7 +588,7 @@
               <div class="setting-item">
                 <div><span>{{ $t('noticePopup') }}</span></div>
                 <div class="forward">
-                  <span>{{ (setting.noticeConfig?.notice ?? setting.notice) === 0 ? $t('enabled') : $t('disabled') }}</span>
+                  <span>{{ (setting.noticeConfig?.notice ?? setting.notice) === settingConst.notice.OPEN ? $t('enabled') : $t('disabled') }}</span>
                   <el-button class="opt-button" size="small" type="primary" @click="openNoticePopupSetting">
                     <Icon icon="fluent:settings-20-regular" width="18" height="18"/>
                   </el-button>
@@ -611,8 +611,8 @@
               <div class="setting-item">
                 <div><span>{{ $t('codeRecognition') }}</span></div>
                 <div>
-                  <el-switch @change="changeAiCode($event)" :before-change="beforeChange" :active-value="0" :inactive-value="1"
-                             v-model="setting.aiCodeConfig.aiCode"/>
+                  <el-switch @change="changeAiCode($event)" :before-change="beforeChange" :active-value="settingConst.aiCode.OPEN" :inactive-value="settingConst.aiCode.CLOSE"
+                             v-model="setting.aiCodeConfig!.aiCode"/>
                 </div>
               </div>
               <div class="setting-item">
@@ -637,7 +637,7 @@
                   <span>{{ p.label }}</span>
                 </div>
                 <div class="forward">
-                  <span>{{ (setting.oauthConfig?.[p.key + 'Switch'] ?? setting[p.key + 'Switch']) === 0 ? $t('enabled') : $t('disabled') }}</span>
+                  <span>{{ ((setting.oauthConfig as Record<string, unknown> | undefined)?.[p.key + 'Switch'] ?? (setting as Record<string, unknown>)[p.key + 'Switch']) === settingConst.oauthSwitch.OPEN ? $t('enabled') : $t('disabled') }}</span>
                   <el-button class="opt-button" size="small" type="primary" @click="openOauthSetting(p)">
                     <Icon icon="fluent:settings-20-regular" width="18" height="18"/>
                   </el-button>
@@ -701,7 +701,7 @@
       </div>
 
       <!-- Dialogs remain the same -->
-      <el-dialog v-model="editTitleShow" :title="$t('changeTitle')" width="340" @closed="editTitle = setting.title">
+      <el-dialog v-model="editTitleShow" :title="$t('changeTitle')" width="340" @closed="editTitle = setting.title ?? ''">
         <form @submit.prevent>
           <el-input type="text" :placeholder="$t('websiteTitle')" v-model="editTitle" @keyup.enter="saveTitle"/>
           <el-button type="primary" :loading="settingLoading" @click="saveTitle">{{ $t('save') }}</el-button>
@@ -801,14 +801,14 @@
         </form>
       </el-dialog>
       <el-dialog v-model="oauthSettingShow" :title="$t('oauthSetting') + ' - ' + oauthForm.label" width="340"
-                 @closed="oauthForm.clientId = ''; oauthForm.clientSecret = ''; oauthForm.switch = 1">
+                 @closed="oauthForm.clientId = ''; oauthForm.clientSecret = ''; oauthForm.switch = settingConst.oauthSwitch.CLOSE">
         <div class="dialog-content">
           <el-input type="text" :placeholder="$t('clientId')" v-model="oauthForm.clientId"/>
           <el-input type="text" style="margin-top: 15px" :placeholder="$t('clientSecret')" v-model="oauthForm.clientSecret"/>
         </div>
         <template #footer>
           <div class="dialog-footer">
-            <el-switch v-model="oauthForm.switch" :active-value="0" :inactive-value="1" :active-text="$t('enable')"
+            <el-switch v-model="oauthForm.switch" :active-value="settingConst.oauthSwitch.OPEN" :inactive-value="settingConst.oauthSwitch.CLOSE" :active-text="$t('enable')"
                        :inactive-text="$t('disable')"/>
             <el-button type="primary" :loading="settingLoading" @click="saveOauth">{{ $t('save') }}</el-button>
           </div>
@@ -918,7 +918,7 @@
         </div>
         <template #footer>
           <div class="dialog-footer">
-            <el-switch v-model="tgBotStatus" :active-value="0" :inactive-value="1" :active-text="$t('enable')"
+            <el-switch v-model="tgBotStatus" :active-value="settingConst.tgBotStatus.OPEN" :inactive-value="settingConst.tgBotStatus.CLOSE" :active-text="$t('enable')"
                        :inactive-text="$t('disable')"/>
             <el-button :loading="settingLoading" type="primary" @click="tgBotSave">
               {{ $t('save') }}
@@ -980,7 +980,7 @@ Authorization: &lt;secret&gt;</pre>
         </div>
         <template #footer>
           <div class="dialog-footer">
-            <el-switch v-model="webhookStatus" :active-value="0" :inactive-value="1" :active-text="$t('enable')"
+            <el-switch v-model="webhookStatus" :active-value="settingConst.webhookStatus.OPEN" :inactive-value="settingConst.webhookStatus.CLOSE" :active-text="$t('enable')"
                        :inactive-text="$t('disable')"/>
             <div class="webhook-footer-right">
               <div class="webhook-format-title" @click="webhookFormatShow = !webhookFormatShow">
@@ -1077,7 +1077,7 @@ Authorization: &lt;secret&gt;</pre>
         </el-table>
       </el-dialog>
       <el-dialog v-model="regVerifyCountShow" :title="$t('rulesVerifyTitle',{count: regVerifyCount})"
-                 @closed="regVerifyCount = setting.verifyConfig.regVerifyCount">
+                 @closed="regVerifyCount = setting.verifyConfig?.regVerifyCount ?? 1">
         <form @submit.prevent>
           <el-input-number type="text" v-model="regVerifyCount" :min="1" @keyup.enter="saveRegVerifyCount">
           </el-input-number>
@@ -1085,15 +1085,14 @@ Authorization: &lt;secret&gt;</pre>
         </form>
       </el-dialog>
       <el-dialog v-model="loginVerifyCountShow" :title="$t('loginRulesVerifyTitle',{count: loginVerifyCount})"
-                 @closed="loginVerifyCount = setting.loginVerifyConfig.loginVerifyCount">
-        <form @submit.prevent>
-          <el-input-number type="text" v-model="loginVerifyCount" :min="1" @keyup.enter="saveLoginVerifyCount">
-          </el-input-number>
-          <el-button type="primary" :loading="settingLoading" @click="saveLoginVerifyCount">{{ $t('save') }}</el-button>
+                 @closed="loginVerifyCount = setting.loginVerifyConfig?.loginVerifyCount ?? 1">
+        <form @submit.prevent="saveLoginVerifyCount">
+          <el-input-number v-model="loginVerifyCount" :min="1" :precision="0"/>
+          <el-button native-type="submit" type="primary" :loading="settingLoading">{{ $t('save') }}</el-button>
         </form>
       </el-dialog>
       <el-dialog v-model="addVerifyCountShow" :title="$t('rulesVerifyTitle',{count: addVerifyCount})"
-                 @closed="addVerifyCount = setting.verifyConfig.addVerifyCount">
+                 @closed="addVerifyCount = setting.verifyConfig?.addVerifyCount ?? 1">
         <form @submit.prevent>
           <el-input-number type="text" v-model="addVerifyCount" :min="1" @keyup.enter="saveAddVerifyCount"/>
           <el-button type="primary" :loading="settingLoading" @click="saveAddVerifyCount">{{ $t('save') }}</el-button>
@@ -1159,7 +1158,7 @@ Authorization: &lt;secret&gt;</pre>
         </form>
         <template #footer>
           <div class="dialog-footer">
-            <el-switch v-model="noticeForm.notice" :active-value="0" :inactive-value="1" :active-text="$t('enable')"
+            <el-switch v-model="noticeForm.notice" :active-value="settingConst.notice.OPEN" :inactive-value="settingConst.notice.CLOSE" :active-text="$t('enable')"
                        :inactive-text="$t('disable')"/>
             <div>
               <el-button @click="previewNoticePopup">
@@ -1227,7 +1226,7 @@ Authorization: &lt;secret&gt;</pre>
                 <Icon class="help-icon" icon="fluent:question-circle-20-regular" width="18" height="18"/>
               </el-tooltip>
             </div>
-            <el-switch :before-change="beforeChange" :active-value="0" :inactive-value="1"
+            <el-switch :before-change="beforeChange" :active-value="settingConst.forcePathStyle.OPEN" :inactive-value="settingConst.forcePathStyle.CLOSE"
                        v-model="s3.forcePathStyle"/>
           </div>
           </template>
@@ -1497,26 +1496,31 @@ Authorization: &lt;secret&gt;</pre>
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+import { settingConst, verifyMode } from '@entity-const'
+import type { AttStorageConfig, AutoCleanConfig, BackupConfig, BlacklistConfig, GlobalForwardConfig, MailjetConfig, MailjetPair, NoticeConfig, OAuthConfig, SettingVo, TgConfig, WebhookConfig } from '@entity/vo/setting'
+import type {NoticeSettings, SettingUpdate} from '@/types/setting'
 import {computed, defineOptions, nextTick, reactive, ref} from "vue";
-import {attKeyStatus, attRotateKey, deleteBackground, setBackground, setBlackList, settingQuery, settingSet, settingSetGlobalForward, mailjetAccount, backupStatus as backupStatusReq, backupExport, backupRestore} from "@/request/setting.js";
-import {downloadExport} from "@/request/email.js";
-import {useSettingStore} from "@/store/setting.js";
-import {useUiStore} from "@/store/ui.js";
-import {useUserStore} from "@/store/user.js";
-import {useAccountStore} from "@/store/account.js";
+import {attKeyStatus, attRotateKey, deleteBackground, setBackground, setBlackList, settingQuery, settingSet, settingSetGlobalForward, mailjetAccount, backupStatus as backupStatusReq, backupExport, backupRestore} from "@/request/setting";
+import {downloadExport} from "@/request/email";
+import {useSettingStore} from "@/store/setting";
+import {useUiStore} from "@/store/ui";
+import {useUserStore} from "@/store/user";
+import {useAccountStore} from "@/store/account";
 import {Icon} from "@iconify/vue";
-import {cvtR2Url, toOssDomain} from "@/utils/convert.js";
+import {cvtR2Url, toOssDomain} from "@/utils/convert";
 import {storeToRefs} from "pinia";
 import {debounce} from 'lodash-es'
-import {isDomain, isEmail, isIpUrl} from "@/utils/verify-utils.js";
+import {isDomain, isEmail, isIpUrl} from "@/utils/verify-utils";
 import loading from "@/components/loading/index.vue";
 import BgPreset from "@/components/bg-preset/index.vue";
-import {getTextWidth} from "@/utils/text.js";
-import {fileToBase64, compressImage, formatBytes} from "@/utils/file-utils.js"
-import {BG_PRESETS, BG_PRESET_PREFIX, getPresetId} from "@/utils/bg-presets.js";
+import {getTextWidth} from "@/utils/text";
+import {fileToBase64, compressImage, formatBytes} from "@/utils/file-utils"
+import {BG_PRESETS, BG_PRESET_PREFIX, getPresetId} from "@/utils/bg-presets";
 import {useI18n} from 'vue-i18n';
-import axios from "axios";
+import axios, {type AxiosResponse} from "axios";
+
+type TokenRow = {key: string; value: string}
 
 defineOptions({
   name: 'sys-setting'
@@ -1567,18 +1571,18 @@ const uiStore = useUiStore();
 const {settings: setting} = storeToRefs(settingStore);
 const editTitle = ref('')
 const settingLoading = ref(false)
-const attStatus = ref({enabled: true, fingerprint: null, hasKey: false})
+const attStatus = ref<{enabled: boolean; fingerprint: string | null; hasKey: boolean}>({enabled: true, fingerprint: null, hasKey: false})
 const attRotateLoading = ref(false)
 const clearS3Loading = ref(false)
 const loginOpacity = ref(0)
 const minEmailPrefix = ref(0)
-const emailPrefixFilter = ref([])
+const emailPrefixFilter = ref<string[]>([])
 const autoCleanDays = ref(0)
 const auditCleanDays = ref(0)
 const trashCleanDays = ref(30)
-const autoCleanExclude = ref([])
+const autoCleanExclude = ref<string[]>([])
 const backgroundUrl = ref('')
-let backgroundFile = {}
+let backgroundFile: File | undefined
 const showSetBackground = ref(false)
 let regVerifyCount = ref(1)
 let loginVerifyCount = ref(1)
@@ -1611,8 +1615,9 @@ const mailjetTokenForm = reactive({
 const mailjetAccountState = ref('')
 // 上次成功获取账号/已认证域名时对应的密钥对指纹；密钥没变就复用，不重复请求
 let mailjetAccountsCacheKey = ''
-const mailjetAccounts = ref({})
-function mailjetAccountOf(domain) {
+type MailjetAccountInfo = {email?: string; manualEmail?: string; domains?: string[]}
+const mailjetAccounts = ref<Record<string, MailjetAccountInfo>>({})
+function mailjetAccountOf(domain: string) {
   const a = mailjetAccounts.value[domain]
   if (a?.email) return a.email
   if (a?.manualEmail) return a.manualEmail
@@ -1629,7 +1634,7 @@ const mailjetAccountText = computed(() => {
   return ''
 })
 const showMailjetList = ref(false)
-function mailjetDomainAuthed(domain) {
+function mailjetDomainAuthed(domain: string) {
   // 当前选中密钥对在 Mailjet 已认证的域名才算可用；还没查到时先不标未认证
   if (mailjetAccountState.value !== 'ok') return true
   const domains = mailjetAccounts.value[mailjetTokenForm.domain || '*']?.domains || []
@@ -1637,7 +1642,7 @@ function mailjetDomainAuthed(domain) {
 }
 const mailjetList = computed(() => {
   // 一行一个已认证域名：按账号展开，账号/密钥在该账号的每个域名行重复显示
-  const rows = []
+  const rows: {pairDomain: string; account: string; apiKey: string; secretKey: string; domain: string}[] = []
   for (const [domain, v] of Object.entries(setting.value.mailjetConfig?.pairs || {})) {
     const authed = mailjetAccounts.value[domain]?.domains || []
     const base = { pairDomain: domain, account: mailjetAccountOf(domain), apiKey: v.apiKey || '', secretKey: v.secretKey || '' }
@@ -1658,24 +1663,32 @@ const oauthPlatforms = [
   { key: 'google', label: 'Google', icon: 'devicon:google', iconType: 'iconify' },
   { key: 'github', label: 'GitHub', icon: 'codicon:github-inverted', iconType: 'iconify' },
   { key: 'linuxdo', label: 'LinuxDo', icon: '/image/linuxdo.webp', iconType: 'image' },
-]
+] as const
 const oauthSettingShow = ref(false)
-const oauthForm = reactive({
-  key: '',
+type OAuthKey = typeof oauthPlatforms[number]['key']
+const oauthForm = reactive<{
+  key: OAuthKey
+  label: string
+  clientId: string
+  clientSecret: string
+  switch: SettingVo[`${OAuthKey}Switch`]
+}>({
+  key: oauthPlatforms[0].key,
   label: '',
   clientId: '',
   clientSecret: '',
-  switch: 1,
+  switch: settingConst.oauthSwitch.CLOSE,
 })
 
-const s3 = reactive({
+const s3 = reactive<{type: string; bucket: string; endpoint: string; region: string;
+  s3AccessKey: string; s3SecretKey: string; forcePathStyle: number}>({
   type: 's3',
   bucket: '',
   endpoint: '',
   region: '',
   s3AccessKey: '',
   s3SecretKey: '',
-  forcePathStyle: 1
+  forcePathStyle: settingConst.forcePathStyle.CLOSE
 })
 
 const r2 = reactive({
@@ -1691,7 +1704,7 @@ const webdav = reactive({
   password: ''
 })
 
-const backupStatus = reactive({
+const backupStatus = reactive<{configured: boolean; type: string; lastRun: string | null}>({
   configured: false,
   type: 's3',
   lastRun: null
@@ -1699,7 +1712,7 @@ const backupStatus = reactive({
 const backupS3Show = ref(false)
 const backupExportLoading = ref(false)
 const clearBackupS3Loading = ref(false)
-const restoreFileInput = ref(null)
+const restoreFileInput = ref<HTMLInputElement | null>(null)
 const restoreLoading = ref(false)
 
 const backupS3 = reactive({
@@ -1733,36 +1746,36 @@ const backupProviderLabel = computed(() => {
   return t('backupProviderKv')
 })
 
-const noticeForm = reactive({
+const noticeForm = reactive<NoticeSettings>({
   noticeTitle: '',
   noticeContent: '',
   noticeType: '',
-  noticeDuration: '',
-  noticePosition: '',
+  noticeDuration: 0,
+  noticePosition: 'top-right',
   noticeOffset: 0,
-  notice: 0,
+  notice: settingConst.notice.OPEN,
   noticeWidth: 0
 })
 
 const regKeyOptions = computed(() => [
-  {label: t('enable'), value: 0},
-  {label: t('disable'), value: 1},
-  {label: t('optional'), value: 2},
+  {label: t('enable'), value: settingConst.regKey.OPEN},
+  {label: t('disable'), value: settingConst.regKey.CLOSE},
+  {label: t('optional'), value: settingConst.regKey.OPTIONAL},
 ])
 
 const blackListForm = ref({
-  blackSubject: [],
-  blackContent: [],
-  blackFrom: []
+  blackSubject: [] as string[],
+  blackContent: [] as string[],
+  blackFrom: [] as string[]
 })
-const aiCodeFilter = ref([])
+const aiCodeFilter = ref<string[]>([])
 
-const tgChatId = ref([])
+const tgChatId = ref<string[]>([])
 const customDomain = ref('')
-const tgBotStatus = ref(0)
+const tgBotStatus = ref<number>(settingConst.tgBotStatus.OPEN)
 const tgBotToken = ref('')
 const webhookUrl = ref('')
-const webhookStatus = ref(1)
+const webhookStatus = ref<number>(settingConst.webhookStatus.CLOSE)
 const webhookRetry = ref(0)
 const webhookSecret = ref('')
 const webhookFormatShow = ref(false)
@@ -1794,7 +1807,7 @@ getUpdate()
 loadAttStatus()
 loadBackupStatus()
 
-function maskSiteKey(value) {
+function maskSiteKey(value?: string | null) {
   return value ? `${String(value).slice(0, 6)}******` : ''
 }
 
@@ -1939,18 +1952,18 @@ function getSettings() {
     }
     setting.value = settingData
     settingStore.domainList = settingData.domainList;
-    resendTokenForm.domain = setting.value.domainList[0]
-    sendkitTokenForm.domain = setting.value.domainList[0]
-    brevoTokenForm.domain = setting.value.domainList[0]
-    domainProviderDomain.value = setting.value.domainList[0]?.slice(1) || ''
-    loginOpacity.value = setting.value.loginOpacity
-    minEmailPrefix.value = setting.value.emailPrefixConfig?.minEmailPrefix ?? setting.value.minEmailPrefix
+    resendTokenForm.domain = setting.value.domainList?.[0] ?? ''
+    sendkitTokenForm.domain = setting.value.domainList?.[0] ?? ''
+    brevoTokenForm.domain = setting.value.domainList?.[0] ?? ''
+    domainProviderDomain.value = setting.value.domainList?.[0]?.slice(1) || ''
+    loginOpacity.value = setting.value.loginOpacity ?? 1
+    minEmailPrefix.value = setting.value.emailPrefixConfig?.minEmailPrefix ?? setting.value.minEmailPrefix ?? 0
     firstLoading.value = false
     pickDefaultSendProvider()
     backgroundUrl.value = setting.value.background?.startsWith('http') ? setting.value.background : ''
-    editTitle.value = setting.value.title
-    addVerifyCount.value = setting.value.verifyConfig?.addVerifyCount ?? setting.value.addVerifyCount
-    regVerifyCount.value = setting.value.verifyConfig?.regVerifyCount ?? setting.value.regVerifyCount
+    editTitle.value = setting.value.title ?? ''
+    addVerifyCount.value = setting.value.verifyConfig?.addVerifyCount ?? setting.value.addVerifyCount ?? 1
+    regVerifyCount.value = setting.value.verifyConfig?.regVerifyCount ?? setting.value.regVerifyCount ?? 1
     loginVerifyCount.value = setting.value.loginVerifyConfig?.loginVerifyCount ?? setting.value.loginVerifyCount ?? 1
     resetNoticeForm()
     resetAddS3Form()
@@ -1984,31 +1997,26 @@ function openLoginVerifyCount() {
 }
 
 function resetAddS3Form() {
-  const a = setting.value.attStorage || {}
+  const a: Partial<AttStorageConfig> = setting.value.attStorage || {}
   s3.type = a.attStorageType ?? setting.value.attStorageType ?? 's3'
-  s3.bucket = a.bucket ?? setting.value.bucket
-  s3.endpoint = a.endpoint ?? setting.value.endpoint
-  s3.region = a.region ?? setting.value.region
+  s3.bucket = a.bucket ?? setting.value.bucket ?? ''
+  s3.endpoint = a.endpoint ?? setting.value.endpoint ?? ''
+  s3.region = a.region ?? setting.value.region ?? ''
   s3.s3AccessKey = ''
   s3.s3SecretKey = ''
-  s3.forcePathStyle = a.forcePathStyle ?? setting.value.forcePathStyle
-  r2.accountId = a.r2AccountId ?? setting.value.r2AccountId
-  r2.bucket = a.r2Bucket ?? setting.value.r2Bucket
+  s3.forcePathStyle = a.forcePathStyle ?? setting.value.forcePathStyle ?? settingConst.forcePathStyle.CLOSE
+  r2.accountId = a.r2AccountId ?? setting.value.r2AccountId ?? ''
+  r2.bucket = a.r2Bucket ?? setting.value.r2Bucket ?? ''
   r2.accessKey = ''
   r2.secretKey = ''
-  webdav.url = a.webdavUrl ?? setting.value.webdavUrl
+  webdav.url = a.webdavUrl ?? setting.value.webdavUrl ?? ''
   webdav.username = ''
   webdav.password = ''
 }
 
 const resendList = computed(() => {
 
-  let list = Object.keys(setting.value.resendTokens).map(key => {
-    return {
-      key: key,
-      value: setting.value.resendTokens[key]
-    };
-  })
+  const list = Object.entries(setting.value.resendTokens ?? {}).map(([key, value]) => ({key, value}))
 
   if (list.length > 0) {
 
@@ -2028,7 +2036,7 @@ const sendkitList = computed(() => {
   let list = Object.keys(setting.value.sendkitTokens || {}).map(key => {
     return {
       key: key,
-      value: setting.value.sendkitTokens[key]
+      value: setting.value.sendkitTokens![key]
     };
   })
 
@@ -2050,7 +2058,7 @@ const brevoList = computed(() => {
   let list = Object.keys(setting.value.brevoTokens || {}).map(key => {
     return {
       key: key,
-      value: setting.value.brevoTokens[key]
+      value: setting.value.brevoTokens![key]
     };
   })
 
@@ -2102,8 +2110,8 @@ function saveLoginVerifyCount() {
   editSetting({loginVerifyConfig: {loginVerifyCount: loginVerifyCount.value}})
 }
 
-const compareByLengthAndUpperCase = (a, b, key) => {
-  const getUpperCaseCount = (str) => (str.match(/[A-Z]/g) || []).length;
+const compareByLengthAndUpperCase = (a: TokenRow, b: TokenRow, key: keyof TokenRow) => {
+  const getUpperCaseCount = (str: string) => (str.match(/[A-Z]/g) || []).length;
   if (a[key].length === b[key].length) {
     return getUpperCaseCount(a[key]) > getUpperCaseCount(b[key]) ? a : b;
   }
@@ -2118,13 +2126,13 @@ function closedSetBackground() {
 }
 
 function openTgSetting() {
-  const t = setting.value.tgConfig || {}
-  tgBotStatus.value = t.tgBotStatus ?? setting.value.tgBotStatus
+  const t: Partial<TgConfig> = setting.value.tgConfig || {}
+  tgBotStatus.value = t.tgBotStatus ?? setting.value.tgBotStatus ?? settingConst.tgBotStatus.CLOSE
   tgBotToken.value = ''
-  customDomain.value = t.customDomain ?? setting.value.customDomain
-  tgMsgFrom.value = t.tgMsgFrom ?? setting.value.tgMsgFrom
-  tgMsgText.value = t.tgMsgText ?? setting.value.tgMsgText
-  tgMsgTo.value = t.tgMsgTo ?? setting.value.tgMsgTo
+  customDomain.value = t.customDomain ?? setting.value.customDomain ?? ''
+  tgMsgFrom.value = t.tgMsgFrom ?? setting.value.tgMsgFrom ?? 'only-name'
+  tgMsgText.value = t.tgMsgText ?? setting.value.tgMsgText ?? 'hide'
+  tgMsgTo.value = t.tgMsgTo ?? setting.value.tgMsgTo ?? 'show'
   tgChatId.value = []
   const chatId = t.tgChatId ?? setting.value.tgChatId
   if (chatId) {
@@ -2180,7 +2188,7 @@ function pickDefaultSendProvider() {
 }
 
 // 服务商是否配了密钥（Resend/Sendkit/Brevo 至少一个域名；Mailjet 看 pairs 里有没有密钥对）
-function sendProviderConfigured(p) {
+function sendProviderConfigured(p: string) {
   if (p === 'mailjet') return Object.keys(setting.value.mailjetConfig?.pairs || {}).length > 0
   const tokens = p === 'resend' ? setting.value.resendTokens
     : p === 'sendkit' ? setting.value.sendkitTokens
@@ -2189,7 +2197,7 @@ function sendProviderConfigured(p) {
 }
 
 // 下拉条目颜色：已配置正常色，未配置浅灰色，以此区分
-function sendProviderOptionStyle(p) {
+function sendProviderOptionStyle(p: string) {
   return sendProviderConfigured(p) ? {} : { color: 'var(--el-text-color-placeholder)' }
 }
 
@@ -2216,15 +2224,15 @@ function openSendProviderForm() {
 }
 
 function resetNoticeForm() {
-  const n = setting.value.noticeConfig || {}
-  noticeForm.notice = n.notice ?? setting.value.notice
-  noticeForm.noticeContent = n.noticeContent ?? setting.value.noticeContent
-  noticeForm.noticeDuration = n.noticeDuration ?? setting.value.noticeDuration
-  noticeForm.noticeTitle = n.noticeTitle ?? setting.value.noticeTitle
-  noticeForm.noticePosition = n.noticePosition ?? setting.value.noticePosition
-  noticeForm.noticeType = n.noticeType ?? setting.value.noticeType
-  noticeForm.noticeOffset = n.noticeOffset ?? setting.value.noticeOffset
-  noticeForm.noticeWidth = n.noticeWidth ?? setting.value.noticeWidth
+  const n: Partial<NoticeConfig> = setting.value.noticeConfig || {}
+  noticeForm.notice = n.notice ?? setting.value.notice ?? settingConst.notice.OPEN
+  noticeForm.noticeContent = n.noticeContent ?? setting.value.noticeContent ?? ''
+  noticeForm.noticeDuration = n.noticeDuration ?? setting.value.noticeDuration ?? 0
+  noticeForm.noticeTitle = n.noticeTitle ?? setting.value.noticeTitle ?? ''
+  noticeForm.noticePosition = n.noticePosition ?? setting.value.noticePosition ?? 'top-right'
+  noticeForm.noticeType = n.noticeType ?? setting.value.noticeType ?? ''
+  noticeForm.noticeOffset = n.noticeOffset ?? setting.value.noticeOffset ?? 0
+  noticeForm.noticeWidth = n.noticeWidth ?? setting.value.noticeWidth ?? 400
 }
 
 function saveNoticePopup() {
@@ -2239,8 +2247,8 @@ function previewNoticePopup() {
 }
 
 function openWebhookSetting() {
-  const w = setting.value.webhookConfig || {}
-  webhookStatus.value = w.webhookStatus ?? setting.value.webhookStatus
+  const w: Partial<WebhookConfig> = setting.value.webhookConfig || {}
+  webhookStatus.value = w.webhookStatus ?? setting.value.webhookStatus ?? settingConst.webhookStatus.CLOSE
   webhookUrl.value = (w.webhookUrl ?? setting.value.webhookUrl) || ''
   webhookRetry.value = w.webhookRetry ?? setting.value.webhookRetry ?? 0
   webhookSecret.value = (w.webhookSecret ?? setting.value.webhookSecret) || ''
@@ -2252,7 +2260,7 @@ function openEmailPrefix() {
 }
 
 function openAutoClean() {
-  const a = setting.value.autoCleanConfig || {}
+  const a: Partial<AutoCleanConfig> = setting.value.autoCleanConfig || {}
   autoCleanDays.value = a.autoCleanDays ?? setting.value.autoCleanDays ?? 0
   const exclude = a.autoCleanExclude ?? setting.value.autoCleanExclude
   autoCleanExclude.value = exclude
@@ -2262,21 +2270,21 @@ function openAutoClean() {
 }
 
 function openTrashClean() {
-  const a = setting.value.autoCleanConfig || {}
+  const a: Partial<AutoCleanConfig> = setting.value.autoCleanConfig || {}
   trashCleanDays.value = a.trashCleanDays ?? 30
   trashCleanShow.value = true
 }
 
 function openAuditClean() {
-  const a = setting.value.autoCleanConfig || {}
+  const a: Partial<AutoCleanConfig> = setting.value.autoCleanConfig || {}
   auditCleanDays.value = a.auditCleanDays ?? setting.value.auditCleanDays ?? 0
   auditCleanShow.value = true
 }
 
-function addChatTag(val) {
+function addChatTag(val: string | string[]) {
 
   const chatIds = Array.from(new Set(
-      val.split(/[,，]/).map(item => item.trim()).filter(item => item)
+      String(val).split(/[,，]/).map(item => item.trim()).filter(item => item)
   ));
 
   tgChatId.value.splice(tgChatId.value.length - 1, 1)
@@ -2294,7 +2302,7 @@ function clearS3() {
     return
   }
 
-  const form = {
+  const form: Partial<AttStorageConfig> = {
     attStorageType: s3.type
   }
 
@@ -2321,7 +2329,7 @@ function clearS3() {
 
 function saveS3() {
 
-  const as = {
+  const as: Partial<AttStorageConfig> = {
     attStorageType: s3.type,
     bucket: s3.bucket,
     endpoint: s3.endpoint,
@@ -2343,7 +2351,7 @@ function saveS3() {
 }
 
 function tgBotSave() {
-  const tc = {
+  const tc: Partial<TgConfig> = {
     customDomain: customDomain.value,
     tgBotStatus: tgBotStatus.value,
     tgChatId: tgChatId.value + '',
@@ -2381,7 +2389,7 @@ function webhookSave() {
 }
 
 function openGlobalForward() {
-  const g = setting.value.globalForward || {}
+  const g: Partial<GlobalForwardConfig> = setting.value.globalForward || {}
   globalForwardEmail.value = (g.forwardEmail ?? setting.value.forwardEmail) || ''
   globalForwardStatus.value = g.forwardStatus ?? setting.value.forwardStatus ?? 1
   globalRuleType.value = g.ruleType ?? setting.value.ruleType ?? 0
@@ -2418,10 +2426,10 @@ function globalForwardSave() {
       verified: 'forwardVerifyVerified',
       failed: 'forwardVerifyFailed',
       'no-token': 'forwardVerifyManual',
-    }[status] || 'saveSuccessMsg'
+    }[status ?? ''] || 'saveSuccessMsg'
     ElMessage({
       message: t(msgKey),
-      type: ['exists', 'failed', 'no-token'].includes(status) ? 'warning' : 'success',
+      type: ['exists', 'failed', 'no-token'].includes(status ?? '') ? 'warning' : 'success',
       plain: true,
       duration: 5000,
     })
@@ -2435,19 +2443,19 @@ function globalForwardSave() {
 
 function doOpacityChange() {
   if (!settingReady.value) return
-  const form = {}
+  const form: SettingUpdate = {}
   form.loginOpacity = loginOpacity.value
   editSetting(form, true)
 }
 
 function resetEmailPrefix() {
-  minEmailPrefix.value = setting.value.emailPrefixConfig?.minEmailPrefix ?? setting.value.minEmailPrefix
+  minEmailPrefix.value = setting.value.emailPrefixConfig?.minEmailPrefix ?? setting.value.minEmailPrefix ?? 0
   // emailPrefixFilter 在接口返回里是数组（后端 query() 已拆分），直接用平铺字段
-  emailPrefixFilter.value = setting.value.emailPrefixFilter
+  emailPrefixFilter.value = setting.value.emailPrefixFilter ?? []
 }
 
 function resetBlackList() {
-  const b = setting.value.blacklistConfig || {}
+  const b: Partial<BlacklistConfig> = setting.value.blacklistConfig || {}
   const blackFrom = b.blackFrom ?? setting.value.blackFrom
   const blackContent = b.blackContent ?? setting.value.blackContent
   const blackSubject = b.blackSubject ?? setting.value.blackSubject
@@ -2543,9 +2551,9 @@ function saveBlackList() {
   })
 }
 
-function banEmailAddTag(val) {
+function banEmailAddTag(val: string | string[]) {
   const emails = Array.from(new Set(
-      val.split(/[,，]/).map(item => item.trim()).filter(item => item)
+      String(val).split(/[,，]/).map(item => item.trim()).filter(item => item)
   ));
 
   blackListForm.value.blackFrom.splice(blackListForm.value.blackFrom.length - 1, 1)
@@ -2557,9 +2565,9 @@ function banEmailAddTag(val) {
   })
 }
 
-function autoCleanExcludeAddTag(val) {
+function autoCleanExcludeAddTag(val: string | string[]) {
   const emails = Array.from(new Set(
-      val.split(/[,，]/).map(item => item.trim()).filter(item => item)
+      String(val).split(/[,，]/).map(item => item.trim()).filter(item => item)
   ));
 
   autoCleanExclude.value.splice(autoCleanExclude.value.length - 1, 1)
@@ -2571,9 +2579,9 @@ function autoCleanExcludeAddTag(val) {
   })
 }
 
-function aiCodeFilterAddTag(val) {
+function aiCodeFilterAddTag(val: string | string[]) {
   const emails = Array.from(new Set(
-      val.split(/[,，]/).map(item => item.trim()).filter(item => item)
+      String(val).split(/[,，]/).map(item => item.trim()).filter(item => item)
   ));
 
   aiCodeFilter.value.splice(aiCodeFilter.value.length - 1, 1)
@@ -2604,26 +2612,27 @@ function delBackground() {
   })
 }
 
-function openOauthSetting(p) {
-  const o = setting.value.oauthConfig || {}
+function openOauthSetting(p: typeof oauthPlatforms[number]) {
+  const o = (setting.value.oauthConfig || {}) as Record<string, unknown>
+  const flat = setting.value as Record<string, unknown>
   oauthForm.key = p.key
   oauthForm.label = p.label
-  oauthForm.clientId = o[p.key + 'ClientId'] ?? setting.value[p.key + 'ClientId'] ?? ''
-  oauthForm.clientSecret = o[p.key + 'ClientSecret'] ?? setting.value[p.key + 'ClientSecret'] ?? ''
-  oauthForm.switch = o[p.key + 'Switch'] ?? setting.value[p.key + 'Switch'] ?? 1
+  oauthForm.clientId = (o[p.key + 'ClientId'] ?? flat[p.key + 'ClientId'] ?? '') as string
+  oauthForm.clientSecret = (o[p.key + 'ClientSecret'] ?? flat[p.key + 'ClientSecret'] ?? '') as string
+  oauthForm.switch = (o[p.key + 'Switch'] ?? flat[p.key + 'Switch'] ?? settingConst.oauthSwitch.CLOSE) as typeof oauthForm.switch
   oauthSettingShow.value = true
 }
 
 function saveOauth() {
-  const oc = {}
+  const oc: Record<string, string | number | undefined> = {}
   oc[oauthForm.key + 'ClientId'] = oauthForm.clientId
   oc[oauthForm.key + 'ClientSecret'] = oauthForm.clientSecret
   oc[oauthForm.key + 'Switch'] = oauthForm.switch
-  editSetting({oauthConfig: oc})
+  editSetting({oauthConfig: oc as Partial<OAuthConfig>})
 }
 
 function saveTurnstileKey() {
-  const settingForm = {}
+  const settingForm: SettingUpdate = {}
   settingForm.siteKey = turnstileForm.siteKey
   settingForm.secretKey = turnstileForm.secretKey
   editSetting(settingForm)
@@ -2647,9 +2656,10 @@ async function saveBackground() {
   let compressedInfo = null
 
   if (localUpShow.value) {
+    if (!backgroundFile) return
     // 本地上传的背景图先在浏览器里压缩再上传：超过 512KB 的图缩到 2560px 内、转 JPEG，
     // 质量 0.92（清晰度优先，肉眼看不出区别）；动图跳过压缩保动画；压缩失败退回原图，不阻塞保存
-    let fileToUpload = backgroundFile
+    let fileToUpload: Blob = backgroundFile
     try {
       const compressed = await compressImage(backgroundFile, {
         quality: 0.92,
@@ -2696,7 +2706,7 @@ async function saveBackground() {
 
 // 壁纸库本次弹窗里的选择：null = 还没选（显示当前生效的）；'' = 默认云朵；否则为壁纸 id
 // 点小图只选中，不保存；点保存才生效（用户要求：不要点一下就自动保存）
-const selectedPreset = ref(null)
+const selectedPreset = ref<string | null>(null)
 
 function openSetBackground() {
   selectedPreset.value = null
@@ -2714,7 +2724,7 @@ const currentChoice = computed(() => {
 })
 
 // 壁纸库：点小图只选中（同时清空链接与本地上传，免得保存时分不清要哪个）
-function selectPreset(id) {
+function selectPreset(id: string) {
   selectedPreset.value = id
   backgroundUrl.value = ''
   localUpShow.value = false
@@ -2745,9 +2755,10 @@ function openCut() {
   doc.setAttribute('type', 'file')
   doc.setAttribute('accept', 'image/*')
   doc.click()
-  doc.onchange = async (e) => {
-    backgroundFile = e.target.files[0]
-    backgroundImage.value = URL.createObjectURL(e.target.files[0])
+  doc.onchange = () => {
+    backgroundFile = doc.files?.[0]
+    if (!backgroundFile) return
+    backgroundImage.value = URL.createObjectURL(backgroundFile)
     localUpShow.value = true
     selectedPreset.value = null
   }
@@ -2775,7 +2786,7 @@ function fetchMailjetAccounts(force = false) {
   }
   mailjetAccountState.value = 'loading'
   mailjetAccount().then(data => {
-    mailjetAccounts.value = data?.pairs || {}
+    mailjetAccounts.value = (data?.pairs || {}) as Record<string, MailjetAccountInfo>
     mailjetAccountState.value = 'ok'
     mailjetAccountsCacheKey = cacheKey
     // 账号框自动填查到的账号（手动填过的不覆盖）
@@ -2786,8 +2797,8 @@ function fetchMailjetAccounts(force = false) {
   })
 }
 
-function fillMailjetForm(domain) {
-  const pair = setting.value.mailjetConfig?.pairs?.[domain || '*'] || {}
+function fillMailjetForm(domain: string) {
+  const pair: Partial<MailjetPair> = setting.value.mailjetConfig?.pairs?.[domain || '*'] || {}
   mailjetTokenForm.domain = domain
   mailjetTokenForm.apiKey = pair.apiKey || ''
   mailjetTokenForm.secretKey = pair.secretKey || ''
@@ -2795,7 +2806,7 @@ function fillMailjetForm(domain) {
 }
 
 // 列表点行编辑已保存的密钥对：打开填写弹窗并预填该对
-function editMailjetPair(row) {
+function editMailjetPair(row: {pairDomain: string}) {
   showMailjetList.value = false
   fillMailjetForm(row.pairDomain === '*' ? '' : row.pairDomain)
   const email = mailjetAccounts.value[row.pairDomain]?.email
@@ -2803,7 +2814,7 @@ function editMailjetPair(row) {
   mailjetTokenFormShow.value = true
 }
 
-function onMailjetDomainChange(domain) {
+function onMailjetDomainChange(domain: string) {
   fillMailjetForm(domain)
   const email = mailjetAccounts.value[domain]?.email
   if (email && !mailjetTokenForm.accountEmail) mailjetTokenForm.accountEmail = email
@@ -2822,7 +2833,7 @@ function refreshMailjetAccount() {
   mailjetTokenForm.accountEmail = ''
   mailjetAccountState.value = 'loading'
   mailjetAccount().then(data => {
-    mailjetAccounts.value = data?.pairs || {}
+    mailjetAccounts.value = (data?.pairs || {}) as Record<string, MailjetAccountInfo>
     mailjetAccountState.value = 'ok'
     mailjetAccountsCacheKey = cacheKey
     const email = mailjetAccounts.value[mailjetTokenForm.domain || '*']?.email
@@ -2854,7 +2865,7 @@ function openAiCodeFilter() {
 
 function saveResendToken() {
   const settingForm = {
-    resendTokens: {}
+    resendTokens: {} as Record<string, string>
   }
   const domain = resendTokenForm.domain.slice(1)
   settingForm.resendTokens[domain] = resendTokenForm.token
@@ -2863,7 +2874,7 @@ function saveResendToken() {
 
 function saveSendkitToken() {
   const settingForm = {
-    sendkitTokens: {}
+    sendkitTokens: {} as Record<string, string>
   }
   const domain = sendkitTokenForm.domain.slice(1)
   settingForm.sendkitTokens[domain] = sendkitTokenForm.token
@@ -2872,7 +2883,7 @@ function saveSendkitToken() {
 
 function saveBrevoToken() {
   const settingForm = {
-    brevoTokens: {}
+    brevoTokens: {} as Record<string, string>
   }
   const domain = brevoTokenForm.domain.slice(1)
   settingForm.brevoTokens[domain] = brevoTokenForm.token
@@ -2891,7 +2902,7 @@ function saveMailjetToken() {
 }
 
 function backupSetting() {
-  const settingForm = {...setting.value}
+  const settingForm: Partial<SettingVo> = {...setting.value}
   delete settingForm.resendTokens
   delete settingForm.sendkitTokens
   delete settingForm.brevoTokens
@@ -2922,14 +2933,14 @@ function cleanMailjetTokenForm() {
 // 默认发信服务商：弹窗里改、保存才生效；服务商清空保存等于删掉该域名的默认设置
 const domainProviderForm = reactive({domain: '', provider: ''})
 const domainProviderMap = computed(() => setting.value.sendProviderConfig?.domainSendProvider || {})
-const domainProviderLabels = {cloudflare: 'Cloudflare', resend: 'Resend', sendkit: 'Sendkit', brevo: 'Brevo', mailjet: 'Mailjet'}
+const domainProviderLabels: Record<string, string> = {cloudflare: 'Cloudflare', resend: 'Resend', sendkit: 'Sendkit', brevo: 'Brevo', mailjet: 'Mailjet'}
 const domainProviderList = computed(() => Object.entries(domainProviderMap.value).map(([domain, provider]) => ({
   domain, provider, providerLabel: domainProviderLabels[provider] || provider
 })))
 // 该域名已配置的服务商：Mailjet 看有没有该域名的密钥对（或全部域名默认对 '*'）；其余看有没有该域名的密钥，CF 看绑定
 const domainProviderOptions = computed(() => {
   const domain = domainProviderForm.domain
-  const list = []
+  const list: {value: string; label: string}[] = []
   if (setting.value.hasCfEmail) list.push({value: 'cloudflare', label: 'Cloudflare'})
   if (setting.value.resendTokens?.[domain]) list.push({value: 'resend', label: 'Resend'})
   if (setting.value.sendkitTokens?.[domain]) list.push({value: 'sendkit', label: 'Sendkit'})
@@ -2940,19 +2951,19 @@ const domainProviderOptions = computed(() => {
   return list
 })
 
-function openDomainProviderForm(domain) {
+function openDomainProviderForm(domain?: string) {
   domainProviderForm.domain = domain || domainProviderDomain.value || settingStore.domainList[0]?.slice(1) || ''
   domainProviderForm.provider = domainProviderMap.value[domainProviderForm.domain] || ''
   domainProviderFormShow.value = true
 }
 
-function editDomainProvider(row) {
+function editDomainProvider(row: {domain: string}) {
   showDomainProviderList.value = false
   openDomainProviderForm(row.domain)
 }
 
 function saveDomainProvider() {
-  const map = {...domainProviderMap.value}
+  const map: Record<string, string> = {...domainProviderMap.value}
   if (domainProviderForm.provider) map[domainProviderForm.domain] = domainProviderForm.provider
   else delete map[domainProviderForm.domain]
   editSetting({sendProviderConfig: {domainSendProvider: map}})
@@ -2969,68 +2980,68 @@ function beforeChange() {
   return true
 }
 
-function change(e) {
+function change() {
   if (!settingReady.value) return
-  const settingForm = {...setting.value}
+  const settingForm: Partial<SettingVo> = {...setting.value}
   delete settingForm.siteKey
   delete settingForm.secretKey
   // 附件密钥在 attStorage 对象里，整包发过去会带上脱敏值，先从副本里去掉（后端合并时保留现值）
   if (settingForm.attStorage) {
-    const as = {...settingForm.attStorage}
+    const as: Partial<AttStorageConfig> = {...settingForm.attStorage}
     delete as.s3AccessKey
     delete as.s3SecretKey
     delete as.r2AccessKey
     delete as.r2SecretKey
     delete as.webdavUsername
     delete as.webdavPassword
-    settingForm.attStorage = as
+    settingForm.attStorage = as as AttStorageConfig
   }
   // 备份密钥在 backupConfig 对象里，整包发过去会带上脱敏值，先从副本里去掉（后端合并时保留现值）
   if (settingForm.backupConfig) {
-    const bc = {...settingForm.backupConfig}
+    const bc: Partial<BackupConfig> = {...settingForm.backupConfig}
     delete bc.backupS3AccessKey
     delete bc.backupS3SecretKey
     delete bc.backupR2AccessKey
     delete bc.backupR2SecretKey
     delete bc.backupWebdavUsername
     delete bc.backupWebdavPassword
-    settingForm.backupConfig = bc
+    settingForm.backupConfig = bc as BackupConfig
   }
   // TG Token 在 tgConfig 对象里，整包发过去会带上脱敏值，先从副本里去掉（后端合并时保留现值）
   if (settingForm.tgConfig) {
-    const tc = {...settingForm.tgConfig}
+    const tc: Partial<TgConfig> = {...settingForm.tgConfig}
     delete tc.tgBotToken
-    settingForm.tgConfig = tc
+    settingForm.tgConfig = tc as TgConfig
   }
   // Mailjet 密钥在 mailjetConfig 对象里，整包发过去会带上脱敏值，先从副本里去掉（后端合并时保留现值）
   if (settingForm.mailjetConfig) {
-    const mj = {...settingForm.mailjetConfig}
+    const mj: Partial<MailjetConfig> = {...settingForm.mailjetConfig}
     delete mj.apiKey
     delete mj.secretKey
-    settingForm.mailjetConfig = mj
+    settingForm.mailjetConfig = mj as MailjetConfig
   }
   delete settingForm.resendTokens
   delete settingForm.sendkitTokens
   delete settingForm.brevoTokens
-  editSetting(settingForm, false)
+  editSetting(settingForm as SettingUpdate, false)
 }
 
-function changeField(key, value) {
+function changeField(key: 'loginVerify' | 'aiCode', value: number | string | boolean) {
   if (!settingReady.value || settingLoading.value) return
-  setting.value[key] = value
-  editSetting({[key]: value}, false)
+  setting.value[key] = Number(value)
+  editSetting({[key]: Number(value)}, false)
 }
 
 // AI 识别开关单字段保存（aiCode 在 aiCodeConfig 对象里，changeField 只发平铺字段，走不通）
-function changeAiCode(value) {
+function changeAiCode(value: number | string | boolean) {
   if (!settingReady.value || settingLoading.value) return
-  setting.value.aiCodeConfig.aiCode = value
-  editSetting({aiCodeConfig: {aiCode: value}}, false)
+  setting.value.aiCodeConfig!.aiCode = Number(value)
+  editSetting({aiCodeConfig: {aiCode: Number(value)}}, false)
 }
 
 function loadAttStatus() {
   attKeyStatus().then(data => {
-    attStatus.value = data
+    attStatus.value = data as typeof attStatus.value
   }).catch(() => {
   })
 }
@@ -3056,7 +3067,7 @@ function handleBackupExport() {
 
 // 备份下载响应校验：服务端报错时返回的是不带 Content-Disposition 的 JSON，
 // 直接下载会把报错内容存成文件且无任何提示；此时解析 message 弹错，不下载
-async function downloadBackupRes(res, failKey) {
+async function downloadBackupRes(res: AxiosResponse<Blob>, failKey: string) {
   if (!res.headers['content-disposition']) {
     let msg = t(failKey)
     try {
@@ -3081,11 +3092,12 @@ function openRestoreFile() {
   restoreFileInput.value?.click()
 }
 
-async function handleRestoreFile(e) {
-  const file = e.target.files?.[0]
-  e.target.value = ''
+async function handleRestoreFile(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
   if (!file) return
-  let backup
+  let backup: {version?: number; d1?: {tables?: unknown}; kv?: unknown} | null
   try {
     backup = JSON.parse(await file.text())
   } catch {
@@ -3119,25 +3131,25 @@ async function handleRestoreFile(e) {
 }
 
 function resetBackupS3Form() {
-  const b = setting.value.backupConfig || {}
+  const b: Partial<BackupConfig> = setting.value.backupConfig || {}
   backupS3.type = (b.backupType ?? setting.value.backupType) || 's3'
-  backupS3.bucket = b.backupBucket ?? setting.value.backupBucket
-  backupS3.endpoint = b.backupEndpoint ?? setting.value.backupEndpoint
-  backupS3.region = b.backupRegion ?? setting.value.backupRegion
+  backupS3.bucket = b.backupBucket ?? setting.value.backupBucket ?? ''
+  backupS3.endpoint = b.backupEndpoint ?? setting.value.backupEndpoint ?? ''
+  backupS3.region = b.backupRegion ?? setting.value.backupRegion ?? ''
   backupS3.s3AccessKey = ''
   backupS3.s3SecretKey = ''
-  backupS3.forcePathStyle = b.backupForcePathStyle ?? setting.value.backupForcePathStyle
-  backupR2.accountId = b.backupR2AccountId ?? setting.value.backupR2AccountId
-  backupR2.bucket = b.backupR2Bucket ?? setting.value.backupR2Bucket
+  backupS3.forcePathStyle = b.backupForcePathStyle ?? setting.value.backupForcePathStyle ?? 1
+  backupR2.accountId = b.backupR2AccountId ?? setting.value.backupR2AccountId ?? ''
+  backupR2.bucket = b.backupR2Bucket ?? setting.value.backupR2Bucket ?? ''
   backupR2.accessKey = ''
   backupR2.secretKey = ''
-  backupWebdav.url = b.backupWebdavUrl ?? setting.value.backupWebdavUrl
+  backupWebdav.url = b.backupWebdavUrl ?? setting.value.backupWebdavUrl ?? ''
   backupWebdav.username = ''
   backupWebdav.password = ''
 }
 
 function saveBackupS3() {
-  const bc = {
+  const bc: Partial<BackupConfig> = {
     backupType: backupS3.type,
     backupBucket: backupS3.bucket,
     backupEndpoint: backupS3.endpoint,
@@ -3160,7 +3172,7 @@ function clearBackupS3() {
   if (backupS3.type === 'kv') {
     return
   }
-  const form = {
+  const form: Partial<BackupConfig> = {
     backupType: backupS3.type
   }
   if (backupS3.type === 'r2') {
@@ -3188,7 +3200,7 @@ function rotateAttKey() {
   ElMessageBox.confirm(t('attRotateConfirm'), t('attRotateKey'), {type: 'warning'}).then(() => {
     attRotateLoading.value = true
     attRotateKey().then(data => {
-      attStatus.value.fingerprint = data.fingerprint
+      attStatus.value.fingerprint = data.fingerprint as string
       attStatus.value.hasKey = true
       ElMessage({
         message: t('attRotateSuccess'),
@@ -3206,14 +3218,14 @@ function saveTitle() {
   editSetting({title: editTitle.value})
 }
 
-function jump(href) {
+function jump(href: string) {
   const doc = document.createElement('a')
   doc.href = href
   doc.target = '_blank'
   doc.click()
 }
 
-function editSetting(settingForm, refreshStatus = true) {
+function editSetting(settingForm: SettingUpdate, refreshStatus = true) {
   if (settingLoading.value) return
   settingLoading.value = true
 
@@ -3224,7 +3236,7 @@ function editSetting(settingForm, refreshStatus = true) {
       type: "success",
       plain: true
     })
-    if (setting.value.manyEmail === 1) {
+    if (setting.value.manyEmail === settingConst.manyEmail.CLOSE && userStore.user) {
       accountStore.currentAccountId = userStore.user.account.accountId;
     }
     if (refreshStatus) {
@@ -3252,7 +3264,7 @@ function editSetting(settingForm, refreshStatus = true) {
     auditCleanShow.value = false
     oauthSettingShow.value = false
   }).catch((e) => {
-    loginOpacity.value = setting.value.loginOpacity
+    loginOpacity.value = setting.value.loginOpacity ?? 1
     setting.value = {...setting.value, ...JSON.parse(backup)}
   }).finally(() => {
     settingLoading.value = false

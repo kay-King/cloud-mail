@@ -213,7 +213,7 @@
     </div>
 
     <div ref="scroll" class="scroll">
-      <UseVirtualList ref="scrollbarRef"
+      <UseVirtualList height="100%" ref="scrollbarRef"
                         @scroll="onScroll"
                         :list="list"
                         :options="{ itemHeight: itemHeight, overscan: 15 }"
@@ -266,7 +266,7 @@
                            @click.stop></el-checkbox>
               <el-tooltip effect="dark" :hide-after="0" :content="item.isStar ? $t('unstar') : $t('starIt')">
                 <div @click.stop="starChange(item)" class="pc-star" v-if="showStar">
-                  <Icon v-if="item.isStar" icon="fluent-color:star-16" width="20" height="20"/>
+                  <Icon v-if="item.isStar === emailConst.isStar.YES" icon="fluent-color:star-16" width="20" height="20"/>
                   <Icon v-else icon="fluent:star-20-regular" width="18" height="18"/>
                 </div>
               </el-tooltip>
@@ -286,7 +286,7 @@
                       <slot name="name" :email="item"><span v-html="item.nameHtml"></span></slot>
                     </span>
                     <span>
-                      <Icon v-if="item.isStar" icon="fluent-color:star-16" width="18" height="18"/>
+                      <Icon v-if="item.isStar === emailConst.isStar.YES" icon="fluent-color:star-16" width="18" height="18"/>
                     </span>
                   </span>
                   <span class="phone-time">{{ item.formatCreateTime }}</span>
@@ -360,7 +360,7 @@
                        :showUserInfo="showUserInfo"
                        :type="type"/>
       <div class="empty" v-if="noLoading && visibleEmails.length === 0 && !loading">
-        <el-empty :image-size="isMobile ? 120 : null" :description="$t('noMessagesFound')"/>
+        <el-empty :image-size="isMobile ? 120 : undefined" :description="$t('noMessagesFound')"/>
       </div>
     </div>
     </div>
@@ -407,7 +407,7 @@
               </div>
             </template>
           </el-dropdown-item>
-          <el-dropdown-item v-if="['email','star','spam','folder'].includes(props.type) && rightClickEmail.type === 0 && rightClickEmail.unread === EmailUnreadEnum.UNREAD" @click="emailRead(rightClickEmail.emailId)" >
+          <el-dropdown-item v-if="['email','star','spam','folder'].includes(props.type) && rightClickEmail.type === 0 && rightClickEmail.unread === emailConst.unread.UNREAD" @click="emailRead(rightClickEmail.emailId)" >
             <template #default>
               <div class="right-dropdown-item">
                 <Icon icon="fluent:mail-read-20-regular" width="20" height="20" />
@@ -415,7 +415,7 @@
               </div>
             </template>
           </el-dropdown-item>
-          <el-dropdown-item v-if="['email','star','spam','folder'].includes(props.type) && rightClickEmail.type === 0 && rightClickEmail.unread === EmailUnreadEnum.READ" @click="emailUnread(rightClickEmail.emailId)" >
+          <el-dropdown-item v-if="['email','star','spam','folder'].includes(props.type) && rightClickEmail.type === 0 && rightClickEmail.unread === emailConst.unread.READ" @click="emailUnread(rightClickEmail.emailId)" >
             <template #default>
               <div class="right-dropdown-item">
                 <Icon icon="fluent:mail-unread-20-regular" width="20" height="20" />
@@ -584,53 +584,56 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+import { emailConst, timeSortConst, settingConst } from '@entity-const'
+import type { DropdownInstance } from 'element-plus'
+import type {EmailPage, EmailRow, LatestEmail, ReadFlag, SearchParams} from '@/types/email'
+import type {ComponentPublicInstance, PropType} from 'vue'
 import {Icon} from "@iconify/vue";
 import skeletonBlock from "@/components/email-scroll/skeleton/index.vue"
 import deleteNotifyDialog from "@/components/delete-notify-dialog/index.vue"
 import {computed, onActivated, onDeactivated, reactive, ref, watch, nextTick, onMounted, onUnmounted, useSlots } from "vue";
-import {useEmailStore} from "@/store/email.js";
-import {useMailDetail} from '@/composables/useMailDetail.js'
-import {emailExport, downloadExport, emailRestore, emailPairs} from "@/request/email.js";
-import {contactAdd, contactSuggest} from "@/request/contact.js";
-import {avatarLetter} from "@/utils/avatar.js";
-import {useUserStore} from "@/store/user.js";
-import {useUiStore} from "@/store/ui.js";
-import {useSettingStore} from "@/store/setting.js";
-import {recipientNames} from "@/utils/mail-recipients.js";
-import {useSidebarStore} from "@/store/sidebar.js";
-import {useFolderStore} from "@/store/folder.js";
-import {useAccountStore} from "@/store/account.js";
+import {useEmailStore} from "@/store/email";
+import {useMailDetail} from '@/composables/useMailDetail'
+import {emailExport, downloadExport, emailRestore, emailPairs} from "@/request/email";
+import {contactAdd, contactSuggest} from "@/request/contact";
+import {avatarLetter} from "@/utils/avatar";
+import {useUserStore} from "@/store/user";
+import {useUiStore} from "@/store/ui";
+import {useSettingStore} from "@/store/setting";
+import {recipientNames} from "@/utils/mail-recipients";
+import {useSidebarStore} from "@/store/sidebar";
+import {useFolderStore} from "@/store/folder";
+import {useAccountStore} from "@/store/account";
 import {useRoute} from "vue-router";
 import ContentView from "@/views/content/index.vue";
-import {sleep} from "@/utils/time-utils.js"
-import {fromNow} from "@/utils/day.js";
-import {isAdminDelNotifyEnabled} from "@/utils/admin-notify.js";
+import {sleep} from "@/utils/time-utils"
+import {fromNow} from "@/utils/day";
+import {isAdminDelNotifyEnabled} from "@/utils/admin-notify";
 import {useI18n} from "vue-i18n";
-import {EmailUnreadEnum} from "@/enums/email-enum.js";
-import {hasPerm} from '@/perm/perm.js'
+import {hasPerm} from '@/perm/perm'
 import { UseVirtualList } from '@vueuse/components'
 import { useEventListener, useScroll } from '@vueuse/core'
 
 const props = defineProps({
-  getEmailList: Function,
-  emailDelete: Function,
-  emailRestore: Function,
-  emailSpam: Function,
-  emailMove: Function,
-  emailRead: Function,
-  emailUnread: Function,
-  starAdd: Function,
-  starCancel: Function,
-  cancelSuccess: Function,
-  starSuccess: Function,
+  getEmailList: {type: Function as PropType<(id: number, size: number, date?: string) => Promise<EmailPage>>, required: true},
+  emailDelete: {type: Function as PropType<(ids: number[], opts?: {notify: boolean; reason: string; pair: boolean; withEmail: number}) => Promise<unknown>>, required: true},
+  emailRestore: Function as PropType<(ids: number[]) => Promise<unknown>>,
+  emailSpam: Function as PropType<(ids: number[]) => Promise<unknown>>,
+  emailMove: Function as PropType<(ids: number[], folderId: number) => Promise<unknown>>,
+  emailRead: Function as PropType<(ids: number[]) => Promise<unknown>>,
+  emailUnread: Function as PropType<(ids: number[]) => Promise<unknown>>,
+  starAdd: Function as PropType<(id: number) => Promise<unknown>>,
+  starCancel: Function as PropType<(id: number) => Promise<unknown>>,
+  cancelSuccess: Function as PropType<(email: EmailRow) => void>,
+  starSuccess: Function as PropType<(email: EmailRow) => void>,
   actionLeft: {
     type: String,
     default: '0'
   },
   timeSort: {
     type: Number,
-    default: 0,
+    default: timeSortConst.DESC,
   },
   showStatus: {
     type: Boolean,
@@ -674,7 +677,7 @@ const props = defineProps({
   },
   // 当前列表的搜索条件 {text, type}：只高亮被搜的那个字段（上游 dfe9d91）
   searchParams: {
-    type: Object,
+    type: Object as PropType<SearchParams>,
     default: () => ({})
   }
 })
@@ -696,16 +699,16 @@ const route = useRoute()
 
 // 三栏阅读：有鼠标或视口够宽 + 开关打开 + 非草稿视图；草稿点开是编辑器，没有正文可看
 const threePane = computed(() => uiStore.isThreePane && props.type !== 'draft')
-const containerRef = ref(null)
+const containerRef = ref<HTMLElement | null>(null)
 const listWidth = ref(Math.min(720, Math.max(300, Number(localStorage.getItem('threePaneListWidth')) || 380)))
 const dividerDragging = ref(false)
-function startDividerDrag(e) {
+function startDividerDrag(e: PointerEvent) {
   e.preventDefault()
   dividerDragging.value = true
   document.body.style.userSelect = 'none'
   document.body.classList.add('pane-dragging')
-  const rect = containerRef.value.getBoundingClientRect()
-  const move = ev => {
+  const rect = containerRef.value!.getBoundingClientRect()
+  const move = (ev: PointerEvent) => {
     listWidth.value = Math.min(rect.width * 0.7, Math.max(300, ev.clientX - rect.left))
   }
   const up = () => {
@@ -720,7 +723,7 @@ function startDividerDrag(e) {
   window.addEventListener('pointerup', up)
 }
 // 只在邮件列表路由下渲染阅读窗：去整页详情/通讯录等页面时卸载，避免与整页详情重复挂载
-const isListRoute = computed(() => ['email', 'send', 'star', 'all-email', 'trash', 'spam', 'folder'].includes(route.name))
+const isListRoute = computed(() => ['email', 'send', 'star', 'all-email', 'trash', 'spam', 'folder'].includes(String(route.name)))
 
 function toggleReadingPane() {
   uiStore.readingPane = !uiStore.readingPane
@@ -733,13 +736,13 @@ function toggleReadingPane() {
 const notifyDialog = reactive({
   visible: false,
   message: '',
-  emailIds: [],
+  emailIds: [] as number[],
   showNotify: true,
   hasPair: false,
 })
 
-function involvesOtherUser(emailIds) {
-  const myEmail = (userStore.user.email || '').toLowerCase()
+function involvesOtherUser(emailIds: number[]) {
+  const myEmail = (userStore.user?.email || '').toLowerCase()
   return emailIds.some(id => {
     const item = emailList.find(e => e.emailId === id)
     return item && item.userEmail && item.userEmail.toLowerCase() !== myEmail
@@ -747,15 +750,15 @@ function involvesOtherUser(emailIds) {
 }
 
 // 选中的邮件里是否有带副本的（全部邮件列表才有 pairCount）
-function hasPairIds(emailIds) {
+function hasPairIds(emailIds: number[]) {
   if (props.type === 'all-email') return true
   return emailIds.some(id => {
     const item = emailList.find(e => e.emailId === id)
-    return item && item.pairCount > 1
+    return item && (item.pairCount ?? 0) > 1
   })
 }
 
-function openNotifyDialog(emailIds, message, opts = {}) {
+function openNotifyDialog(emailIds: number[], message: string, opts: {showNotify?: boolean; hasPair?: boolean} = {}) {
   notifyDialog.emailIds = emailIds
   notifyDialog.message = message
   notifyDialog.showNotify = opts.showNotify !== false
@@ -764,7 +767,7 @@ function openNotifyDialog(emailIds, message, opts = {}) {
 }
 
 // 乐观删除包装：先隐藏行再发请求，失败清标记行回来（成功后 deleteIds 信号真拼行）
-function optimisticDelete(emailIds, request) {
+function optimisticDelete(emailIds: number[], request: () => Promise<unknown>) {
   emailIds.forEach(id => emailStore.pendingRemovals.set(id, 'move'))
   emailList.forEach(item => { if (emailIds.includes(item.emailId)) item.checked = false })
   return Promise.resolve().then(request).finally(() => {
@@ -772,7 +775,7 @@ function optimisticDelete(emailIds, request) {
   })
 }
 
-function onNotifyDialogConfirm(opts) {
+function onNotifyDialogConfirm(opts: {notify: boolean; reason: string; pair: boolean; withEmail: number}) {
   const emailIds = notifyDialog.emailIds
   optimisticDelete(emailIds, () => props.emailDelete(emailIds, opts)).then((deletedIds) => {
     // 成对删除时后端返回实际删掉的全部 id（含副本），列表按它移除
@@ -783,7 +786,7 @@ function onNotifyDialogConfirm(opts) {
 // 删除成功后的公共收尾：提示 + 按实际删掉的 id 移除列表行 + 刷新侧边栏未读数
 // deletedIds 没返回或为空时用请求时的 emailIds；silent 时不弹成功提示
 // （触屏上撤销提示条代替了它，两个提示一起出会重叠）
-function afterDeleteSuccess(emailIds, deletedIds, { silent = false } = {}) {
+function afterDeleteSuccess(emailIds: number[], deletedIds: unknown, { silent = false }: {silent?: boolean} = {}) {
   if (!silent) {
     ElMessage({
       message: t('delSuccessMsg'),
@@ -791,14 +794,14 @@ function afterDeleteSuccess(emailIds, deletedIds, { silent = false } = {}) {
       plain: true
     })
   }
-  emailStore.pushDeleteIds(Array.isArray(deletedIds) && deletedIds.length ? deletedIds : emailIds);
+  emailStore.pushDeleteIds(Array.isArray(deletedIds) && deletedIds.length ? deletedIds as number[] : emailIds);
   // 删掉未读邮件会改变侧边栏未读数，立即刷新，不用等切页面
   sidebarStore.refreshUnread()
 }
 const loading = ref(false);
 const followLoading = ref(false);
 const noLoading = ref(false);
-const emailList = reactive([])
+const emailList = reactive<EmailRow[]>([])
 // 乐观更新（上游 4ebc26d）：删除/移出进行中的行先隐藏，失败清标记后自动回来；
 // 原列表与分页游标不动。全部邮件删后仍在列表（带回收站角标），不隐藏
 const visibleEmails = computed(() => {
@@ -810,7 +813,7 @@ const visibleEmails = computed(() => {
     return target === undefined || props.type === 'all-email' || target === (props.currentFolderId || 0)
   })
 })
-const expandList = reactive([])
+const expandList = reactive<{emailId: number; expand: 'loading' | 'noMoreData'}[]>([])
 const total = ref(0);
 // 顶栏显示的计数：数据全加载完且不在加载中时，直接数当前行数——
 // total 是另外单独维护的数字，恢复邮件后它曾跟列表漂移（列表 17 行、计数 16），
@@ -822,8 +825,8 @@ const isIndeterminate = ref(false);
 const scroll = ref(null)
 const firstLoad = ref(true)
 let scrollTop = 0
-const latestEmail = ref(null)
-const scrollbarRef = ref(null)
+const latestEmail = ref<LatestEmail>()
+const scrollbarRef = ref<(ComponentPublicInstance & {setScrollTop(value: number): void; scrollTo(index: number): void}) | null>(null)
 // iPad can report a Mac platform when requesting desktop websites.
 const isMacOS = /Mac/.test(navigator.platform) && navigator.maxTouchPoints <= 1
 let reqLock = false
@@ -831,10 +834,11 @@ let isMobile = ref(innerWidth < 1367)
 let skeletonRows = 0
 const timePaddingRight = ref('');
 const keyCount = ref(0);
-const dropdownRef = ref(null);
+const dropdownRef = ref<DropdownInstance | null>(null);
 const dropdownCloseLock = ref(false);
 const dropdownShow = ref(false);
-const rightClickEmail = ref({});
+// 模板菜单直接读 rightClickEmail 的字段，未右键时给空对象兜底（上游用 null + v-if 守卫，fork 菜单无此守卫）
+const rightClickEmail = ref<EmailRow>({} as EmailRow);
 const MAX_SELECT_COUNT = 95;
 const checkedEmailCount = ref(0);
 const isSelectMax = computed(() => checkedEmailCount.value >= MAX_SELECT_COUNT);
@@ -875,7 +879,7 @@ function onSelectPopstate() {
   // 但标志已清，不会重复 history.back()
   handleCheckAllChange(false)
 }
-let timer = null
+let timer: ReturnType<typeof setInterval> | undefined
 const position = ref(
     DOMRect.fromRect({
       x: 0,
@@ -945,11 +949,11 @@ useEventListener(window, 'resize', () => {
   isMobile.value = innerWidth < 1367
 })
 
-function onScroll(e) {
-  scrollTop = e.target.scrollTop;
+function onScroll(e: Event) {
+  if (e.target instanceof Element) scrollTop = e.target.scrollTop;
 }
 
-const { arrivedState } = useScroll(scrollbarRef, {
+const { arrivedState } = useScroll(() => scrollbarRef.value?.$el as HTMLElement | undefined, {
   offset: { bottom: isMobile.value ? 2200 : 1500 }
 })
 
@@ -1080,33 +1084,33 @@ watch(() => emailStore.addStarEmailId, () => {
 
 useEventListener(window, 'wheel', () => {
   if (dropdownShow.value) {
-    dropdownRef.value.handleClose();
+    dropdownRef.value?.handleClose();
   }
 })
 
-async function openReply(email) {
+async function openReply(email: EmailRow) {
   const detail = await readDetail(email.emailId, props.type === 'all-email')
-  if (detail) uiStore.writerRef.openReply(detail)
+  if (detail) uiStore.writerRef?.openReply(detail)
 }
 
-async function openForward(email) {
+async function openForward(email: EmailRow) {
   const detail = await readDetail(email.emailId, props.type === 'all-email')
-  if (detail) uiStore.writerRef.openForward(detail)
+  if (detail) uiStore.writerRef?.openForward(detail)
 }
 
-function visibleChange(e) {
+function visibleChange(e: boolean) {
   dropdownShow.value = e;
   dropdownCloseLock.value = true;
   setTimeout(() => {
     dropdownCloseLock.value = false;
   },1500)
 
-  if (!e && rightClickEmail.value.rightChecked) {
+  if (!e && rightClickEmail.value?.rightChecked) {
     rightClickEmail.value.rightChecked = false
   }
 }
 
-const handleContextmenu = (event, email) => {
+const handleContextmenu = (event: MouseEvent, email: EmailRow) => {
 
   // 触屏上不弹右键菜单（长按只进选择模式）；仍要 preventDefault 拦掉系统长按菜单
   if (!uiStore.finePointer) {
@@ -1118,7 +1122,7 @@ const handleContextmenu = (event, email) => {
     return
   }
 
-  if (rightClickEmail.value.rightChecked) {
+  if (rightClickEmail.value?.rightChecked) {
     rightClickEmail.value.rightChecked = false
   }
 
@@ -1160,34 +1164,26 @@ function getSkeletonRows() {
 }
 
 const accountShow = computed(() => {
-  return uiStore.accountShow && settingStore.settings.manyEmail === 0
+  return uiStore.accountShow && settingStore.settings.manyEmail === settingConst.manyEmail.OPEN
 })
 
-function starChange(email) {
-
-  if (!email.isStar) {
-
-    if (!props.allowStar) return;
-
-    email.isStar = 1;
-    props.starAdd(email.emailId).then(() => {
-      email.isStar = 1;
-      props.starSuccess(email)
-    }).catch(e => {
-      console.error(e)
-      email.isStar = 0
-    })
-  } else {
-
-    email.isStar = 0;
-    props.starCancel(email.emailId).then(() => {
-      email.isStar = 0;
-      props.cancelSuccess?.(email)
-    }).catch(e => {
-      console.error(e)
-      email.isStar = 1;
-    })
+async function starChange(email: EmailRow) {
+  if (!props.starAdd || !props.starCancel) return
+  const previous = email.isStar
+  const adding = previous !== emailConst.isStar.YES
+  if (adding && !props.allowStar) return
+  const isStar = adding ? emailConst.isStar.YES : emailConst.isStar.NO
+  email.isStar = isStar
+  try {
+    await (adding ? props.starAdd(email.emailId) : props.starCancel(email.emailId))
+  } catch (error) {
+    email.isStar = previous
+    console.error(error)
+    return
   }
+  emailStore.updateCachedEmail(email.emailId, {isStar})
+  if (adding) props.starSuccess?.(email)
+  else props.cancelSuccess?.(email)
 }
 
 function changeAccountShow() {
@@ -1211,13 +1207,13 @@ const handleRead = () => {
   if (!requireSelection()) return
   // 只标收到的邮件：发件份的 unread 没意义（上游 ee25962）
   const emailIds = emailList.filter(item => item.checked && item.type === 0).map(item => item.emailId);
-  optimisticRead(emailIds, EmailUnreadEnum.READ, () => props.emailRead(emailIds));
+  optimisticRead(emailIds, emailConst.unread.READ, () => props.emailRead!(emailIds));
 }
 
 const handleUnread = () => {
   if (!requireSelection()) return
   const emailIds = emailList.filter(item => item.checked && item.type === 0).map(item => item.emailId);
-  optimisticRead(emailIds, EmailUnreadEnum.UNREAD, () => props.emailUnread(emailIds));
+  optimisticRead(emailIds, emailConst.unread.UNREAD, () => props.emailUnread!(emailIds));
 }
 
 // 触屏 ⋮ 菜单里的标为垃圾邮件：批量版的 rightSpam（收件箱视图传了 emailSpam 才有这项）
@@ -1230,7 +1226,7 @@ function handleSpamSelected() {
     cancelButtonText: t('cancel'),
     type: 'warning'
   }).then(() => {
-    props.emailSpam(getSelectedMailsIds());
+    props.emailSpam!(getSelectedMailsIds());
   })
 }
 
@@ -1254,7 +1250,7 @@ function getMovableIds() {
       && item.accountId === accountStore.currentAccountId)
     .map(item => item.emailId)
 }
-function handleMoveSelected(folderId) {
+function handleMoveSelected(folderId: number) {
   if (!props.emailMove) return
   if (!requireSelection()) return
   const emailIds = getMovableIds()
@@ -1262,17 +1258,17 @@ function handleMoveSelected(folderId) {
     ElMessage({message: t('noMovableEmail'), type: 'warning', plain: true})
     return
   }
-  optimisticMove(emailIds, folderId, () => props.emailMove(emailIds, folderId))
+  optimisticMove(emailIds, folderId, () => props.emailMove!(emailIds, folderId))
 }
-function rightMove(folderId) {
+function rightMove(folderId: number) {
   if (!props.emailMove) return
   optimisticMove([rightClickEmail.value.emailId], folderId,
-    () => props.emailMove([rightClickEmail.value.emailId], folderId))
+    () => props.emailMove!([rightClickEmail.value.emailId], folderId))
 }
 
 // 乐观移动（上游 4ebc26d）：先隐藏移出行，失败清标记回来；
 // 成功后视图自己的 emailMove 实现会发 deleteIds 信号真拼行
-function optimisticMove(emailIds, folderId, request) {
+function optimisticMove(emailIds: number[], folderId: number, request: () => Promise<unknown>) {
   emailIds.forEach(id => emailStore.pendingMoves.set(id, folderId))
   emailList.forEach(item => { if (emailIds.includes(item.emailId)) item.checked = false })
   Promise.resolve().then(request).finally(() => {
@@ -1308,14 +1304,14 @@ const hasMarkActions = computed(() => {
 // 出来。量的是 .header-left 的实际渲染宽度（scrollWidth 对 clientWidth），不是窗口
 // 宽度，所以三栏窄列、电脑窄窗口、手机宽字体都按实测走，不用写死断点；
 // 专属按钮是一组一起收（垃圾邮件的移回收件箱和清空同进同出），省得父视图逐个判断。
-const headerLeftRef = ref(null)
+const headerLeftRef = ref<HTMLElement | null>(null)
 const slots = useSlots()
-const tucked = reactive({ export: false, slot: false, mark: false, delete: false, move: false })
+const tucked = reactive<Record<string, boolean>>({ export: false, slot: false, mark: false, delete: false, move: false })
 // 收的顺序跟顶栏从右往左一致：导出 → 专属按钮 → 删除 → 移动到 → 标记为
-const TUCK_ORDER = ['export', 'slot', 'delete', 'move', 'mark']
+const TUCK_ORDER: string[] = ['export', 'slot', 'delete', 'move', 'mark']
 // 各按钮当前是否在顶栏上渲染（没渲染的就不用收）：导出只在电脑端顶栏有，专属按钮
 // 看父视图有没有传 #first，标记为看有没有可标记的操作，删除一直有
-const tuckableVisible = computed(() => ({
+const tuckableVisible = computed<Record<string, unknown>>(() => ({
   export: uiStore.finePointer && !['draft', 'spam', 'trash'].includes(props.type),
   slot: !!slots.first,
   mark: hasMarkActions.value,
@@ -1379,7 +1375,7 @@ function handleStarSelected() {
   if (!requireSelection()) return
   emailList.filter(e => e.checked && !e.isStar).forEach(email => {
     email.isStar = 1
-    props.starAdd(email.emailId).then(() => {
+    props.starAdd!(email.emailId).then(() => {
       email.isStar = 1
       props.starSuccess?.(email)
     }).catch(e => {
@@ -1394,7 +1390,7 @@ function handleUnstarSelected() {
   if (!requireSelection()) return
   emailList.filter(e => e.checked && e.isStar).forEach(email => {
     email.isStar = 0
-    props.starCancel(email.emailId).then(() => {
+    props.starCancel!(email.emailId).then(() => {
       email.isStar = 0
       props.cancelSuccess?.(email)
     }).catch(e => {
@@ -1404,19 +1400,19 @@ function handleUnstarSelected() {
   })
 }
 
-function emailRead(emailId) {
-  optimisticRead([emailId], EmailUnreadEnum.READ, () => props.emailRead([emailId]));
+function emailRead(emailId: number) {
+  optimisticRead([emailId], emailConst.unread.READ, () => props.emailRead!([emailId]));
 }
 
-function emailUnread(emailId) {
-  optimisticRead([emailId], EmailUnreadEnum.UNREAD, () => props.emailUnread([emailId]));
+function emailUnread(emailId: number) {
+  optimisticRead([emailId], emailConst.unread.UNREAD, () => props.emailUnread!([emailId]));
 }
 
 // 乐观标已读/未读（上游 4ebc26d）：先翻本地状态，请求失败翻回来
-function optimisticRead(emailIds, unread, request) {
+function optimisticRead(emailIds: number[], unread: ReadFlag, request: () => Promise<unknown>) {
   const prev = emailIds.map(id => emailList.find(e => e.emailId === id)?.unread)
   emailIds.forEach(id => emailStore.pendingReads.set(id, unread))
-  if (unread === EmailUnreadEnum.READ) localRead(emailIds); else localUnread(emailIds)
+  if (unread === emailConst.unread.READ) localRead(emailIds); else localUnread(emailIds)
   Promise.resolve().then(request).catch(() => {
     emailIds.forEach((id, i) => {
       const item = emailList.find(e => e.emailId === id)
@@ -1425,22 +1421,22 @@ function optimisticRead(emailIds, unread, request) {
   }).finally(() => emailIds.forEach(id => emailStore.pendingReads.delete(id)))
 }
 
-function localRead(emailIds) {
+function localRead(emailIds: number[]) {
   emailIds.forEach(emailId => {
     const index = emailList.findIndex(email => email.emailId === emailId);
     if (index > -1) {
-      emailList[index].unread = EmailUnreadEnum.READ;
+      emailList[index].unread = emailConst.unread.READ;
       emailList[index].checked = false;
     }
   })
 }
 
 // 标为未读的本地状态：localRead 的镜像，行变回加粗 + 蓝点，勾选清除
-function localUnread(emailIds) {
+function localUnread(emailIds: number[]) {
   emailIds.forEach(emailId => {
     const index = emailList.findIndex(email => email.emailId === emailId);
     if (index > -1) {
-      emailList[index].unread = EmailUnreadEnum.UNREAD;
+      emailList[index].unread = emailConst.unread.UNREAD;
       emailList[index].checked = false;
     }
   })
@@ -1448,18 +1444,18 @@ function localUnread(emailIds) {
 
 // 未读样式（加粗 + 蓝点）只给收到的邮件：发件份在库里 unread 也是 0（保存时没置已读），
 // 只看 unread 会把已发邮件错标成未读——全部邮件视图同时有收发两份时尤其明显
-function isUnreadRow(item) {
-  return props.showUnread && item.unread === EmailUnreadEnum.UNREAD && item.type === 0
+function isUnreadRow(item: EmailRow) {
+  return props.showUnread && item.unread === emailConst.unread.UNREAD && item.type === 0
 }
 
-function rightRestore(emailId) {
+function rightRestore(emailId: number) {
   if (!props.emailRestore) {
     return;
   }
   props.emailRestore([emailId])
 }
 
-function rightSpam(emailId) {
+function rightSpam(emailId: number) {
   if (!props.emailSpam) {
     return;
   }
@@ -1468,7 +1464,7 @@ function rightSpam(emailId) {
 
 // 右键菜单：把发件人加进通讯录（只对收到的邮件显示，已发送的发件人是自己）
 // 先弹确认框把名字和邮箱亮出来，确认了才加
-async function addSenderToContacts(email) {
+async function addSenderToContacts(email: EmailRow) {
   const senderEmail = String(email.sendEmail || '').trim()
   if (!senderEmail) {
     return
@@ -1496,7 +1492,7 @@ async function addSenderToContacts(email) {
   }
 }
 
-function doExport(emailIds) {
+function doExport(emailIds: number[]) {
   emailExport(emailIds).then(res => {
     downloadExport(res);
   }).catch(e => {
@@ -1510,12 +1506,12 @@ function handleExport() {
   doExport(getSelectedMailsIds());
 }
 
-function rightExport(emailId) {
+function rightExport(emailId: number) {
   doExport([emailId]);
 }
 
 // silent：左滑删除时不弹成功提示，改由撤销提示条接手（右键菜单仍弹提示）
-function rightDelete(emailId, { silent = false } = {}) {
+function rightDelete(emailId: number, { silent = false }: { silent?: boolean } = {}) {
 
   if (props.type === 'all-email' || props.type === 'trash') {
     if (props.type === 'all-email') {
@@ -1563,11 +1559,11 @@ function rightDelete(emailId, { silent = false } = {}) {
   }).catch(() => false)
 }
 
-function handleSearch(type, value) {
-  emit('right-search', type, value);
+function handleSearch(type: string, value?: string | null) {
+  emit('right-search', type, value ?? '');
 }
 
-async function copyCode(code) {
+async function copyCode(code: string) {
   try {
     await navigator.clipboard.writeText(code);
     ElMessage({
@@ -1625,17 +1621,13 @@ function handleDelete() {
   })
 }
 
-function deleteEmail(emailIds) {
-  let removed = 0
-  // 倒序删：正序 forEach 里 splice 会让后面的元素前移一位，下标继续递增就跳过相邻元素
-  emailIds.forEach(emailId => {
-    for (let index = emailList.length - 1; index >= 0; index--) {
-      if (emailId === emailList[index].emailId) {
-        emailList.splice(index, 1);
-        removed++
-      }
-    }
-  })
+// 从当前列表移除命中的行。多个列表收到相同的 ID，只按实际移除数扣减总数。
+function deleteEmail(emailIds: number[]) {
+  const before = emailList.length
+  for (let i = emailList.length - 1; i >= 0; i--) {
+    if (emailIds.includes(emailList[i].emailId)) emailList.splice(i, 1)
+  }
+  const removed = before - emailList.length
   // 删完总数马上跟着变（只按实际从列表里移除的行数减）
   if (removed > 0) {
     total.value = Math.max(0, total.value - removed)
@@ -1650,7 +1642,14 @@ function deleteEmail(emailIds) {
   return removed
 }
 
-function addItem(email) {
+function addItem(email: EmailRow) {
+  if (props.type === 'star') {
+    const filters = emailStore.mailboxSearches.star
+    if (filters?.text || filters?.startDate || filters?.endDate) {
+      refreshList()
+      return false
+    }
+  }
 
   const existIndex = emailList.findIndex(item => item.emailId === email.emailId)
 
@@ -1658,16 +1657,17 @@ function addItem(email) {
     return false;
   }
 
-  email.formatCreateTime = fromNow(email.formatCreateTime);
+  // 同一封邮件在不同列表中的搜索条件可能不同。
+  email = {...email}
+  email.formatCreateTime = fromNow(email.createTime);
+  if (latestEmail.value && email.emailId > latestEmail.value.emailId) {
+    latestEmail.value.emailId = email.emailId
+  }
 
-  if (props.timeSort) {
+  if (props.timeSort === timeSortConst.ASC) {
     if (noLoading.value) {
       handleList([email]);
       emailList.push(email);
-    }
-
-    if (email.emailId > latestEmail.value?.emailId) {
-      latestEmail.value = email
     }
 
     total.value++
@@ -1687,15 +1687,11 @@ function addItem(email) {
     }
   }
 
-  if (email.emailId > latestEmail.value?.emailId) {
-    latestEmail.value = email
-  }
-
   total.value++
   return true;
 }
 
-function handleCheckAllChange(val) {
+function handleCheckAllChange(val: boolean | string | number) {
   if (val) {
     let count = 0;
     emailList.forEach(item => {
@@ -1729,7 +1725,7 @@ function updateCheckStatus() {
   isIndeterminate.value = checkedCount > 0 && !checkAll.value;
 }
 
-function toggleRowChecked(email) {
+function toggleRowChecked(email: EmailRow) {
   if (!email.checked && isSelectMax.value) {
     return
   }
@@ -1738,14 +1734,15 @@ function toggleRowChecked(email) {
 
 // 悬停预取（上游 a3c4c73）：鼠标停在行上 120ms 才拉详情进内存缓存，点开即出正文；
 // 触屏 pointerType 不是 mouse、直接跳过，不受影响；正文只进内存、绝不跨会话存
-let hoverTimer
+let hoverTimer: ReturnType<typeof setTimeout> | undefined
 function cancelPrefetch() {
   clearTimeout(hoverTimer)
 }
-function schedulePrefetch(event, id) {
+function schedulePrefetch(event: PointerEvent, id: number) {
   cancelPrefetch()
   if (event.pointerType !== 'mouse' || !id || props.type === 'draft') return
   const row = event.currentTarget
+  if (!(row instanceof Element)) return
   const admin = props.type === 'all-email'
   hoverTimer = setTimeout(() => {
     if (!row.isConnected || !row.matches(':hover') || checkedEmailCount.value || dropdownShow.value) return
@@ -1759,8 +1756,8 @@ onUnmounted(cancelPrefetch)
 // 列表副本图标：点开同批副本列表，点行打开那份（管理区）
 const pairsVisible = ref(false)
 const pairsLoading = ref(false)
-const pairRows = ref([])
-async function openPairs(item) {
+const pairRows = ref<EmailRow[]>([])
+async function openPairs(item: EmailRow) {
   pairsVisible.value = true
   pairsLoading.value = true
   try {
@@ -1769,25 +1766,25 @@ async function openPairs(item) {
     pairsLoading.value = false
   }
 }
-function openPair(row) {
+function openPair(row: EmailRow) {
   pairsVisible.value = false
   emit('jump', {...row, pairCount: pairRows.value.length})
 }
 
-function jumpDetails(email) {
+function jumpDetails(email: EmailRow) {
   cancelPrefetch()
 
   // 长按勾选后手指抬起会合成一次 click，直接放行会把刚勾上的又取消掉
   if (Date.now() < suppressClickUntil) return;
 
   if (dropdownShow.value) {
-    dropdownRef.value.handleClose();
+    dropdownRef.value?.handleClose();
     return;
   }
 
   if (!dropdownCloseLock.value) {
     const sel = window.getSelection();
-    if (sel.toString().trim()) {
+    if (sel?.toString().trim()) {
       return
     }
   }
@@ -1805,7 +1802,7 @@ function getEmailList(refresh = false, silent = false) {
 
   if (reqLock) return Promise.resolve(false);
 
-  let emailId = emailList.length > 0 ? emailList.at(-1).emailId : 0;
+  let emailId = emailList.at(-1)?.emailId ?? 0;
 
   reqLock = true
 
@@ -1833,7 +1830,8 @@ function getEmailList(refresh = false, silent = false) {
   }
   let start = Date.now();
 
-  return props.getEmailList(emailId, queryParam.size).then(async data => {
+  // 回收站按创建时间和 ID 翻页。刷新时清空两个游标，从最新一页开始。
+  return props.getEmailList(emailId, queryParam.size, emailId ? emailList.at(-1)?.createTime : undefined).then(async data => {
     let end = Date.now();
     let duration = end - start;
     if (duration < 300 && !emailId) {
@@ -1854,7 +1852,7 @@ function getEmailList(refresh = false, silent = false) {
     // 翻页接口不再返回 total/latestEmail，只在第一页更新
     if (!emailId) {
       latestEmail.value = data.latestEmail
-      total.value = data.total
+      total.value = data.total ?? list.length
     }
 
     handleList(list);
@@ -1879,7 +1877,7 @@ function getEmailList(refresh = false, silent = false) {
 // 品牌 logo 不用手维护名单：谷歌/微软用内置多彩版（图标库里是单色的不好看），
 // 其余一律走 /api/brand-icon，由 Worker 按发件域名去 Simple Icons（约 3000 个品牌）取，
 // 未收录的 404，前端回落首字母头像。
-const BUNDLED_BRANDS = {
+const BUNDLED_BRANDS: Record<string, string> = {
   'google.com': 'google',
   'microsoft.com': 'microsoft',
 };
@@ -1899,15 +1897,15 @@ const FREEMAIL_DOMAINS = [
   'zoho.com', 'yandex.com', 'yandex.ru',
   'mail.com', 'gmx.com', 'gmx.net', 'aol.com',
 ];
-function domainMatches(domain, base) {
+function domainMatches(domain: string, base: string) {
   return domain === base || domain.endsWith('.' + base);
 }
-function avatarFor(email) {
+function avatarFor(email: EmailRow) {
   const name = (email.name || '').trim();
   const addr = (email.sendEmail || email.toEmail || '').trim();
   const domain = (addr.split('@')[1] || '').toLowerCase();
-  let brand = null;
-  let brandDomain = null;
+  let brand: string | null = null;
+  let brandDomain: string | null = null;
   if (domain && !FREEMAIL_DOMAINS.some(base => domainMatches(domain, base))) {
     for (const base in BUNDLED_BRANDS) {
       if (domainMatches(domain, base)) {
@@ -1921,15 +1919,15 @@ function avatarFor(email) {
   return {letter, color, brand, brandDomain};
 }
 // 是否显示品牌图（内置或接口取到的；加载失败后回落首字母）
-function showBrandImg(item) {
+function showBrandImg(item: EmailRow) {
   return (item.avatarBrand || item.avatarBrandDomain) && !item.brandFailed;
 }
 
 // 移动端长按进入选择模式（Gmail 做法：默认无复选框，长按勾选）
-let longPressTimer = null;
+let longPressTimer: ReturnType<typeof setTimeout> | undefined;
 let touchStartX = 0, touchStartY = 0;
 let suppressClickUntil = 0;
-let pressingEmail = null;
+let pressingEmail: EmailRow | null = null;
 
 // 手机端左滑右滑手势（Gmail 做法）：左滑删除、右滑标已读/未读切换。
 // 只在触屏设备上启用（finePointer 为 false）；回收站左滑是彻底删除，靠确认弹窗兜底
@@ -1939,8 +1937,8 @@ let pressingEmail = null;
 // 另一封邮件时条件不成立、偏移自动不显示，不会串行。
 const SWIPE_VIEWS = ['email', 'star', 'spam', 'all-email', 'send', 'trash']
 const swipeEnabled = computed(() => !uiStore.finePointer && SWIPE_VIEWS.includes(props.type))
-const swipeState = reactive({ emailId: null, offset: 0, dragging: false })
-let swipeEmail = null
+const swipeState = reactive<{emailId: number | null; offset: number; dragging: boolean}>({ emailId: null, offset: 0, dragging: false })
+let swipeEmail: EmailRow | null = null
 let swipeRowWidth = 0
 let swipeDecision = 'pending' // pending：还没定方向 | swipe：横滑 | scroll：竖滑滚动
 function swipeThreshold() {
@@ -1949,22 +1947,22 @@ function swipeThreshold() {
 }
 // 右滑标已读/未读只在收件箱/星标/垃圾箱且是收到的邮件时可用（照右键菜单的条件）：
 // 全部邮件与已发送视图没传 read/unread handler，发件份的未读状态本身也没意义
-function canSwipeRight(item) {
+function canSwipeRight(item: EmailRow) {
   return ['email', 'star', 'spam'].includes(props.type) && item.type === 0 && props.emailRead && props.emailUnread
 }
-function swipeStyle(item) {
+function swipeStyle(item: EmailRow) {
   if (swipeState.emailId !== item.emailId || swipeState.offset === 0) return {}
   return { transform: `translateX(${swipeState.offset}px)` }
 }
 // 左滑删除：走右键单封删除的现有流程（全部邮件视图里含确认框与管理员删他人邮件的通知弹窗，不能绕过）
 // 返回 Promise：删成功 true，取消/失败 false（滑动动画靠它决定行滑回来还是保持滑出；
 // 成功时由调用方弹撤销提示条，所以这里 silent，不弹成功提示）
-function swipeDelete(email) {
+function swipeDelete(email: EmailRow) {
   return rightDelete(email.emailId, { silent: true })
 }
 // 右滑标已读/未读切换：走现有 handler（视图层成功后会刷新侧边栏未读数）
-function swipeToggleRead(email) {
-  if (email.unread === EmailUnreadEnum.UNREAD) {
+function swipeToggleRead(email: EmailRow) {
+  if (email.unread === emailConst.unread.UNREAD) {
     emailRead(email.emailId)
   } else {
     emailUnread(email.emailId)
@@ -1974,17 +1972,18 @@ function swipeToggleRead(email) {
 // 只保留最新一次操作（再来一次就替换掉上一次，之前那次就此定案）；超时后提示消失。
 // items 是本次操作的邮件：删除带 {emailId, email, index}（撤销时原样插回去），
 // 标已读/未读只带 {emailId}；工具栏批量删除一次可删多封，所以是数组不是单封。
-const undoToast = reactive({ visible: false, text: '', action: null, items: [] })
+type UndoItem = {emailId: number; email?: EmailRow | null; index?: number}
+const undoToast = reactive<{visible: boolean; text: string; action: string | null; items: UndoItem[]}>({ visible: false, text: '', action: null, items: [] })
 // 撤销恢复动效：刚插回来的行带 row-restored 类长出来（0.28s），跑完清除
-const restoredEmailIds = reactive(new Set())
+const restoredEmailIds = reactive(new Set<number>())
 // 乐观删除进行中的接口（每封一个槽位）：撤销要等它落定后再发恢复（否则恢复先落、
 // 删除后落，邮件最后还是进了回收站）；连续左滑删两封时单槽位会被后一次覆盖，
 // 先一次的 finally 还会把后一次的句柄清掉，撤销就抢跑，所以按 emailId 分槽
-const pendingDeletes = new Map()
-let restoreAnimTimer = null
-let undoToastTimer = null
+const pendingDeletes = new Map<number, Promise<void>>()
+let restoreAnimTimer: ReturnType<typeof setTimeout> | undefined
+let undoToastTimer: ReturnType<typeof setTimeout> | undefined
 const UNDO_TOAST_MS = 5000
-function showUndoToast(action, items) {
+function showUndoToast(action: string, items: UndoItem[]) {
   clearTimeout(undoToastTimer)
   undoToast.action = action
   undoToast.items = items
@@ -2028,7 +2027,7 @@ function handleUndoToast() {
       // 批量恢复：按原下标从小到大插——先插的都在后面要插的位置之前，目标下标正好对上；
       // 从大到小插是错的（删时倒序才对，插回去要正序，batch 30 验证 T2c 抓到过：C 被插到了 B 后面）
       const toInsert = items.filter(it => it.email && !emailList.some(e => e.emailId === it.emailId))
-        .sort((a, b) => a.index - b.index)
+        .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
       for (const it of toInsert) {
         // 删时行是滑出去的，swipeState 还指着这封邮件：不先清掉，恢复的行会带着
         // 偏移渲染（红底露着、行在屏幕外），之后才滑回来，看着像倒放（用户 2026-11-21 反馈）
@@ -2038,12 +2037,12 @@ function handleUndoToast() {
           swipeState.dragging = false
         }
         // 品牌头像重新加载前先显示首字母占位（brandLoaded 是旧值 true，新 img 还没到会闪白圈）
-        it.email.brandLoaded = false
+        it.email!.brandLoaded = false
         // 工具栏删除的快照带勾选状态（删时行是勾上的）：撤销只恢复邮件、不恢复勾选，
         // 不清掉的话列表一直卡在多选模式，点行变成勾选、打不开详情（batch 30 验证 T3 抓到过）
-        it.email.checked = false
-        const at = Math.max(0, Math.min(it.index < 0 ? emailList.length : it.index, emailList.length))
-        emailList.splice(at, 0, it.email)
+        it.email!.checked = false
+        const at = Math.max(0, Math.min((it.index ?? -1) < 0 ? emailList.length : it.index!, emailList.length))
+        emailList.splice(at, 0, it.email!)
         restoredEmailIds.add(it.emailId)
       }
       if (toInsert.length) {
@@ -2089,7 +2088,7 @@ function handleUndoToast() {
     })
     restoreLocal()
     // 乐观删除的接口可能还在跑：等本批所有删接口落定后再发恢复，否则恢复先落、删除后落
-    const pendings = emailIds.map(id => pendingDeletes.get(id)).filter(Boolean)
+    const pendings = emailIds.map(id => pendingDeletes.get(id)).filter((p): p is Promise<void> => !!p)
     if (pendings.length) Promise.all(pendings).then(restoreServer)
     else restoreServer()
   } else if (action === 'markRead') {
@@ -2111,7 +2110,7 @@ watch(() => emailStore.pendingUndo, (pending) => {
   emailStore.pendingUndo = null
   showUndoToast('delete', pending.items)
 }, { immediate: true })
-function onRowTouchStart(e, email) {
+function onRowTouchStart(e: TouchEvent, email: EmailRow) {
   // 细指针桌面端不启用长按（用复选框）；窄屏或粗指针设备都启用（宽屏触屏设备以前因 isMobile 门进不来长按）
   if (!isMobile.value && uiStore.finePointer) return;
   const t = e.touches[0];
@@ -2122,19 +2121,19 @@ function onRowTouchStart(e, email) {
   // 滑动手势初始化：已进入多选模式时禁用滑动（点按是勾选/取消勾选）
   if (swipeEnabled.value && !selectMode.value) {
     swipeEmail = email;
-    swipeRowWidth = e.currentTarget.offsetWidth || 0;
+    swipeRowWidth = (e.currentTarget as HTMLElement).offsetWidth || 0;
     swipeDecision = 'pending';
   }
   clearTimeout(longPressTimer);
   longPressTimer = setTimeout(() => {
-    longPressTimer = null;
+    longPressTimer = undefined;
     if (!email.checked && isSelectMax.value) return;
     email.checked = true;
     suppressClickUntil = Date.now() + 600;
     if (navigator.vibrate) navigator.vibrate(10);
   }, 350);
 }
-function onRowTouchMove(e) {
+function onRowTouchMove(e: TouchEvent) {
   const t = e.touches[0];
   const dx = t.clientX - touchStartX;
   const dy = t.clientY - touchStartY;
@@ -2145,7 +2144,7 @@ function onRowTouchMove(e) {
       swipeState.dragging = true;
       // 开始横滑就取消长按计时
       clearTimeout(longPressTimer);
-      longPressTimer = null;
+      longPressTimer = undefined;
       if (pressingEmail) {
         pressingEmail.pressing = false;
         pressingEmail = null;
@@ -2172,7 +2171,7 @@ function onRowTouchMove(e) {
   if (!longPressTimer) return;
   if (Math.abs(dx) > 20 || Math.abs(dy) > 20) {
     clearTimeout(longPressTimer);
-    longPressTimer = null;
+    longPressTimer = undefined;
     if (pressingEmail) {
       pressingEmail.pressing = false;
       pressingEmail = null;
@@ -2181,7 +2180,7 @@ function onRowTouchMove(e) {
 }
 function onRowTouchEnd() {
   clearTimeout(longPressTimer);
-  longPressTimer = null;
+  longPressTimer = undefined;
   if (pressingEmail) {
     pressingEmail.pressing = false;
     pressingEmail = null;
@@ -2262,7 +2261,7 @@ function onRowTouchEnd() {
           }
         } else {
           // 标已读/未读：先记方向（swipeToggleRead 会立刻翻转本地状态），动作发出后行滑回来并弹出撤销提示
-          const wasUnread = email.unread === EmailUnreadEnum.UNREAD
+          const wasUnread = email.unread === emailConst.unread.UNREAD
           swipeToggleRead(email);
           showUndoToast(wasUnread ? 'markRead' : 'markUnread', [{ emailId: email.emailId }])
           if (swipeState.emailId === email.emailId) {
@@ -2284,7 +2283,7 @@ function onRowTouchEnd() {
 // 手势被浏览器接管时（竖滑滚动、系统打断）：只复位状态，不执行动作
 function onRowTouchCancel() {
   clearTimeout(longPressTimer);
-  longPressTimer = null;
+  longPressTimer = undefined;
   if (pressingEmail) {
     pressingEmail.pressing = false;
     pressingEmail = null;
@@ -2296,7 +2295,7 @@ function onRowTouchCancel() {
   swipeDecision = 'pending';
 }
 
-function handleList(list) {
+function handleList(list: EmailRow[]) {
   list.forEach(email => {
     email.formatCreateTime = fromNow(email.createTime);
     email.test = t('received')
@@ -2305,7 +2304,7 @@ function handleList(list) {
     email.avatarColor = av.color;
     email.avatarBrand = av.brand;
     email.avatarBrandDomain = av.brandDomain;
-    const statusIconMap = {
+    const statusIconMap: Record<number, {label: string; color: string; bg: string; content: string}> = {
       0: { label: t('receivedTag'), color: '#2E7D32', bg: '#E4F3E6', content: t('received') },
       1: { label: t('sentTag'), color: '#1D5FD6', bg: '#E3EDFD', content: t('sent') },
       2: { label: t('sentTag'), color: '#1D5FD6', bg: '#E3EDFD', content: t('delivered') },
@@ -2316,7 +2315,7 @@ function handleList(list) {
       7: { label: t('noRecipientTag'), color: '#9A6B00', bg: '#FBF0D3', content: t('noRecipient') },
     };
 
-    email.statusIcon = statusIconMap[email.status];
+    email.statusIcon = statusIconMap[email.status ?? -1];
     if (props.type === 'all-email' && email.isDel === 2 && email.statusIcon) {
       email.statusIcon.color = 'var(--el-color-info)'
       email.statusIcon.content = t('deletedMailStatus', {status: email.statusIcon.content})
@@ -2327,7 +2326,7 @@ function handleList(list) {
 
 const highlightField = computed(() => props.searchParams.text?.trim() ? props.searchParams.type : '')
 
-function applyHighlight(email) {
+function applyHighlight(email: EmailRow) {
   // 已发送列表显示收件人名（上游 d6e12fe），其余显示发件人名
   email.nameHtml = props.type === 'send'
     ? renderHighlight(recipientNames(email), 'recipientName')
@@ -2339,7 +2338,7 @@ function applyHighlight(email) {
 }
 
 // 收件地址：收件人存在 recipient JSON 里（已发邮件的 to_email 为空），取第一个收件地址
-function firstRecipient(email) {
+function firstRecipient(email: EmailRow) {
   try {
     const list = JSON.parse(email.recipient || '[]')
     if (Array.isArray(list) && list.length > 0) return list[0].address || ''
@@ -2353,9 +2352,6 @@ watch([() => props.searchParams.text, () => props.searchParams.type], () => {
 
 function refresh() {
   emit('refresh-before')
-  if (props.skeleton) {
-    scrollbarRef.value.setScrollTop(0)
-  }
   checkAll.value = false;
   isIndeterminate.value = false;
   getEmailList(true).then(ok => {
@@ -2380,7 +2376,7 @@ function loadData() {
 }
 
 
-function escapeHtml(value) {
+function escapeHtml(value: unknown) {
   return String(value)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
@@ -2388,13 +2384,13 @@ function escapeHtml(value) {
       .replace(/"/g, '&quot;')
 }
 
-function renderHighlight(value, field) {
+function renderHighlight(value: unknown, field: string) {
   const text = value == null ? '' : String(value)
   if (!text) return '\u200B'
   // 往来邮件按对方地址搜：发件/收件地址都高亮
   const hit = field === highlightField.value
     || (highlightField.value === 'correspondent' && ['senderAddress', 'recipientAddress'].includes(field))
-  const keyword = hit && props.searchParams.text.trim()
+  const keyword = hit && props.searchParams.text?.trim()
   if (!keyword) return escapeHtml(text)
   const pattern = new RegExp(keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
   let html = ''

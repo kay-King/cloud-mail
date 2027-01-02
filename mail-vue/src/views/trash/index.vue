@@ -29,18 +29,20 @@
   </emailScroll>
 </template>
 
-<script setup>
-import {useAccountStore} from "@/store/account.js";
-import {useEmailStore} from "@/store/email.js";
-import {useUiStore} from "@/store/ui.js";
-import {useSidebarStore} from "@/store/sidebar.js";
-import {useFolderStore} from "@/store/folder.js";
+<script setup lang="ts">
+import type {MailScroll} from '@/store/email'
+import type {EmailRow} from '@/types/email'
+import {useAccountStore} from "@/store/account";
+import {useEmailStore} from "@/store/email";
+import {useUiStore} from "@/store/ui";
+import {useSidebarStore} from "@/store/sidebar";
+import {useFolderStore} from "@/store/folder";
 import emailScroll from "@/components/email-scroll/index.vue"
 import {Icon} from "@iconify/vue";
-import {emailList, emailPhysicsDelete, emailRestore} from "@/request/email.js";
-import {useSelectedIds} from "@/composables/useListHandlers.js";
-import {defineOptions, onMounted, ref, watch} from "vue";
-import router from "@/router/index.js";
+import {emailList, emailPhysicsDelete, emailRestore} from "@/request/email";
+import {useSelectedIds} from "@/composables/useListHandlers";
+import {defineOptions, onBeforeUnmount, onMounted, ref, watch} from "vue";
+import router from "@/router/index";
 import {ElMessage} from "element-plus";
 import {useI18n} from "vue-i18n";
 
@@ -54,28 +56,31 @@ const uiStore = useUiStore();
 const accountStore = useAccountStore();
 const sidebarStore = useSidebarStore();
 const folderStore = useFolderStore();
-const scroll = ref({})
+const scroll = ref<MailScroll | null>(null)
 const search = emailStore.mailboxSearch('trash')
 
 const selectedIds = useSelectedIds(scroll)
 
 onMounted(() => {
-  emailStore.trashScroll = scroll;
+  emailStore.trashScroll = scroll.value;
+})
+onBeforeUnmount(() => {
+  emailStore.trashScroll = null
 })
 
 watch(() => accountStore.currentAccountId, () => {
-  scroll.value.refreshList();
+  scroll.value?.refreshList();
 })
 
 watch(
   () => search.searchParams,
   () => {
-    scroll.value.refreshList()
+    scroll.value?.refreshList()
   },
   {deep: true}
 )
 
-function jumpContent(email) {
+function jumpContent(email: EmailRow) {
   emailStore.contentData.email = { ...email }
   emailStore.contentData.delType = 'trash'
   emailStore.contentData.showUnread = false
@@ -86,22 +91,19 @@ function jumpContent(email) {
   router.push({name: 'content', params: {mailbox: 'trash'}})
 }
 
-function getEmailList(emailId, size) {
+function getEmailList(emailId: number, size: number, createTime?: string) {
   const accountId = accountStore.currentAccountId;
-  const allReceive = accountStore.currentAccount.allReceive;
-  // type=-1 收发都查，del=1 只查已删除
-  return emailList(accountId, allReceive, emailId, 0, size, -1, search.searchParams, 1).then(data => {
-    if (data.latestEmail) {
-      data.latestEmail.reqAccountId = accountId;
-      data.latestEmail.allReceive = allReceive;
-    }
-    return data;
+  const allReceive = accountStore.currentAccount?.allReceive;
+  // fork 回收站按当前账号查（收发都查）；上游 folder:'trash' + createTime 游标
+  return emailList({folder: 'trash', accountId, allReceive, emailId, size, createTime}, search.searchParams).then(data => {
+    if (!data.latestEmail) return data
+    return {...data, latestEmail: {...data.latestEmail, reqAccountId: accountId, allReceive}}
   })
 }
 
 // 恢复：不传 folderId → 回原文件夹；传了 → 恢复到指定文件夹（emailMove 复用同一函数，
 // 工具栏「恢复到」下拉与右键菜单都走这里）；恢复后文件夹未读数也要刷新
-function restoreEmails(emailIds, folderId) {
+function restoreEmails(emailIds: number[], folderId?: number) {
   return emailRestore(emailIds, folderId).then(() => {
     ElMessage({
       message: t('restoreSuccessMsg'),

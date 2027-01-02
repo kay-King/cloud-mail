@@ -7,7 +7,7 @@
     </div>
     <div class="email-scroll-wrap" v-if="scope">
     <emailScroll ref="sysEmailScroll"
-                 :get-emailList="getEmailList"
+                 :get-email-list="getEmailList"
                  :email-delete="allEmailDelete"
                  :show-star="false"
                  :show-unread="true"
@@ -45,32 +45,30 @@
   </div>
 </template>
 
-<script setup>
-import {trimMailSearch} from '@/utils/mail-search.js'
-import {starAdd, starCancel} from "@/request/star.js";
+<script setup lang="ts">
+import { settingConst, timeSortConst } from '@entity-const'
+import type { AllEmailListDto } from '@entity/dto/email'
+import type {MailScroll} from '@/store/email'
+import type {EmailRow, MailStatus} from '@/types/email'
+import {trimMailSearch} from '@/utils/mail-search'
 import emailScroll from "@/components/email-scroll/index.vue"
 import adminScope from "@/components/admin-scope/index.vue"
 import {computed, defineOptions, reactive, ref, watch, onMounted, onBeforeUnmount, nextTick} from "vue";
-import {useAllEmailStore} from "@/store/all-email.js";
-import {useEmailStore} from "@/store/email.js";
-import {useMoveEmails} from "@/composables/useListHandlers.js";
-import {useUiStore} from "@/store/ui.js";
+import {useAllEmailStore} from "@/store/all-email";
+import {useEmailStore} from "@/store/email";
+import {useUiStore} from "@/store/ui";
 import {
   allEmailList,
   allEmailDelete,
   allEmailLatest
-} from "@/request/all-email.js";
+} from "@/request/all-email";
 import {Icon} from "@iconify/vue";
-import router from "@/router/index.js";
+import router from "@/router/index";
 import {useI18n} from 'vue-i18n';
-import {toUtc} from "@/utils/day.js";
-import {sleep} from "@/utils/time-utils.js";
-import {isAdminDelNotifyEnabled} from "@/utils/admin-notify.js";
-import {useSettingStore} from "@/store/setting.js";
-import {allEmailWs, isAutoRefreshEnabled} from "@/websocket/client.js";
-import { applyRemoteOp } from "@/websocket/remote-op.js";
-
-const {moveEmails} = useMoveEmails()
+import {sleep} from "@/utils/time-utils";
+import {useSettingStore} from "@/store/setting";
+import {allEmailWs, isAutoRefreshEnabled, type MailNotification} from "@/websocket/client";
+import { applyRemoteOp } from "@/websocket/remote-op";
 
 defineOptions({
   name: 'all-email'
@@ -81,11 +79,11 @@ const emailStore = useEmailStore();
 const uiStore = useUiStore();
 const allEmailStore = useAllEmailStore();
 const settingStore = useSettingStore();
-const sysEmailScroll = ref({})
-let pullTimer = null
+const sysEmailScroll = ref<MailScroll | null>(null)
+let pullTimer: number | null = null
 
 onMounted(() => {
-  emailStore.allEmailScroll = sysEmailScroll;
+  emailStore.allEmailScroll = sysEmailScroll.value;
   // 全部邮件实时：连共享 hub，含无人收件；重连后补拉
   allEmailWs.start({
     isEnabled: () => isAutoRefreshEnabled(settingStore.settings.autoRefresh),
@@ -110,7 +108,7 @@ function onRefreshSuccess() {
   allEmailWs.retryNow()
 }
 
-function onWsMessage(event) {
+function onWsMessage(event: MailNotification) {
   // 远端操作事件（任一设备上删/标已读/星标等）：直接应用到各列表；
   // 发信时补拉（发件份是新行，增量拉进来）
   if (event?.type === 'mail_op') {
@@ -120,12 +118,12 @@ function onWsMessage(event) {
   schedulePullLatest()
 }
 
-const params = reactive({
-  timeSort: 0,
+const params = reactive<Pick<AllEmailListDto, 'timeSort'>>({
+  timeSort: timeSortConst.DESC,
 })
 
 // 下钻范围：null = 还在用户列表；{user, accountId} = 选中用户/邮箱（accountId 0 = 全部）
-const scope = ref(null)
+const scope = ref<{user: unknown, accountId: number} | null>(null)
 const scopeCollapsed = ref(window.innerWidth <= 767 ? localStorage.getItem('adminScopeCollapsedMobile') !== '0' : localStorage.getItem('adminScopeCollapsed') === '1')
 
 function toggleScopeCollapsed() {
@@ -133,12 +131,12 @@ function toggleScopeCollapsed() {
   localStorage.setItem(window.innerWidth <= 767 ? 'adminScopeCollapsedMobile' : 'adminScopeCollapsed', scopeCollapsed.value ? '1' : '0')
 }
 
-function onScopeChange(next) {
+function onScopeChange(next: {user: unknown, accountId: number} | null) {
   const wasMounted = !!scope.value
   scope.value = next
   if (next && wasMounted) {
     // 列表已挂载时切换邮箱：刷新成新邮箱的邮件（首次挂载时列表自己加载）
-    nextTick(() => sysEmailScroll.value.refreshList?.())
+    nextTick(() => sysEmailScroll.value?.refreshList())
   }
 }
 
@@ -147,14 +145,15 @@ function onScopeChange(next) {
 watch(
   () => allEmailStore.searchParams,
   () => {
-    sysEmailScroll.value.refreshList?.()
+    sysEmailScroll.value?.refreshList?.()
   },
   {deep: true}
 )
 
 
-function rightSearch(type, value) {
-  const typeMap = {name: 'sender', user: 'user', account: 'account', subject: 'subject'}
+
+function rightSearch(type: string, value: string) {
+  const typeMap: Record<string, string> = {name: 'sender', user: 'user', account: 'account', subject: 'subject'}
   allEmailStore.setSearchParams({
     text: trimMailSearch(value),
     type: typeMap[type] || 'subject',
@@ -163,7 +162,7 @@ function rightSearch(type, value) {
   })
 }
 
-function jumpContent(email) {
+function jumpContent(email: EmailRow) {
   emailStore.contentData.email = { ...email }
   emailStore.contentData.delType = 'physics'
   emailStore.contentData.showStar = false
@@ -174,7 +173,7 @@ function jumpContent(email) {
 }
 
 
-const statusFilter = ref('all')
+const statusFilter = ref<MailStatus | 'unread'>('all')
 const statusOptions = computed(() => [
   {label: t('all'), value: 'all'},
   {label: t('unread'), value: 'unread'},
@@ -184,7 +183,7 @@ const statusOptions = computed(() => [
   {label: t('noRecipientTitle'), value: 'noone'},
 ])
 
-function onStatusChange(value) {
+function onStatusChange(value: MailStatus | 'unread') {
   statusFilter.value = value
   sysEmailScroll.value?.refreshList()
 }
@@ -194,8 +193,9 @@ watch(() => allEmailStore.searchParams.status, status => {
   if (status) statusFilter.value = status
 })
 
-function getEmailList(emailId, size) {
+function getEmailList(emailId: number, size: number) {
   const search = allEmailStore.searchParams
+  // accountId/status(unread) 是 fork 下钻与状态筛选字段，服务端 DTO 合并后去掉断言
   return allEmailList({
     emailId,
     size,
@@ -206,7 +206,7 @@ function getEmailList(emailId, size) {
     searchType: search.type,
     startDate: search.startDate,
     endDate: search.endDate,
-  })
+  } as AllEmailListDto)
 }
 
 // 短时间多条推送合并成一次补拉。
@@ -223,13 +223,13 @@ function schedulePullLatest() {
 // 按当前列表最新 id 拉取之后的新邮件并插入。
 async function pullLatest() {
   if (!scope.value) return
-  const latestId = sysEmailScroll.value.latestEmail?.emailId
+  const latestId = sysEmailScroll.value?.latestEmail?.emailId
 
   if (!latestId && latestId !== 0) {
     return
   }
 
-  if (sysEmailScroll.value.firstLoad) {
+  if (sysEmailScroll.value?.firstLoad) {
     return
   }
 
@@ -254,13 +254,13 @@ async function pullLatest() {
     const accountId = scope.value?.accountId || 0
     for (let email of list) {
       if (accountId && email.accountId !== accountId) continue
-      sysEmailScroll.value.addItem(email)
+      sysEmailScroll.value?.addItem(email)
       await sleep(50)
     }
 
   } catch (e) {
-    if (e.code === 401 || e.code === 403) {
-      settingStore.settings.autoRefresh = 1;
+    if (e && typeof e === 'object' && 'code' in e && (e.code === 401 || e.code === 403)) {
+      settingStore.settings.autoRefresh = settingConst.autoRefresh.CLOSE;
       allEmailWs.sync();
     }
     console.error(e)

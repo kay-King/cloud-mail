@@ -82,12 +82,13 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import {onBeforeUnmount, onMounted, ref} from "vue";
 import {useI18n} from "vue-i18n";
 import {ElMessage, ElMessageBox} from "element-plus";
 import {Icon} from "@iconify/vue";
-import {contactAdd, contactDelete, contactList, contactUpdate} from "@/request/contact.js";
+import {contactAdd, contactDelete, contactList, contactUpdate} from "@/request/contact";
+import type {Contact} from "@entity/contact";
 import {isEmail} from "@/utils/verify-utils.js";
 import {useUiStore} from "@/store/ui.js";
 import Loading from "@/components/loading/index.vue"; // 大写 Loading：小写 loading 已是加载状态 ref
@@ -95,7 +96,7 @@ import Loading from "@/components/loading/index.vue"; // 大写 Loading：小写
 const {t} = useI18n()
 const uiStore = useUiStore()
 
-const list = ref([])
+const list = ref<Contact[]>([])
 const loading = ref(true)
 const loaded = ref(false)
 const total = ref(0)
@@ -105,7 +106,7 @@ const size = 50
 
 const dialogShow = ref(false)
 const saving = ref(false)
-const editing = ref(null)
+const editing = ref<Contact | null>(null)
 const form = ref({name: '', email: '', remark: ''})
 
 const isMobile = ref(window.innerWidth <= 767)
@@ -138,13 +139,13 @@ function onSearch() {
   load()
 }
 
-function onPageChange(p) {
+function onPageChange(p: number) {
   page.value = p
   load()
 }
 
 // 头像字：姓名首字，没有姓名取邮箱首字母
-function avatarText(row) {
+function avatarText(row: Contact) {
   const text = (row.name || row.email || '').trim()
   return text ? text[0].toUpperCase() : '?'
 }
@@ -155,7 +156,7 @@ function openAdd() {
   dialogShow.value = true
 }
 
-function openEdit(row) {
+function openEdit(row: Contact) {
   editing.value = row
   form.value = {name: row.name || '', email: row.email, remark: row.remark || ''}
   dialogShow.value = true
@@ -181,7 +182,7 @@ function saveContact() {
   })
 }
 
-function deleteRow(row) {
+function deleteRow(row: Contact) {
   ElMessageBox.confirm(t('deleteContactConfirm'), {
     confirmButtonText: t('confirm'),
     cancelButtonText: t('cancel'),
@@ -196,8 +197,8 @@ function deleteRow(row) {
   })
 }
 
-function writeTo(row) {
-  uiStore.writerRef.openTo(row.email)
+function writeTo(row: Contact) {
+  uiStore.writerRef?.openTo(row.email)
 }
 </script>
 

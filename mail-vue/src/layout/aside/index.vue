@@ -169,7 +169,7 @@
            取消可见；抽屉收起态整个对话框在屏幕外，两个按钮都看不见）。 -->
       <!-- 新建文件夹弹窗：右键/移动菜单里的「新建文件夹」打开（上游 ee25962），
            建好后把带来的邮件直接移进去；侧边栏 + 号仍走内联新建 -->
-      <el-dialog v-model="uiStore.folderEditor.open" :title="$t('newFolder')" width="335" append-to-body>
+      <el-dialog v-model="uiStore.folderEditor.open" :title="uiStore.folderEditor.id ? $t('renameFolder') : $t('newFolder')" width="335" append-to-body>
         <el-input v-model="uiStore.folderEditor.name" :placeholder="$t('folderNamePlaceholder')" :maxlength="20" show-word-limit @keyup.enter="saveFolderEditor" />
         <template #footer>
           <el-button @click="uiStore.folderEditor.open = false">{{ $t('cancel') }}</el-button>
@@ -187,21 +187,29 @@
   </el-scrollbar>
 </template>
 
-<script setup>
-import router from "@/router/index.js";
+<script setup lang="ts">
+import router from "@/router/index";
 import {computed, onMounted, watch, reactive, ref, nextTick} from "vue";
 import { useRoute } from "vue-router";
 import {Icon} from "@iconify/vue";
 import {ElMessage, ElMessageBox} from "element-plus";
 import {useI18n} from "vue-i18n";
-import {useSettingStore} from "@/store/setting.js";
-import {useUiStore} from "@/store/ui.js";
-import {useSidebarStore} from "@/store/sidebar.js";
-import {useAccountStore} from "@/store/account.js";
-import {useFolderStore} from "@/store/folder.js";
-import {useEmailStore} from "@/store/email.js";
-import {folderAdd, folderRename, folderDelete, folderSort, folderMove} from "@/request/folder.js";
-import {hasPerm} from "@/perm/perm.js";
+import {useSettingStore} from "@/store/setting";
+import {useUiStore} from "@/store/ui";
+import {useSidebarStore} from "@/store/sidebar";
+import {useAccountStore} from "@/store/account";
+import {useFolderStore} from "@/store/folder";
+import {useEmailStore} from "@/store/email";
+import {folderAdd, folderRename, folderDelete, folderSort, folderMove} from "@/request/folder";
+import {hasPerm} from "@/perm/perm";
+
+// fork 文件夹行（按账号，含未读数与乐观新建临时行）
+interface FolderItem {
+  folderId: number
+  name: string
+  unread?: number
+  _pending?: boolean
+}
 
 const settingStore = useSettingStore();
 const uiStore = useUiStore();
@@ -212,8 +220,9 @@ const emailStore = useEmailStore();
 const {t} = useI18n();
 const route = useRoute();
 
+
 // 个人区条目（图标尺寸与边距照抄原来的写法，外观不变；顺序与显隐由 sidebarStore 控制）
-const personalItems = [
+const personalItems: {key: string; icon: string; size: number; label: string; perm: string | null; cls?: string; labelMargin?: number}[] = [
   { key: 'email', icon: 'fluent:mail-inbox-20-regular', size: 20, label: 'inbox', perm: null },
   { key: 'send', icon: 'fluent:send-20-regular', size: 20, label: 'sent', perm: null },
   { key: 'draft', icon: 'fluent:document-20-regular', size: 20, label: 'drafts', perm: null },
@@ -241,11 +250,11 @@ const personalAfterFolders = computed(() => visiblePersonalItems.value.filter(it
 
 // 未读数字角标：收件箱/星标/垃圾邮件在行尾显示未读数，超过 99 显示 99+，没有未读不显示
 const UNREAD_BADGE_KEYS = ['email', 'star', 'spam']
-function unreadBadge(key) {
+function unreadBadge(key: string) {
   if (!UNREAD_BADGE_KEYS.includes(key)) {
     return ''
   }
-  const count = sidebarStore.unread[key === 'email' ? 'inbox' : key] || 0
+  const count = (sidebarStore.unread as Record<string, number>)[key === 'email' ? 'inbox' : key] || 0
   if (count <= 0) {
     return ''
   }
@@ -277,7 +286,7 @@ const logoUrl = computed(() => {
 const titleUsesDisplayFont = computed(() => !/\p{Script=Han}/u.test(settingStore.settings.title || ''))
 
 function openCompose() {
-  uiStore.writerRef.open()
+  uiStore.writerRef?.open()
 }
 
 // 文件夹组展开/收起（QQ 式 ▸/▾，默认折叠；点过后持久化记住，刷新按上次的来）
@@ -288,7 +297,7 @@ const foldersExpanded = computed({
 
 // 内联新建文件夹（学 QQ）：点 + 后在列表下方出输入框 + 保存；回车保存、Esc/× 取消
 const inlineCreate = reactive({ visible: false, name: '' })
-const inlineCreateInput = ref(null)
+const inlineCreateInput = ref<HTMLInputElement | null>(null)
 function openInlineCreate() {
   if (!foldersExpanded.value) foldersExpanded.value = true
   inlineCreate.visible = true
@@ -320,7 +329,7 @@ function saveInlineCreate() {
   // 下来，结算时等它落定后再判断是否还停在临时文件夹上；用户中途自己切走
   // 了（导航被中断）就不再动他的路由。
   const nav = router.push({ name: 'folder', params: { id: temp.folderId } })
-  const afterNav = (fn) => {
+  const afterNav = (fn: () => void) => {
     const run = () => {
       if (route.name === 'folder' && Number(route.params.id) === temp.folderId) fn()
     }
@@ -342,12 +351,12 @@ function saveInlineCreate() {
 }
 
 // 重命名文件夹弹窗
-const folderDialog = reactive({
+const folderDialog = reactive<{visible: boolean, editing: FolderItem | null, name: string}>({
   visible: false,
   editing: null,
   name: '',
 })
-function openRenameDialog(folder) {
+function openRenameDialog(folder: FolderItem) {
   // 正在创建中的临时行没有真实 id，改名没有意义，等接口回来再说
   if (folder._pending) {
     ElMessage({ message: t('folderPendingMsg'), type: 'warning', plain: true })
@@ -369,9 +378,19 @@ async function saveFolderEditor() {
   if (folderEditorBusy.value) return
   folderEditorBusy.value = true
   try {
-    const data = await folderAdd(editor.accountId, name)
+    // 上游调用方（folder-menu）不带 accountId：按当前账号建；带 id 是重命名
+    const accountId = editor.accountId || accountStore.currentAccountId
+    if (editor.id) {
+      await folderRename(editor.id, name)
+      editor.open = false
+      folderStore.refresh()
+      emailStore.loadFolders().catch(() => {})
+      editor.onDone?.()
+      return
+    }
+    const data = await folderAdd(accountId, name)
     if (data?.folderId && editor.emailIds.length) {
-      await folderMove(editor.emailIds, data.folderId, editor.accountId)
+      await folderMove(editor.emailIds, data.folderId, accountId)
       emailStore.pushDeleteIds(editor.emailIds)
       ElMessage({ message: t('moveSuccessMsg'), type: 'success', plain: true })
     } else {
@@ -380,6 +399,7 @@ async function saveFolderEditor() {
     editor.open = false
     if (!foldersExpanded.value) foldersExpanded.value = true
     folderStore.refresh()
+    emailStore.loadFolders().catch(() => {})
     sidebarStore.refreshUnread()
     editor.onDone?.()
   } catch {
@@ -392,7 +412,7 @@ async function saveFolderEditor() {
 function saveRenameDialog() {
   const editing = folderDialog.editing
   const name = folderDialog.name.trim()
-  folderRename(editing.folderId, name).then(async () => {
+  folderRename(editing!.folderId, name).then(async () => {
     folderDialog.visible = false
     ElMessage({ message: t('folderRenamedMsg'), type: 'success', plain: true })
     await folderStore.refresh()
@@ -401,13 +421,13 @@ function saveRenameDialog() {
 
 // 删除文件夹：里面的邮件先由后端移回收件箱；正在看这个文件夹时跳回收件箱视图
 // 上移/下移文件夹（上游 3669d91 的排序）：服务端交换后重拉列表
-async function moveFolder(folder, direction) {
+async function moveFolder(folder: FolderItem, direction: 'up' | 'down') {
   if (folder._pending) return
   await folderSort(folder.folderId, direction)
   folderStore.refresh()
 }
 
-function confirmDeleteFolder(folder) {
+function confirmDeleteFolder(folder: FolderItem) {
   // 正在创建中的临时行没有真实 id，删它没有意义，等接口回来再说
   if (folder._pending) {
     ElMessage({ message: t('folderPendingMsg'), type: 'warning', plain: true })

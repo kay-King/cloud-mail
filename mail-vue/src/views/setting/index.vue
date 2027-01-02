@@ -6,7 +6,7 @@
       <div class="title">{{$t('profile')}}</div>
       <div class="item setting-row">
         <div>{{$t('emailAccount')}}</div>
-        <div>{{ userStore.user.email }}</div>
+        <div>{{ userStore.user?.email }}</div>
       </div>
       <div class="item setting-row">
         <div>{{$t('password')}}</div>
@@ -164,7 +164,7 @@
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <el-switch v-else :model-value="!sidebarDraftHidden.includes(key)" @change="onSidebarDraftToggle(key, $event)" />
+          <el-switch v-else :model-value="!sidebarDraftHidden.includes(key)" @change="onSidebarDraftToggle(key, $event === true)" />
         </div>
       </div>
       <template #footer>
@@ -177,23 +177,23 @@
     </el-scrollbar>
   </div>
 </template>
-<script setup>
+<script setup lang="ts">
 import {reactive, ref, computed, defineOptions, watch, onMounted, onBeforeUnmount} from 'vue'
-import {resetPassword, userDelete, getSpamBlocklist, setSpamBlocklist} from "@/request/my.js";
-import {useUserStore} from "@/store/user.js";
-import router from "@/router/index.js";
-import {accountSetForward} from "@/request/account.js";
-import {useAccountStore} from "@/store/account.js";
+import {resetPassword, userDelete, getSpamBlocklist, setSpamBlocklist} from "@/request/my";
+import {useUserStore} from "@/store/user";
+import router from "@/router/index";
+import {accountSetForward} from "@/request/account";
+import {useAccountStore} from "@/store/account";
 import {useI18n} from "vue-i18n";
-import {useSettingStore} from "@/store/setting.js";
-import {useUiStore} from "@/store/ui.js";
+import {useSettingStore} from "@/store/setting";
+import {useUiStore} from "@/store/ui";
 import ThemeSelector from "@/components/theme-selector/index.vue";
 import AccountSwitcher from "@/components/account-switcher/index.vue";
-import {emailImport} from "@/request/email.js";
-import {useEmailStore} from "@/store/email.js";
+import {emailImport} from "@/request/email";
+import {useEmailStore} from "@/store/email";
 import {Icon} from "@iconify/vue";
 import Sortable from "@/assets/sortable.esm.js";
-import {useSidebarStore, SIDEBAR_DEFAULT_ORDER, SIDEBAR_HIDEABLE, SIDEBAR_UNREAD_KEYS} from "@/store/sidebar.js";
+import {useSidebarStore, SIDEBAR_DEFAULT_ORDER, SIDEBAR_HIDEABLE, SIDEBAR_UNREAD_KEYS} from "@/store/sidebar";
 
 const { t } = useI18n()
 const settingStore = useSettingStore()
@@ -201,16 +201,17 @@ const uiStore = useUiStore()
 const userStore = useUserStore();
 const accountStore = useAccountStore()
 const emailStore = useEmailStore();
-const importRef = ref(null)
+const importRef = ref<HTMLInputElement | null>(null)
 const importLoading = ref(false)
 
 function openImport() {
   importRef.value?.click();
 }
 
-function onImportFiles(e) {
-  const files = Array.from(e.target.files || []);
-  e.target.value = '';
+function onImportFiles(e: Event) {
+  const input = e.target as HTMLInputElement
+  const files = Array.from(input.files || []);
+  input.value = '';
   if (files.length === 0) return;
   const accountId = accountStore.currentAccountId;
   if (!accountId) {
@@ -248,13 +249,13 @@ const forwardLoading = ref(false)
 
 // 个人黑名单：针对当前登录用户（所有邮箱通用），与系统黑名单任一命中都进垃圾箱
 // 行内只留摘要，三个输入框收进弹窗（跟转发规则一个做法）
-const personalBlackList = ref({ blackFrom: [], blackSubject: [], blackContent: [] })
+const personalBlackList = ref<{blackFrom: string[], blackSubject: string[], blackContent: string[]}>({ blackFrom: [], blackSubject: [], blackContent: [] })
 const blackListLoading = ref(false)
 const blackListShow = ref(false)
 // 加载失败标志：加载失败时 personalBlackList 仍是初始空值，打开弹窗保存会清空服务端已有
 // 黑名单；失败后禁止打开弹窗与保存（跟侧边栏弹窗的 fail-safe 一个做法）
 const blackListLoadFailed = ref(false)
-const blackListDraft = ref({ blackFrom: [], blackSubject: [], blackContent: [] })
+const blackListDraft = ref<{blackFrom: string[], blackSubject: string[], blackContent: string[]}>({ blackFrom: [], blackSubject: [], blackContent: [] })
 const blackListSummary = computed(() => {
   const total = personalBlackList.value.blackFrom.length + personalBlackList.value.blackSubject.length + personalBlackList.value.blackContent.length
   return total === 0 ? t('blackListEmpty') : t('blackListCount', { count: total })
@@ -315,28 +316,28 @@ function savePersonalBlackList() {
 const sidebarStore = useSidebarStore()
 const sidebarShow = ref(false)
 const sidebarSaving = ref(false)
-const sidebarListRef = ref(null)
+const sidebarListRef = ref<HTMLElement | null>(null)
 // 草稿：打开弹窗时从 store 复制一份，弹窗里只改草稿
 const sidebarDraftOrder = ref([...SIDEBAR_DEFAULT_ORDER])
-const sidebarDraftHidden = ref([])
-const sidebarDraftShowIfUnread = ref([])
-let sidebarSortable = null
-const sidebarItemLabels = {
+const sidebarDraftHidden = ref<string[]>([])
+const sidebarDraftShowIfUnread = ref<string[]>([])
+let sidebarSortable: {destroy(): void} | null = null
+const sidebarItemLabels: Record<string, string> = {
   email: 'inbox', send: 'sent', draft: 'drafts', star: 'starred', spam: 'spam',
   trash: 'trash', attachments: 'myAttachments', contacts: 'contacts', setting: 'settings'
 }
-function sidebarItemLabel(key) {
+function sidebarItemLabel(key: string) {
   return t(sidebarItemLabels[key] || key)
 }
-function isSidebarHideable(key) {
+function isSidebarHideable(key: string) {
   return SIDEBAR_HIDEABLE.includes(key)
 }
-function isSidebarUnreadKey(key) {
+function isSidebarUnreadKey(key: string) {
   return SIDEBAR_UNREAD_KEYS.includes(key)
 }
 // 摘要：默认「全部显示」；有隐藏 / 有未读时显示时列出来
 const sidebarSummary = computed(() => {
-  const parts = []
+  const parts: string[] = []
   if (sidebarStore.hidden.length > 0) {
     parts.push(t('sidebarSummaryHidden', { count: sidebarStore.hidden.length }))
   }
@@ -360,7 +361,7 @@ function resetSidebarDraft() {
   sidebarDraftShowIfUnread.value = []
 }
 // 草稿的三段显隐：show 显示 / unread 有未读时显示 / hide 隐藏
-function sidebarDraftVisibility(key) {
+function sidebarDraftVisibility(key: string) {
   if (sidebarDraftHidden.value.includes(key)) {
     return 'hide'
   }
@@ -370,7 +371,7 @@ function sidebarDraftVisibility(key) {
   return 'show'
 }
 // 下拉框触发器上只显示当前选项的文字
-function sidebarVisibilityLabel(key) {
+function sidebarVisibilityLabel(key: string) {
   const mode = sidebarDraftVisibility(key)
   if (mode === 'unread') {
     return t('sidebarShowIfUnread')
@@ -380,7 +381,7 @@ function sidebarVisibilityLabel(key) {
   }
   return t('sidebarShow')
 }
-function setDraftVisibility(key, mode) {
+function setDraftVisibility(key: string, mode: string) {
   if (!SIDEBAR_HIDEABLE.includes(key)) {
     return
   }
@@ -394,13 +395,13 @@ function setDraftVisibility(key, mode) {
     ? [...new Set([...sidebarDraftShowIfUnread.value, key])]
     : sidebarDraftShowIfUnread.value.filter(k => k !== key)
 }
-function onSidebarDraftVisibility(key, mode) {
+function onSidebarDraftVisibility(key: string, mode: string) {
   setDraftVisibility(key, mode)
 }
-function onSidebarDraftToggle(key, show) {
+function onSidebarDraftToggle(key: string, show: boolean) {
   setDraftVisibility(key, show ? 'show' : 'hide')
 }
-function onSidebarDraftDragEnd(evt) {
+function onSidebarDraftDragEnd(evt: {oldIndex?: number, newIndex?: number}) {
   const { oldIndex, newIndex } = evt
   if (oldIndex === undefined || newIndex === undefined || oldIndex === newIndex) {
     return
@@ -536,7 +537,7 @@ function saveForward() {
       verified: 'forwardVerifyVerified',
       failed: 'forwardVerifyFailed',
       'no-token': 'forwardVerifyManual',
-    }[status] || 'saveSuccessMsg'
+    }[status as string] || 'saveSuccessMsg'
     let message = t(msgKey)
     const appliedCount = data?.appliedCount || 1
     if (appliedCount > 1) {
@@ -544,7 +545,7 @@ function saveForward() {
     }
     ElMessage({
       message,
-      type: ['exists', 'failed', 'no-token'].includes(status) ? 'warning' : 'success',
+      type: ['exists', 'failed', 'no-token'].includes(status ?? '') ? 'warning' : 'success',
       plain: true,
       duration: 5000,
     });
@@ -559,7 +560,7 @@ defineOptions({
   name: 'setting'
 })
 
-function changeLang(lang) {
+function changeLang(lang: "zh" | "en") {
   let setting = {}
   try {
     setting = JSON.parse(localStorage.getItem('setting') || '{}')

@@ -29,7 +29,7 @@
         </div>
         <el-table
             v-if="!isMobile"
-            :empty-text="first ? '' : null"
+            :empty-text="first ? '' : undefined"
             :data="logs"
             style="width: 100%;"
             @row-click="openDetail"
@@ -118,15 +118,16 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import {ref, reactive, watch, computed, onMounted, onUnmounted, nextTick} from "vue";
 import {Icon} from "@iconify/vue";
 import {ElMessage, ElMessageBox} from "element-plus";
 import {useI18n} from "vue-i18n";
 import loading from "@/components/loading/index.vue";
-import {auditList, auditDelete, auditClear} from "@/request/audit.js";
-import {useAuditStore} from "@/store/audit.js";
-import {auditActionLabelKey} from "@/utils/audit-actions.js";
+import {auditList, auditDelete, auditClear, type AuditListParams} from "@/request/audit";
+import type {AuditLog} from "@entity/audit-log";
+import {useAuditStore} from "@/store/audit";
+import {auditActionLabelKey} from "@/utils/audit-actions";
 import {tzDayjs} from "@/utils/day.js";
 
 const {t} = useI18n()
@@ -141,16 +142,16 @@ const params = reactive({
   num: 1,
   size: 20
 })
-const logs = ref([])
+const logs = ref<AuditLog[]>([])
 const total = ref(0)
 const tableLoading = ref(false)
 const loadingMore = ref(false)
 const noMore = ref(false)
-const scrollRef = ref(null)
+const scrollRef = ref<HTMLElement | null>(null)
 const first = ref(true)
 const detailShow = ref(false)
-const currentRow = ref(null)
-const selectedLogs = ref([])
+const currentRow = ref<AuditLog | null>(null)
+const selectedLogs = ref<AuditLog[]>([])
 
 // 手机端（≤767px）用卡片列表代替表格，表格 7 列太宽、手机上要横向拖动才能看全
 const isMobile = ref(window.innerWidth <= 767)
@@ -165,11 +166,11 @@ watch(isMobile, () => {
   selectedLogs.value = []
 })
 
-function isSelected(row) {
+function isSelected(row: AuditLog) {
   return selectedLogs.value.some(item => item.logId === row.logId)
 }
 
-function toggleSelect(row) {
+function toggleSelect(row: AuditLog) {
   if (isSelected(row)) {
     selectedLogs.value = selectedLogs.value.filter(item => item.logId !== row.logId)
   } else {
@@ -188,7 +189,7 @@ function toggleSelectAll() {
   }
 }
 
-function applySearchParams(searchParams) {
+function applySearchParams(searchParams: {userEmail?: string; action?: string; startDate?: string; endDate?: string}) {
   params.userEmail = searchParams.userEmail || ''
   params.action = searchParams.action || ''
   params.startDate = searchParams.startDate || ''
@@ -205,7 +206,7 @@ watch(
   {deep: true}
 )
 
-function formatDateTime(ms) {
+function formatDateTime(ms: number) {
   if (!ms) return ''
   const d = tzDayjs(Number(ms))
   if (!d.isValid()) return ''
@@ -213,7 +214,7 @@ function formatDateTime(ms) {
 }
 
 // 手机卡片上的时间：带年份，不带秒
-function formatCardTime(ms) {
+function formatCardTime(ms: number) {
   if (!ms) return ''
   const d = tzDayjs(Number(ms))
   if (!d.isValid()) return ''
@@ -227,7 +228,7 @@ function fetchList(append = false) {
     tableLoading.value = true
     noMore.value = false
   }
-  const query = {
+  const query: AuditListParams = {
     userEmail: params.userEmail,
     action: params.action,
     num: params.num,
@@ -272,20 +273,20 @@ function maybeLoadMore() {
 }
 
 // 无限滚动：滑到底部自动加载下一页（手机端与桌面端通用，照附件页的做法）
-function onScroll(e) {
+function onScroll(e: Event) {
   if (tableLoading.value || loadingMore.value || noMore.value) return
-  const el = e.target
+  const el = e.target as HTMLElement
   if (el.scrollTop + el.clientHeight >= el.scrollHeight - 120) {
     params.num += 1
     fetchList(true)
   }
 }
 
-function selectionChange(selection) {
+function selectionChange(selection: AuditLog[]) {
   selectedLogs.value = selection
 }
 
-function deleteOne(row) {
+function deleteOne(row: AuditLog) {
   ElMessageBox.confirm(t('auditDeleteOneConfirm'), t('delete'), {
     confirmButtonText: t('confirm'),
     cancelButtonText: t('cancel'),
@@ -329,7 +330,7 @@ function clearAll() {
   })
 }
 
-function openDetail(row, column) {
+function openDetail(row: AuditLog, column?: {type?: string}) {
   // 点桌面端勾选框时 Element Plus 同样会触发 row-click；选框列不打开详情（手机卡片调 openDetail(row) 时 column 为空，不受影响）
   if (column && column.type === 'selection') return
   currentRow.value = row

@@ -55,7 +55,7 @@
         </div>
         <div class="panel-view">
           <template v-if="panelRow && !panel.error">
-            <img v-if="panelType === 'image'" :src="panelUrl" class="panel-img" :alt="panelRow.filename"
+            <img v-if="panelType === 'image'" :src="panelUrl" class="panel-img" :alt="panelRow.filename ?? undefined"
                  @click="openPanelImageViewer" @error="panel.error = $t('fetchAttFailed')"/>
             <div v-else-if="panelType === 'pdf'" class="panel-pdf">
               <iframe :src="panelUrl" frameborder="0"></iframe>
@@ -93,7 +93,7 @@
       </div>
     </div>
   </div>
-  <el-dialog v-model="previewDialog.visible" :title="previewDialog.filename" :fullscreen="isMobile"
+  <el-dialog v-model="previewDialog.visible" :title="previewDialog.filename ?? undefined" :fullscreen="isMobile"
              :width="isMobile ? '100%' : '720px'" class="att-preview-dialog" @closed="onPreviewClosed">
     <div v-if="previewDialog.type === 'pdf'" class="preview-pdf">
       <iframe :src="previewDialog.url" frameborder="0"></iframe>
@@ -129,36 +129,40 @@
   </el-dialog>
 </template>
 
-<script setup>
-import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch} from "vue";
+<script setup lang="ts">
+import {computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, type Component} from "vue";
+import type {Att} from "@entity/att";
+import type {OfficeLibInstance} from "@/utils/office-preview";
 import {useI18n} from "vue-i18n";
 import {ElMessage} from "element-plus";
 import {Icon} from "@iconify/vue";
-import {attStar} from "@/request/att.js";
+import {attStar} from "@/request/att";
 import {formatBytes, getExtName} from "@/utils/file-utils.js";
 import {getIconByName} from "@/utils/icon-utils.js";
-import {loadOfficeLib, openPreviewWindow} from "@/utils/office-preview.js";
+import {loadOfficeLib, openPreviewWindow} from "@/utils/office-preview";
 import {cvtR2Url} from "@/utils/convert.js";
-import {IMAGE_PREVIEW_EXTS, TEXT_PREVIEW_EXTS, AUDIO_PREVIEW_EXTS, VIDEO_PREVIEW_EXTS, TEXT_PREVIEW_MAX} from "@/utils/preview-types.js";
+import {IMAGE_PREVIEW_EXTS, TEXT_PREVIEW_EXTS, AUDIO_PREVIEW_EXTS, VIDEO_PREVIEW_EXTS, TEXT_PREVIEW_MAX} from "@/utils/preview-types";
 
 const {t} = useI18n()
 
 const emit = defineEmits(['star-toggled'])
 
 // 当前预览的附件行集合（附件页传当前列表，邮件详情页传该邮件的附件列表）
-const rows = ref([])
+// 预览行：附件页传 AttListItemVo、详情页传 Att，共用字段取交集
+type PreviewRow = Pick<Att, 'attId' | 'key' | 'filename' | 'mimeType' | 'size' | 'isStar'>
+const rows = ref<PreviewRow[]>([])
 const showStar = ref(true)
 
 const isMobile = ref(window.innerWidth <= 767)
 
 // 预览面板尺寸：右下角可拖拽缩放，记住上次的大小
-const panelBoxRef = ref(null)
+const panelBoxRef = ref<HTMLElement | null>(null)
 const panelSize = ref(loadPanelSize())
 const panelBoxStyle = computed(() => ({
   width: panelSize.value.width + 'px',
   height: panelSize.value.height + 'px',
 }))
-let panelResizeObserver = null
+let panelResizeObserver: ResizeObserver | null = null
 
 function loadPanelSize() {
   try {
@@ -200,7 +204,7 @@ onBeforeUnmount(() => {
   destroyDialogOffice()
 })
 
-function downloadRow(row) {
+function downloadRow(row: PreviewRow | null) {
   if (!row) return
   const a = document.createElement('a')
   a.href = cvtR2Url(row.key)
@@ -215,11 +219,14 @@ function downloadRow(row) {
 // 扩展名名单在 utils/preview-types.js，与详情页眼睛图标共用；preview.html 里另有一份副本，改名单时同步。
 
 const showImagePreview = ref(false)
-const previewImageUrls = ref([])
+const previewImageUrls = ref<string[]>([])
 const previewImageIndex = ref(0)
 // pptx 是 Vue 组件（vendored UMD），面板与弹窗共用同一个组件对象
-const pptxComp = ref(null)
-const previewDialog = reactive({
+const pptxComp = ref<Component | null>(null)
+const previewDialog = reactive<{
+  visible: boolean; type: string; filename: string | null; url: string; text: string;
+  row: PreviewRow | null; loading: boolean; error: string; errorDetail: string;
+}>({
   visible: false,
   type: '',
   filename: '',
@@ -231,11 +238,11 @@ const previewDialog = reactive({
   errorDetail: '',
 })
 
-function previewType(row) {
+function previewType(row: PreviewRow) {
   const ext = getExtName(row.filename || '')
   if (IMAGE_PREVIEW_EXTS.includes(ext)) return 'image'
   if (ext === 'pdf') return 'pdf'
-  if (TEXT_PREVIEW_EXTS.includes(ext) && row.size <= TEXT_PREVIEW_MAX) return 'text'
+  if (TEXT_PREVIEW_EXTS.includes(ext) && (row.size ?? 0) <= TEXT_PREVIEW_MAX) return 'text'
   if (AUDIO_PREVIEW_EXTS.includes(ext)) return 'audio'
   if (VIDEO_PREVIEW_EXTS.includes(ext)) return 'video'
   if (ext === 'docx') return 'docx'
@@ -245,7 +252,7 @@ function previewType(row) {
 }
 
 // 对外入口：rowsArg 为当前附件行集合，row 为要点开的那一行，opts.admin 为 true 时面板不显示星标
-function open(rowsArg, row, opts = {}) {
+function open(rowsArg: PreviewRow[], row: PreviewRow, opts: {admin?: boolean} = {}) {
   rows.value = rowsArg || []
   showStar.value = !opts.admin
   if (!isMobile.value) {
@@ -268,7 +275,7 @@ function open(rowsArg, row, opts = {}) {
   openDialog(row, type, url)
 }
 
-async function openDialog(row, type, url) {
+async function openDialog(row: PreviewRow, type: string, url: string) {
   if (type === 'text') {
     try {
       const res = await fetch(url)
@@ -301,9 +308,9 @@ function isOpen() {
 defineExpose({open, isOpen})
 
 // ---- 手机端弹窗里的 Office 预览 ----
-const dialogOfficeRef = ref(null)
-const dialogPptxRef = ref(null)
-let dialogOfficeInstance = null
+const dialogOfficeRef = ref<HTMLElement | null>(null)
+const dialogPptxRef = ref<HTMLElement | null>(null)
+let dialogOfficeInstance: OfficeLibInstance | null = null
 let dialogRenderSeq = 0
 
 function destroyDialogOffice() {
@@ -320,7 +327,7 @@ function destroyDialogOffice() {
 // pptx 是 Vue 组件，没有可 await 的渲染完成回调：轮询等第一页幻灯片
 // （.pptx-preview-slide-wrapper）出现再撤加载遮罩，否则会先看到渲染器黑底闪一下；
 // 最多等 10 秒，切换文件/关闭/出错时提前退出
-async function waitForPptxSlide(container, stop) {
+async function waitForPptxSlide(container: HTMLElement | null, stop: () => boolean) {
   const deadline = Date.now() + 10000
   while (Date.now() < deadline) {
     if (stop()) return
@@ -341,7 +348,7 @@ async function renderDialogOffice() {
     try {
       pptxComp.value = await loadOfficeLib('pptx')
       await nextTick()
-      await waitForPptxSlide(dialogPptxRef.value, () => seq !== dialogRenderSeq || previewDialog.error)
+      await waitForPptxSlide(dialogPptxRef.value, () => seq !== dialogRenderSeq || !!previewDialog.error)
     } catch (e) {
       if (seq === dialogRenderSeq) {
         previewDialog.error = t('previewFailed')
@@ -356,7 +363,7 @@ async function renderDialogOffice() {
   try {
     await nextTick()
     if (seq !== dialogRenderSeq) return
-    const lib = await loadOfficeLib(type)
+    const lib = await loadOfficeLib(type as 'docx' | 'xlsx')
     if (seq !== dialogRenderSeq || !previewDialog.visible) return
     const inst = lib.init(dialogOfficeRef.value)
     dialogOfficeInstance = inst
@@ -371,14 +378,14 @@ async function renderDialogOffice() {
   }
 }
 
-function onDialogPptxError(e) {
+function onDialogPptxError(e: unknown) {
   previewDialog.error = t('previewFailed')
   previewDialog.errorDetail = errorDetailOf(e)
 }
 
 // 预览失败时附带的原始错误信息（截断，方便定位是文件问题还是解析库问题）
-function errorDetailOf(e) {
-  const msg = e && e.message ? String(e.message) : ''
+function errorDetailOf(e: unknown) {
+  const msg = e && (e as {message?: unknown}).message ? String((e as {message?: unknown}).message) : ''
   return msg ? msg.slice(0, 200) : ''
 }
 
@@ -403,10 +410,10 @@ const panel = reactive({
   errorDetail: '',
 })
 const panelText = ref('')
-const panelListRef = ref(null)
-const panelOfficeRef = ref(null)
-const panelPptxRef = ref(null)
-let panelOfficeInstance = null
+const panelListRef = ref<HTMLElement | null>(null)
+const panelOfficeRef = ref<HTMLElement | null>(null)
+const panelPptxRef = ref<HTMLElement | null>(null)
+let panelOfficeInstance: OfficeLibInstance | null = null
 let panelRenderSeq = 0
 
 const panelRow = computed(() => panel.index >= 0 ? rows.value[panel.index] : null)
@@ -426,7 +433,7 @@ function destroyPanelOffice() {
   if (panelOfficeRef.value) panelOfficeRef.value.innerHTML = ''
 }
 
-function openPanel(row) {
+function openPanel(row: PreviewRow) {
   const idx = rows.value.findIndex(r => r.attId === row.attId)
   if (idx < 0) return
   panel.index = idx
@@ -442,17 +449,17 @@ function closePanel() {
   window.removeEventListener('keydown', onPanelKeydown)
 }
 
-function onPanelKeydown(e) {
+function onPanelKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') closePanel()
 }
 
-function stepPanel(d) {
+function stepPanel(d: number) {
   const next = panel.index + d
   if (next < 0 || next >= rows.value.length) return
   panel.index = next
 }
 
-function jumpPanel(idx) {
+function jumpPanel(idx: number) {
   if (idx !== panel.index) panel.index = idx
 }
 
@@ -465,13 +472,13 @@ function scrollPanelActiveIntoView() {
   })
 }
 
-function onPanelMoreCommand(cmd) {
+function onPanelMoreCommand(cmd: string) {
   if (cmd === 'newWindow' && panelRow.value) {
     openPreviewWindow(panelRow.value, panelUrl.value)
   }
 }
 
-function onPanelPptxError(e) {
+function onPanelPptxError(e: unknown) {
   panel.error = t('previewFailed')
   panel.errorDetail = errorDetailOf(e)
 }
@@ -481,7 +488,7 @@ function openPanelImageViewer() {
   if (!panelRow.value) return
   const images = rows.value.filter(r => previewType(r) === 'image')
   previewImageUrls.value = images.map(r => cvtR2Url(r.key))
-  previewImageIndex.value = Math.max(0, images.findIndex(r => r.attId === panelRow.value.attId))
+  previewImageIndex.value = Math.max(0, images.findIndex(r => r.attId === panelRow.value!.attId))
   showImagePreview.value = true
 }
 
@@ -536,7 +543,7 @@ async function renderPanel() {
       pptxComp.value = comp
       await nextTick()
       // 组件挂上后还要下载并解析 pptx 文件才出第一页：等幻灯片出现再撤遮罩
-      await waitForPptxSlide(panelPptxRef.value, () => seq !== panelRenderSeq || panel.error)
+      await waitForPptxSlide(panelPptxRef.value, () => seq !== panelRenderSeq || !!panel.error)
     } catch (e) {
       if (seq === panelRenderSeq) {
         panel.error = t('previewFailed')
@@ -555,7 +562,7 @@ watch([() => panel.visible, () => panel.index], () => {
   }
 })
 
-async function toggleStar(row) {
+async function toggleStar(row: PreviewRow) {
   const next = row.isStar ? 0 : 1
   try {
     await attStar([row.attId], next)

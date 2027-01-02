@@ -26,15 +26,17 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import {useAccountStore} from "@/store/account.js";
 import {useEmailStore} from "@/store/email.js";
 import {useUiStore} from "@/store/ui.js";
-import {useSidebarStore} from "@/store/sidebar.js";
+import {useSidebarStore} from "@/store/sidebar";
 import emailScroll from "@/components/email-scroll/index.vue"
 import {Icon} from "@iconify/vue";
 import {emailList, emailDelete, emailMarkSpam} from "@/request/email.js";
-import {useListHandlers} from "@/composables/useListHandlers.js";
+import {useListHandlers} from "@/composables/useListHandlers";
+import type {MailScroll} from "@/store/email";
+import type {EmailRow} from "@/types/email";
 import {defineOptions, ref, watch, computed} from "vue";
 import router from "@/router/index.js";
 import {useRoute} from "vue-router";
@@ -51,24 +53,24 @@ const accountStore = useAccountStore();
 const sidebarStore = useSidebarStore();
 const {t} = useI18n()
 const route = useRoute();
-const scroll = ref({})
+const scroll = ref<MailScroll | null>(null)
 
 // 往来对象：发件人卡片「查看往来邮件」带过来的地址（路由守卫已保证非空）
-const address = computed(() => route.query.address || '')
+const address = computed(() => String(route.query.address || ''))
 
 watch(() => accountStore.currentAccountId, () => {
-  scroll.value.refreshList();
+  scroll.value?.refreshList();
 })
 
-function getEmailList(emailId, size) {
+function getEmailList(emailId: number, size: number) {
   const accountId = accountStore.currentAccountId;
-  const allReceive = accountStore.currentAccount.allReceive;
+  const allReceive = accountStore.currentAccount?.allReceive ?? 0;
   // type=-1：收发都查（服务端 emailListFilters 已支持，回收站同款）；
   // correspondent：发件或收件地址命中对方，来信和自己发给对方的都在一页里
   return emailList(accountId, allReceive, emailId, 0, size, -1, {type: 'correspondent', text: address.value})
 }
 
-function jumpContent(email) {
+function jumpContent(email: EmailRow) {
   emailStore.contentData.email = { ...email }
   emailStore.contentData.delType = 'logic'
   emailStore.contentData.showStar = true
@@ -82,7 +84,7 @@ function jumpContent(email) {
 
 // 标为垃圾：只处理收件份。列表里混着发件份，服务端会忽略它们，但 deleteIds 信号
 // 会把勾选的发件份也从列表里拼掉——所以先按类型过滤，只把收件份的 id 交下去
-function markSpamEmails(emailIds) {
+function markSpamEmails(emailIds: number | number[]) {
   const ids = Array.isArray(emailIds) ? emailIds : [emailIds]
   const list = scroll.value?.emailList || []
   const receivedIds = ids.filter(id => {
@@ -103,11 +105,11 @@ function markSpamEmails(emailIds) {
 
 const {handleListRead, handleListUnread, handleStarAdd, handleStarCancel} = useListHandlers()
 
-function addStar(email) {
+function addStar(email: EmailRow) {
   emailStore.starScroll?.addItem(email)
 }
 
-function cancelStar(email) {
+function cancelStar(email: EmailRow) {
   emailStore.starScroll?.deleteEmail([email.emailId])
 }
 </script>

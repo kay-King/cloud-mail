@@ -43,15 +43,17 @@
   </emailScroll>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import {useAccountStore} from "@/store/account.js";
 import {useEmailStore} from "@/store/email.js";
 import {useUiStore} from "@/store/ui.js";
-import {useSidebarStore} from "@/store/sidebar.js";
+import {useSidebarStore} from "@/store/sidebar";
 import emailScroll from "@/components/email-scroll/index.vue"
 import {Icon} from "@iconify/vue";
 import {emailList, emailDelete, emailUnmarkSpam, emailClearSpam} from "@/request/email.js";
-import {useListHandlers, useSelectedIds} from "@/composables/useListHandlers.js";
+import {useListHandlers, useSelectedIds} from "@/composables/useListHandlers";
+import type {MailScroll} from "@/store/email";
+import type {EmailRow} from "@/types/email";
 import {defineOptions, onMounted, ref, watch, computed} from "vue";
 import router from "@/router/index.js";
 import {ElMessage, ElMessageBox} from "element-plus";
@@ -66,7 +68,7 @@ const emailStore = useEmailStore();
 const uiStore = useUiStore();
 const accountStore = useAccountStore();
 const sidebarStore = useSidebarStore();
-const scroll = ref({})
+const scroll = ref<MailScroll | null>(null)
 const search = emailStore.mailboxSearch('spam')
 
 // 列表里的标已读：成功后刷新侧边栏未读数
@@ -80,22 +82,22 @@ const spamCount = computed(() => {
 })
 
 onMounted(() => {
-  emailStore.spamScroll = scroll;
+  emailStore.spamScroll = scroll.value;
 })
 
 watch(() => accountStore.currentAccountId, () => {
-  scroll.value.refreshList();
+  scroll.value?.refreshList();
 })
 
 watch(
   () => search.searchParams,
   () => {
-    scroll.value.refreshList()
+    scroll.value?.refreshList()
   },
   {deep: true}
 )
 
-function jumpContent(email) {
+function jumpContent(email: EmailRow) {
   emailStore.contentData.email = { ...email }
   emailStore.contentData.delType = 'spam'
   // 垃圾箱的邮件也要点开即标已读（原来是 false，点开不标已读，「有未读时显示」的垃圾箱读完也不消失）
@@ -107,9 +109,9 @@ function jumpContent(email) {
   router.push({name: 'content', params: {mailbox: 'spam'}})
 }
 
-function getEmailList(emailId, size) {
+function getEmailList(emailId: number, size: number) {
   const accountId = accountStore.currentAccountId;
-  const allReceive = accountStore.currentAccount.allReceive;
+  const allReceive = accountStore.currentAccount?.allReceive ?? 0;
   // type=0 只查收到的，spam=1 只查垃圾
   return emailList(accountId, allReceive, emailId, 0, size, 0, search.searchParams, 0, 1).then(data => {
     if (data.latestEmail) {
@@ -120,8 +122,8 @@ function getEmailList(emailId, size) {
   })
 }
 
-function unmarkSpamEmails(emailIds) {
-  return emailUnmarkSpam(emailIds).then(() => {
+function unmarkSpamEmails(emailIds: number | number[]) {
+  return emailUnmarkSpam(Array.isArray(emailIds) ? emailIds : [emailIds]).then(() => {
     ElMessage({
       message: t('unspamSuccessMsg'),
       type: 'success',
@@ -149,14 +151,14 @@ function handleClearSpam() {
     type: 'warning'
   }).then(() => {
     const accountId = accountStore.currentAccountId;
-    const allReceive = accountStore.currentAccount.allReceive;
+    const allReceive = accountStore.currentAccount?.allReceive ?? 0;
     emailClearSpam(accountId, allReceive).then(() => {
       ElMessage({
         message: t('clearSpamSuccessMsg'),
         type: 'success',
         plain: true
       })
-      scroll.value.refreshList();
+      scroll.value?.refreshList();
       // 清空垃圾箱后未读数归零
       sidebarStore.refreshUnread()
     })

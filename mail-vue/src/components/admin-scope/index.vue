@@ -99,11 +99,11 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import {computed, onMounted, ref} from "vue";
 import {useI18n} from "vue-i18n";
 import {Icon} from "@iconify/vue";
-import {adminUsers, adminAccounts} from "@/request/all-email.js";
+import {adminUsers, adminAccounts, type AdminAccountRow, type AdminUserRow} from "@/request/all-email";
 import {formatBytes} from "@/utils/file-utils.js";
 import {tzDayjs} from "@/utils/day.js";
 
@@ -117,12 +117,12 @@ const emit = defineEmits(['change'])
 const {t} = useI18n()
 
 const level = ref('users')
-const users = ref([])
+const users = ref<AdminUserRow[]>([])
 const keyword = ref('')
 const loadingUsers = ref(true)
 const loadingAccounts = ref(false)
-const selectedUser = ref(null)
-const accounts = ref([])
+const selectedUser = ref<AdminUserRow | null>(null)
+const accounts = ref<AdminAccountRow[]>([])
 const selectedAccountId = ref(0)
 
 const allCount = computed(() => accounts.value.reduce(
@@ -137,8 +137,8 @@ const filteredUsers = computed(() => {
 // 表格第一行固定是「全部」入口（带全站汇总），下面是用户
 const tableRows = computed(() => {
   if (loadingUsers.value) return []
-  const sum = key => users.value.reduce((n, u) => n + (u[key] || 0), 0)
-  const maxTime = key => users.value.reduce((m, u) => (u[key] && (!m || u[key] > m) ? u[key] : m), null)
+  const sum = (key: 'receiveCount' | 'sendCount' | 'attCount' | 'accountCount' | 'unreadCount' | 'attTotalSize') => users.value.reduce((n, u) => n + (u[key] || 0), 0)
+  const maxTime = (key: 'lastEmailTime' | 'lastAttTime') => users.value.reduce<string | null>((m, u) => (u[key] && (!m || u[key]! > m) ? u[key] : m), null)
   return [{
     all: true,
     receiveCount: sum('receiveCount'),
@@ -152,11 +152,11 @@ const tableRows = computed(() => {
   }, ...filteredUsers.value]
 })
 
-function formatTime(time) {
+function formatTime(time: string | null) {
   return time ? tzDayjs(time).format('YYYY-MM-DD HH:mm') : '-'
 }
 
-function onRowClick(row) {
+function onRowClick(row: AdminUserRow & {all?: boolean}) {
   if (row.all) chooseAll()
   else chooseUser(row)
 }
@@ -183,7 +183,7 @@ async function chooseAll() {
   }
 }
 
-async function chooseUser(u) {
+async function chooseUser(u: AdminUserRow) {
   selectedUser.value = u
   accounts.value = []
   selectedAccountId.value = 0
@@ -201,7 +201,7 @@ async function chooseUser(u) {
   }
 }
 
-function chooseAccount(a) {
+function chooseAccount(a: {accountId: number}) {
   if (a.accountId === selectedAccountId.value) return
   selectedAccountId.value = a.accountId
   emit('change', {user: selectedUser.value, accountId: a.accountId})

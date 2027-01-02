@@ -21,21 +21,23 @@
   </emailScroll>
 </template>
 
-<script setup>
-import {useAccountStore} from "@/store/account.js";
-import {useEmailStore} from "@/store/email.js";
-import {useUiStore} from "@/store/ui.js";
-import {useSidebarStore} from "@/store/sidebar.js";
-import {useFolderStore} from "@/store/folder.js";
+<script setup lang="ts">
+import type {MailScroll} from '@/store/email'
+import type {EmailRow} from '@/types/email'
+import {useAccountStore} from "@/store/account";
+import {useEmailStore} from "@/store/email";
+import {useUiStore} from "@/store/ui";
+import {useSidebarStore} from "@/store/sidebar";
+import {useFolderStore} from "@/store/folder";
 import emailScroll from "@/components/email-scroll/index.vue"
-import {emailList, emailDelete, emailMarkSpam} from "@/request/email.js";
-import {useListHandlers, useMoveEmails} from "@/composables/useListHandlers.js";
-import {defineOptions, onMounted, ref, watch, computed} from "vue";
+import {emailList, emailDelete, emailMarkSpam} from "@/request/email";
+import {useListHandlers, useMoveEmails} from "@/composables/useListHandlers";
+import {defineOptions, onBeforeUnmount, onMounted, ref, watch, computed} from "vue";
 import {ElMessage} from "element-plus";
 import {useI18n} from "vue-i18n";
-import router from "@/router/index.js";
+import router from "@/router/index";
 import {useRoute} from "vue-router";
-import { retryInboxWsNow } from "@/websocket/inbox-sync.js";
+import { retryInboxWsNow } from "@/websocket/inbox-sync";
 
 defineOptions({
   name: 'folder'
@@ -48,30 +50,34 @@ const sidebarStore = useSidebarStore();
 const folderStore = useFolderStore();
 const {t} = useI18n()
 const route = useRoute()
-const scroll = ref({})
+const scroll = ref<MailScroll | null>(null)
 
-// 当前文件夹 id（路由参数）：同一组件在不同文件夹之间复用，靠 watch 刷新
+// 当前文件夹 id（路由参数，fork）：同一组件在不同文件夹之间复用，靠 watch 刷新；
+// 上游是 props.folderId + 每文件夹 KeepAlive，fork 文件夹按账号分、切账号要重拉，故保留路由式
 const folderId = computed(() => Number(route.params.id) || 0)
 const search = computed(() => emailStore.mailboxSearch('folder:' + folderId.value))
 
 onMounted(() => {
-  emailStore.folderScroll = scroll;
+  emailStore.folderScroll = scroll.value;
+})
+onBeforeUnmount(() => {
+  emailStore.folderScroll = null
 })
 
 
 watch(() => accountStore.currentAccountId, () => {
-  scroll.value.refreshList();
+  scroll.value?.refreshList();
 })
 
 // 切到另一个文件夹时重拉（组件复用，不靠挂载）
 watch(folderId, () => {
-  scroll.value.refreshList();
+  scroll.value?.refreshList();
 })
 
 watch(
   () => search.value.searchParams,
   () => {
-    scroll.value.refreshList()
+    scroll.value?.refreshList()
   },
   {deep: true}
 )
@@ -81,7 +87,7 @@ function onRefreshSuccess() {
   retryInboxWsNow()
 }
 
-function jumpContent(email) {
+function jumpContent(email: EmailRow) {
   emailStore.contentData.email = { ...email }
   emailStore.contentData.delType = 'logic'
   emailStore.contentData.showUnread = true
@@ -92,7 +98,7 @@ function jumpContent(email) {
   router.push({name: 'content', params: {mailbox: 'folder'}})
 }
 
-function markSpamEmails(emailIds) {
+function markSpamEmails(emailIds: number[]) {
   return emailMarkSpam(emailIds).then(() => {
     ElMessage({
       message: t('markSpamSuccessMsg'),
@@ -109,23 +115,20 @@ const {handleListRead, handleListUnread, handleStarAdd, handleStarCancel} = useL
 const {moveEmails} = useMoveEmails()
 
 
-function addStar(email) {
+function addStar(email: EmailRow) {
   emailStore.starScroll?.addItem(email)
 }
 
-function cancelStar(email) {
+function cancelStar(email: EmailRow) {
   emailStore.starScroll?.deleteEmail([email.emailId])
 }
 
-function getEmailList(emailId, size) {
-  const accountId =  accountStore.currentAccountId;
-  const allReceive = accountStore.currentAccount.allReceive;
-  return emailList(accountId, allReceive, emailId, 0, size, 0, search.value.searchParams, 0, 0, folderId.value).then(data => {
-    if (data.latestEmail) {
-      data.latestEmail.reqAccountId = accountId;
-      data.latestEmail.allReceive = allReceive;
-    }
-    return data;
+function getEmailList(emailId: number, size: number) {
+  const accountId = accountStore.currentAccountId;
+  const allReceive = accountStore.currentAccount?.allReceive;
+  return emailList({accountId, allReceive, emailId, size, folderId: folderId.value}, search.value.searchParams).then(data => {
+    if (!data.latestEmail) return data
+    return {...data, latestEmail: {...data.latestEmail, reqAccountId: accountId, allReceive}}
   })
 }
 

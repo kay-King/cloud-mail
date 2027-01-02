@@ -30,7 +30,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import {onMounted, ref} from 'vue'
 import router from '@/router'
 import {useUserStore} from '@/store/user.js'
@@ -40,23 +40,24 @@ import {
   logoutSavedAccount,
   setAddingAccount,
   switchAccount,
-} from '@/utils/saved-accounts.js'
+  type SavedAccount,
+} from '@/utils/saved-accounts'
 
 const userStore = useUserStore()
-const accounts = ref([])
+const accounts = ref<SavedAccount[]>([])
 const currentEmail = ref('')
 
 function refresh() {
   accounts.value = getSavedAccounts()
-  currentEmail.value = getCurrentAccountEmail() || userStore.user.email || ''
+  currentEmail.value = getCurrentAccountEmail() || userStore.user?.email || ''
 }
 
-function onSwitch(account) {
+function onSwitch(account: SavedAccount) {
   if (account.email === currentEmail.value) return
   switchAccount(account.email)
 }
 
-async function onLogout(account) {
+async function onLogout(account: SavedAccount) {
   const wasCurrent = await logoutSavedAccount(account.email)
   if (wasCurrent) {
     router.replace('/login')

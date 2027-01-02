@@ -51,10 +51,10 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import {useId} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {useUiStore} from '@/store/ui.js'
+import {useUiStore} from '@/store/ui'
 
 const {t} = useI18n()
 const uiStore = useUiStore()
@@ -90,17 +90,17 @@ const brandOptions = [
    previewStyleDark: {'--pv-sidebar': '#17121f', '--pv-accent': '#b07ff0', '--pv-main': '#14101a', '--pv-line': '#38383a', '--pv-line-dark': '#38383a'}},
 ]
 
-function selectTheme(dark, event) {
-  const bounds = event.currentTarget.closest('.theme-card')?.getBoundingClientRect()
+function selectTheme(dark: boolean, event: Event) {
+  const bounds = (event.currentTarget as HTMLElement | null)?.closest('.theme-card')?.getBoundingClientRect()
   changeDark(dark, {
     x: bounds ? bounds.left + bounds.width / 2 : window.innerWidth / 2,
     y: bounds ? bounds.top + bounds.height / 2 : window.innerHeight / 2,
   })
 }
 
-function selectBrand(brand, event) {
+function selectBrand(brand: string, event: Event) {
   if (brand === uiStore.brand) return
-  const bounds = event.currentTarget.closest('.theme-card')?.getBoundingClientRect()
+  const bounds = (event.currentTarget as HTMLElement | null)?.closest('.theme-card')?.getBoundingClientRect()
   const origin = {
     x: bounds ? bounds.left + bounds.width / 2 : window.innerWidth / 2,
     y: bounds ? bounds.top + bounds.height / 2 : window.innerHeight / 2,
@@ -112,7 +112,7 @@ function selectBrand(brand, event) {
 }
 
 // 通用主题切换动画：从点击点径向扩散（深浅与品牌共用；data-theme-to 的方向样式在 style.css）
-function animateThemeChange(applyTheme, origin, direction) {
+function animateThemeChange(applyTheme: () => void, origin: {x: number, y: number}, direction: string) {
   const root = document.documentElement
   if (!document.startViewTransition) {
     applyTheme()
@@ -130,7 +130,7 @@ function animateThemeChange(applyTheme, origin, direction) {
   transition.finished.finally(() => root.removeAttribute('data-theme-to'))
 }
 
-function changeDark(nextIsDark, origin) {
+function changeDark(nextIsDark: boolean, origin: {x: number, y: number}) {
   if (nextIsDark === uiStore.dark) return
 
   const root = document.documentElement

@@ -10,7 +10,7 @@
             <div class="left">
               <div>{{ $t('totalReceived') }}</div>
               <div>
-                <el-statistic :formatter="value => Math.round(value)" :value="receiveData"/>
+                <el-statistic :formatter="Math.round" :value="receiveData"/>
               </div>
             </div>
             <div class="right">
@@ -29,7 +29,7 @@
             <div class="left">
               <div>{{ $t('totalSent') }}</div>
               <div>
-                <el-statistic :formatter="value => Math.round(value)" :value="sendData"/>
+                <el-statistic :formatter="Math.round" :value="sendData"/>
               </div>
             </div>
             <div class="right">
@@ -48,7 +48,7 @@
             <div class="left">
               <div>{{ $t('totalMailboxes') }}</div>
               <div>
-                <el-statistic :formatter="value => Math.round(value)" :value="accountData"/>
+                <el-statistic :formatter="Math.round" :value="accountData"/>
               </div>
             </div>
             <div class="right">
@@ -67,7 +67,7 @@
             <div class="left">
               <div>{{ $t('totalUsers') }}</div>
               <div>
-                <el-statistic :formatter="value => Math.round(value)" :value="userData"/>
+                <el-statistic :formatter="Math.round" :value="userData"/>
               </div>
             </div>
             <div class="right">
@@ -86,7 +86,7 @@
             <div class="left">
               <div>{{ $t('attStorage') }}</div>
               <div>
-                <el-statistic :formatter="value => formatBytes(Math.round(value))" :value="attStorageData"/>
+                <el-statistic :formatter="(value: number) => formatBytes(Math.round(value))" :value="attStorageData"/>
               </div>
             </div>
             <div class="right">
@@ -106,7 +106,7 @@
             <div class="left">
               <div>{{ $t('mailboxCapacity') }}</div>
               <div>
-                <el-statistic :formatter="value => formatBytes(Math.round(value))" :value="mailboxData"/>
+                <el-statistic :formatter="(value: number) => formatBytes(Math.round(value))" :value="mailboxData"/>
               </div>
             </div>
             <div class="right">
@@ -158,19 +158,22 @@
   </el-scrollbar>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import {Icon} from "@iconify/vue";
 import {useTransition} from "@vueuse/core";
 import {defineOptions, onActivated, onDeactivated, onMounted, reactive, ref, watch, computed} from "vue";
-import echarts from "@/echarts/index.js";
+import echarts from "@/echarts/index";
 import dayjs from "dayjs";
-import {analysisEcharts} from "@/request/analysis.js";
-import {formatBytes} from "@/utils/file-utils.js";
-import {useUiStore} from "@/store/ui.js";
+import {analysisEcharts} from "@/request/analysis";
+import {formatBytes} from "@/utils/file-utils";
+import {useUiStore} from "@/store/ui";
 import {debounce} from "lodash-es";
 import loading from "@/components/loading/index.vue";
 import {useRoute} from "vue-router";
 import {useI18n} from 'vue-i18n';
+
+type Chart = ReturnType<typeof echarts.init>
+type TooltipItem = {marker: string; name: string; value: number; percent: number; seriesName: string}
 
 defineOptions({
   name: 'analysis'
@@ -187,9 +190,9 @@ const userTotal = ref(0)
 const attTotalSize = ref(0)
 const attTotalCount = ref(0)
 const storageType = ref('')
-const storageLimitBytes = ref(null)
+const storageLimitBytes = ref<number | null>(null)
 const mailboxBytes = ref(0)
-const mailboxLimitBytes = ref(null)
+const mailboxLimitBytes = ref<number | null>(null)
 const analysisLoading = ref(true)
 
 const numberCount = reactive({
@@ -238,16 +241,16 @@ const mailboxPercent = computed(() => {
   return Math.min(100, Math.round(mailboxBytes.value / mailboxLimitBytes.value * 100))
 })
 
-const senderData = ref(null)
+const senderData = ref<{name: string; value: number}[]>([])
 const userLineData = reactive({
-  xdata: [],
-  sdata: []
+  xdata: [] as string[],
+  sdata: [] as number[]
 })
 
 const emailColumnData = {
-  receiveData: [],
-  sendData: [],
-  daysData: []
+  receiveData: [] as number[],
+  sendData: [] as number[],
+  daysData: [] as string[]
 }
 
 const topic = computed(() => ({
@@ -263,10 +266,10 @@ const topic = computed(() => ({
 }))
 let daySendTotal = 0
 let leaveWidth = 0
-let senderPie = null
-let increaseLine = null
-let emailColumn = null
-let sendGauge = null
+let senderPie: Chart | null = null
+let increaseLine: Chart | null = null
+let emailColumn: Chart | null = null
+let sendGauge: Chart | null = null
 let first = true
 let boxKey = ref(0)
 let senderPieLeft = window.innerWidth < 500 ? `${window.innerWidth - 110}` : '72%'
@@ -367,13 +370,13 @@ function initPicture() {
 
 function setStyle() {
   senderPieLeft = window.innerWidth < 500 ? `${window.innerWidth - 110}` : '72%'
-  emailColumnData.barWidth = window.innerWidth > 767 ? '40%' : '60%'
 }
 
 const measureCtx = document.createElement('canvas').getContext('2d');
-measureCtx.font = '12px sans-serif';
+if (measureCtx) measureCtx.font = '12px sans-serif';
 
-function truncateTextByWidth(text, maxWidth = 140) {
+function truncateTextByWidth(text: string, maxWidth = 140) {
+  if (!measureCtx) return text
 
   let width = measureCtx.measureText(text).width;
   if (width <= maxWidth) return text;
@@ -393,7 +396,9 @@ function createSenderPie() {
   if (senderPie) {
     senderPie.dispose()
   }
-  senderPie = echarts.init(document.querySelector(".sender-pie"))
+  const container = document.querySelector<HTMLElement>(".sender-pie")
+  if (!container) return
+  senderPie = echarts.init(container)
   let option = {
     tooltip: {
       trigger: 'item',
@@ -401,7 +406,7 @@ function createSenderPie() {
         color: topic.value.color
       },
       backgroundColor: topic.value.background,
-      formatter: params => {
+      formatter: (params: TooltipItem) => {
         return `${params.marker} ${params.name}： ${params.value} (${params.percent}%)`;
       }
     },
@@ -413,7 +418,7 @@ function createSenderPie() {
       textStyle: {
         color: topic.value.color
       },
-      formatter: function (name) {
+      formatter: function (name: string) {
         return truncateTextByWidth(name)
       }
     },
@@ -460,7 +465,9 @@ function createIncreaseLine() {
     increaseLine.dispose()
   }
 
-  increaseLine = echarts.init(document.querySelector(".increase-line"))
+  const container = document.querySelector<HTMLElement>(".increase-line")
+  if (!container) return
+  increaseLine = echarts.init(container)
 
   let option = {
     tooltip: {
@@ -475,7 +482,7 @@ function createIncreaseLine() {
         },
         axis: 'x',
       },
-      formatter: function (params) {
+      formatter: function (params: TooltipItem[]) {
         let result = ''
         params.forEach(item => {
           result = `${item.marker} ${t('growthTotalUsers')} ${item.value}`;
@@ -519,7 +526,7 @@ function createIncreaseLine() {
         }
       },
       axisLabel: {
-        formatter: function (value, index) {
+        formatter: function (value: string, index: number) {
           if (index === 0) {
             return '      ' + value;
           }
@@ -538,7 +545,7 @@ function createIncreaseLine() {
         margin: 5, // 增加y轴刻度数字与网格线之间的间距
       },
       boundaryGap: [0, 0.1],
-      max: (params) => {
+      max: (params: {max: number}) => {
         if (params.max < 8) {
           return 10
         }
@@ -553,7 +560,7 @@ function createIncreaseLine() {
       axisPointer: {
         label: {
           show: true,
-          formatter: (e) => {
+          formatter: (e: {value: number}) => {
             return Math.round(e.value)
           }
         }
@@ -595,7 +602,7 @@ function createIncreaseLine() {
   };
   increaseLine.setOption(option);
 
-  let max = increaseLine.getModel().getComponent('yAxis', 0).axis.scale.getExtent()[1];
+  const max = Math.max(10, ...userLineData.sdata)
 
   let left = 35
 
@@ -617,7 +624,9 @@ function createEmailColumnChart() {
     emailColumn.dispose()
   }
 
-  emailColumn = echarts.init(document.querySelector(".email-column"));
+  const container = document.querySelector<HTMLElement>(".email-column")
+  if (!container) return
+  emailColumn = echarts.init(container)
 
   const option = {
     tooltip: {
@@ -625,7 +634,7 @@ function createEmailColumnChart() {
         color: topic.value.color
       },
       backgroundColor: topic.value.background,
-      formatter: function (params) {
+      formatter: function (params: TooltipItem) {
         params.marker
         return `${params.marker} ${params.seriesName}: ${params.value}`
       }
@@ -659,7 +668,7 @@ function createEmailColumnChart() {
       },
     },
     yAxis: {
-      max: (params) => {
+      max: (params: {max: number}) => {
         if (params.max < 8) {
           return 10
         }
@@ -725,7 +734,9 @@ function createSendGauge() {
   if (sendGauge) {
     sendGauge.dispose()
   }
-  sendGauge = echarts.init(document.querySelector(".send-count"));
+  const container = document.querySelector<HTMLElement>(".send-count")
+  if (!container) return
+  sendGauge = echarts.init(container)
   let option = {
     tooltip: {
       textStyle: {

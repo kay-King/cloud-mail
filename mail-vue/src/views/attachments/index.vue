@@ -146,7 +146,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import {computed, onBeforeUnmount, onMounted, reactive, ref, watch} from "vue";
 import {useI18n} from "vue-i18n";
 import {ElMessage, ElMessageBox} from "element-plus";
@@ -155,10 +155,13 @@ import deleteNotifyDialog from "@/components/delete-notify-dialog/index.vue";
 import attPreviewer from "@/components/att-previewer/index.vue";
 import adminScope from "@/components/admin-scope/index.vue";
 import Loading from "@/components/loading/index.vue";
-import {attList, attAllList, attStar, attDelete} from "@/request/att.js";
-import {useAttSearchStore} from "@/store/att-search.js";
+import {attList, attAllList, attStar, attDelete, type AttDeleteOptions} from "@/request/att";
+import type {AttListItemVo} from "@entity/vo/att";
+import type {AdminUserRow} from "@/request/all-email";
+import type {MailForm} from "@/types/email";
+import {useAttSearchStore} from "@/store/att-search";
 import {toUtc} from "@/utils/day.js";
-import {isAdminDelNotifyEnabled} from "@/utils/admin-notify.js";
+import {isAdminDelNotifyEnabled} from "@/utils/admin-notify";
 import {emailInfo} from "@/request/email.js";
 import {formatBytes, fileToBase64} from "@/utils/file-utils.js";
 import {getIconByName} from "@/utils/icon-utils.js";
@@ -176,7 +179,7 @@ const settingStore = useSettingStore()
 const userStore = useUserStore()
 const uiStore = useUiStore()
 const attSearchStore = useAttSearchStore()
-const adminScopeRef = ref(null)
+const adminScopeRef = ref<InstanceType<typeof adminScope> | null>(null)
 
 // 顶栏「搜索附件」面板提交后：同步搜索条件；管理区还在用户列表时先进入全部附件再搜
 const searchType = ref('filename')
@@ -204,7 +207,7 @@ const props = defineProps({
 const admin = computed(() => props.admin)
 
 // 管理区下钻范围：null = 还在用户列表；{user, accountId} = 选中用户/邮箱（accountId 0 = 全部）
-const scope = ref(null)
+const scope = ref<{user: AdminUserRow | null; accountId: number} | null>(null)
 const scopeCollapsed = ref(window.innerWidth <= 767 ? localStorage.getItem('adminScopeCollapsedMobile') !== '0' : localStorage.getItem('adminScopeCollapsed') === '1')
 
 function toggleScopeCollapsed() {
@@ -214,7 +217,7 @@ function toggleScopeCollapsed() {
 
 let keepSearchOnScopeChange = false
 
-function onScopeChange(next) {
+function onScopeChange(next: {user: AdminUserRow | null; accountId: number} | null) {
   scope.value = next
   selected.value = []
   // 手动切换用户/邮箱时清掉顶栏搜索条件，避免旧条件把列表过滤空
@@ -239,14 +242,14 @@ const tab = ref('all')
 const keyword = ref('')
 const category = ref('all')
 const sortBy = ref('latest')
-const list = ref([])
+const list = ref<AttListItemVo[]>([])
 const total = ref(0)
 const loading = ref(true)
 const loaded = ref(false)
 const loadingMore = ref(false)
 const noMore = ref(false)
 const sending = ref(false)
-const selected = ref([])
+const selected = ref<AttListItemVo[]>([])
 
 const params = reactive({
   num: 1,
@@ -273,7 +276,7 @@ const mobileCategoryTabs = computed(() => [
   {value: 'other', label: t('otherType')},
 ])
 
-function switchCategory(value) {
+function switchCategory(value: string) {
   if (category.value === value) return
   category.value = value
   reload()
@@ -309,11 +312,11 @@ watch(isMobile, (mobile) => {
 })
 
 // ---- 手机端卡片列表 ----
-function isSelected(row) {
+function isSelected(row: AttListItemVo) {
   return selected.value.some(item => item.attId === row.attId)
 }
 
-function toggleSelect(row) {
+function toggleSelect(row: AttListItemVo) {
   if (isSelected(row)) {
     selected.value = selected.value.filter(item => item.attId !== row.attId)
   } else {
@@ -322,7 +325,7 @@ function toggleSelect(row) {
 }
 
 // 卡片第二行日期：库里存的是 UTC 时间，转本地后显示「M月D日」，往年加年份
-function formatCardDate(createTime) {
+function formatCardDate(createTime: string) {
   if (!createTime) return ''
   const d = tzDayjs(createTime)
   if (!d.isValid()) return ''
@@ -331,7 +334,7 @@ function formatCardDate(createTime) {
 }
 
 // 卡片第三行：主题 | 发件人（管理区显示主题 | 所属邮箱）
-function cardSub(row) {
+function cardSub(row: AttListItemVo) {
   const who = admin.value ? row.ownerEmail : (row.senderName || row.sendEmail)
   return [row.subject, who].filter(Boolean).join(' | ')
 }
@@ -368,9 +371,9 @@ function fetchList(append = false, silent = false) {
 }
 
 // 无限滚动：滑到底部自动加载下一页（手机端与桌面端通用）
-function onPageScroll(e) {
+function onPageScroll(e: Event) {
   if (loading.value || loadingMore.value || noMore.value) return
-  const el = e.target
+  const el = e.target as HTMLElement
   if (el.scrollTop + el.clientHeight >= el.scrollHeight - 120) {
     params.num += 1
     fetchList(true)
@@ -384,14 +387,14 @@ function reload(silent = false) {
   fetchList(false, silent)
 }
 
-function switchTab(next) {
+function switchTab(next: string) {
   if (tab.value === next) return
   tab.value = next
   selected.value = []
   reload()
 }
 
-let keywordTimer = null
+let keywordTimer: ReturnType<typeof setTimeout> | undefined
 function onKeywordInput() {
   clearTimeout(keywordTimer)
   keywordTimer = setTimeout(onSearch, 300)
@@ -405,11 +408,11 @@ function onSearch() {
   reload(true)
 }
 
-function onSelectionChange(rows) {
+function onSelectionChange(rows: AttListItemVo[]) {
   selected.value = rows
 }
 
-function downloadOne(row) {
+function downloadOne(row: AttListItemVo) {
   const a = document.createElement('a')
   a.href = cvtR2Url(row.key)
   a.download = row.filename || ''
@@ -425,21 +428,21 @@ function downloadSelected() {
 }
 
 // 点击预览：转交给公共预览组件（附件页与邮件详情页共用）
-const previewerRef = ref(null)
+const previewerRef = ref<InstanceType<typeof attPreviewer> | null>(null)
 
-function previewAttachment(row) {
+function previewAttachment(row: AttListItemVo) {
   previewerRef.value?.open(list.value, row, {admin: admin.value})
 }
 
 // 面板里取消收藏：收藏 tab 下把该行从列表里去掉
-function onPreviewerStarToggled(row, next) {
+function onPreviewerStarToggled(row: AttListItemVo, next: number) {
   if (tab.value === 'fav' && next === 0) {
     list.value = list.value.filter(item => item.attId !== row.attId)
     total.value -= 1
   }
 }
 
-async function toggleStar(row) {
+async function toggleStar(row: AttListItemVo) {
   const next = row.isStar ? 0 : 1
   await attStar([row.attId], next)
   row.isStar = next
@@ -462,7 +465,7 @@ function deleteSelected() {
   openDeleteDialog(selected.value)
 }
 
-function openDeleteDialog(rows) {
+function openDeleteDialog(rows: AttListItemVo[]) {
   if (!rows.length) return
   deleteRows.value = rows
   let showNotify = false
@@ -477,7 +480,7 @@ function openDeleteDialog(rows) {
   notifyDialog.visible = true
 }
 
-const deleteRows = ref([])
+const deleteRows = ref<AttListItemVo[]>([])
 
 // 管理员删除通知弹窗：仅全部附件页、开关开启、且删到别人的附件时出现
 const notifyDialog = reactive({
@@ -486,7 +489,7 @@ const notifyDialog = reactive({
   showNotify: false,
 })
 
-async function onNotifyDialogConfirm(opts) {
+async function onNotifyDialogConfirm(opts: AttDeleteOptions) {
   const ids = deleteRows.value.map(row => row.attId)
   await attDelete(ids, {...opts, allCopies: admin.value})
   ElMessage({message: t('delSuccessMsg'), type: 'success', plain: true})
@@ -496,18 +499,18 @@ async function onNotifyDialogConfirm(opts) {
 }
 
 // 右键菜单
-const ctxMenu = reactive({visible: false, x: 0, y: 0, row: null})
-function showCtxMenu(e, row) {
+const ctxMenu = reactive<{visible: boolean; x: number; y: number; row: AttListItemVo | null}>({visible: false, x: 0, y: 0, row: null})
+function showCtxMenu(e: MouseEvent, row: AttListItemVo) {
   e.preventDefault()
   ctxMenu.row = row
   ctxMenu.x = Math.min(e.clientX, window.innerWidth - 170)
   ctxMenu.y = Math.min(e.clientY, window.innerHeight - 190)
   ctxMenu.visible = true
 }
-function onRowContextMenu(row, column, e) { showCtxMenu(e, row) }
-function onCardContextMenu(e, row) { showCtxMenu(e, row) }
+function onRowContextMenu(row: AttListItemVo, column: unknown, e: MouseEvent) { showCtxMenu(e, row) }
+function onCardContextMenu(e: MouseEvent, row: AttListItemVo) { showCtxMenu(e, row) }
 function hideCtxMenu() { ctxMenu.visible = false }
-function ctxAction(action) {
+function ctxAction(action: string) {
   const row = ctxMenu.row
   hideCtxMenu()
   if (!row) return
@@ -524,15 +527,15 @@ async function sendSelected() {
   }
   sending.value = true
   try {
-    const files = []
+    const files: MailForm['attachments'] = []
     for (const row of selected.value) {
       const res = await fetch(cvtR2Url(row.key))
-      if (!res.ok) throw new Error(row.filename)
+      if (!res.ok) throw new Error(row.filename ?? '')
       const blob = await res.blob()
       const content = await fileToBase64(blob)
-      files.push({content, filename: row.filename, size: row.size, contentType: row.mimeType || blob.type})
+      files.push({content, filename: row.filename ?? '', size: row.size ?? 0, contentType: row.mimeType || blob.type})
     }
-    uiStore.writerRef.openWithAttachments(files)
+    uiStore.writerRef?.openWithAttachments(files)
   } catch (e) {
     ElMessage({message: t('fetchAttFailed'), type: 'error', plain: true})
   } finally {
@@ -540,7 +543,7 @@ async function sendSelected() {
   }
 }
 
-async function jumpToEmail(row) {
+async function jumpToEmail(row: AttListItemVo) {
   const full = await emailInfo(row.emailId)
   // 只把摘要放进 contentData，正文由详情页 loadDetail 拉（内存缓存，不跨会话存）
   const {content, text, attList, ...summary} = full
