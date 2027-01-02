@@ -442,11 +442,8 @@ function getAccountList() {
     }
 
     accounts.push(...list)
-
-    loading.value = false
-    followLoading.value = false
     first = false
-  }).catch(() => {
+  }).catch(() => {}).finally(() => {
     loading.value = false
     followLoading.value = false
   })
@@ -515,7 +512,6 @@ function submit() {
 
   addLoading.value = true
   accountAdd(addForm.email + addForm.suffix, verifyToken).then(account => {
-    addLoading.value = false
     addForm.email = ''
     accounts.push(account)
     verifyToken = ''
@@ -540,6 +536,7 @@ function submit() {
       }
       verifyShow.value = true
     }
+  }).finally(() => {
     addLoading.value = false
   })
 }

@@ -307,8 +307,9 @@ const accountService = {
 
 		const userRow = await userService.selectByIdIncludeDel(c, userId);
 
-		const list = await orm(c).select().from(account).where(and(eq(account.userId, userId),ne(account.email,userRow.email))).limit(size).offset(num);
-		const { total } = await orm(c).select({ total: count() }).from(account).where(eq(account.userId, userId)).get();
+		const filter = and(eq(account.userId, userId), ne(account.email, userRow.email));
+		const list = await orm(c).select().from(account).where(filter).limit(size).offset(num);
+		const { total } = await orm(c).select({ total: count() }).from(account).where(filter).get();
 
 		return { list, total }
 	},
